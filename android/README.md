@@ -11,6 +11,17 @@ APKs used changing runner keys and cannot be replaced in place; uninstall an
 earlier debug APK once before installing the first QA-signed build. Later QA-signed
 CI builds can replace it without clearing app data when their version code is not lower.
 
+For a private sideload updater check, install the QA-signed versionCode 8
+baseline. On the computer connected to the phone, run
+`adb reverse tcp:8765 tcp:8765` and
+`ANDROID_HOME=<SDK path> node docs/qa/android/serve-qa-update.mjs <versionCode 9 APK path>`.
+The server binds
+only to computer loopback. Tap **QA update** in the debug app and approve the
+Android installer prompt. The updater checks the manifest digest, higher version,
+exact `.debug` package, and installed signing certificate before prompting.
+Production builds have neither the QA button nor the install permission. Remove
+the ADB reverse mapping and stop the server after the test.
+
 Android 6.0+ app containing the production mobile interface and a native Media3 audio service. The website supplies accounts, playlists, search, and the authenticated media resolver. The Android service owns successfully resolved source audio, audio focus, headphone disconnection, media notifications and lock-screen play/pause/seek. The bridge only accepts messages from the main frame of `https://haykasa.vercel.app`, and the service accepts only that origin's signed `/v1/assets/<id>` source URLs. Cookies and signed source URLs are not logged or written to app preferences. Android backs up neither app data nor sessions.
 
 ## Background playback dependency

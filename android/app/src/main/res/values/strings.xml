@@ -15,4 +15,6 @@
     <string name="update_installing">Asking Google Play to install the update. You can hide this message while waiting.</string>
     <string name="update_hide">Hide</string>
     <string name="update_later">Later</string>
+    <string name="qa_update_button">QA update</string>
+    <string name="qa_update_description">Check QA update</string>
 </resources>

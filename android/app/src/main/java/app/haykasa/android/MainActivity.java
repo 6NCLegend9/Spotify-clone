@@ -47,6 +47,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private Object mediaAttachment = new Object();
     private PlayAppUpdater updater;
+    private SideloadQaUpdater qaUpdater;
     private PlaybackService playback;
     private boolean bound;
     private boolean returningHome;
@@ -64,6 +65,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         updater = new PlayAppUpdater(this);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+            qaUpdater = new SideloadQaUpdater(this);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBackOrFinish);
         getWindow().setStatusBarColor(0xff060d1b);
         getWindow().setNavigationBarColor(0xff060d1b);
@@ -136,6 +139,17 @@ public final class MainActivity extends Activity {
     private void showContent(View view) {
         content.removeAllViews();
         content.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (qaUpdater != null) {
+            Button qa = new Button(this);
+            qa.setText(R.string.qa_update_button);
+            qa.setContentDescription(getString(R.string.qa_update_description));
+            qa.setOnClickListener(clicked -> qaUpdater.check());
+            FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP | android.view.Gravity.END);
+            placement.setMargins(0, 8, 8, 0);
+            content.addView(qa, placement);
+        }
         content.requestApplyInsets();
     }
     private void createWebView() {
