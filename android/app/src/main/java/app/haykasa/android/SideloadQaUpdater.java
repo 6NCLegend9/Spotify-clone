@@ -25,7 +25,7 @@ import org.json.JSONObject;
 /** Verified sideload updater; QA builds use a private adb-reverse feed. */
 final class SideloadQaUpdater {
     private static final String BASE = "http://127.0.0.1:8765/";
-    private static final String PRODUCTION = "https://haykasa.vercel.app/";
+    private static final String PRODUCTION = BuildConfig.UPDATE_BASE_URL;
     private static final long MAX_APK = 100L * 1024 * 1024;
     private final Activity activity;
     private final boolean qa;
@@ -55,7 +55,7 @@ final class SideloadQaUpdater {
                 if (!qa && bytes.length != manifest.getLong("sizeBytes"))
                     throw new IllegalArgumentException("Android update size does not match");
                 if (!hash.equals(hex(MessageDigest.getInstance("SHA-256").digest(bytes))))
-                    throw new IllegalArgumentException("QA update checksum does not match");
+                    throw new IllegalArgumentException("Android update checksum does not match");
                 try (FileOutputStream out = new FileOutputStream(apk)) { out.write(bytes); }
                 PackageInfo candidate = packageInfo(apk.getAbsolutePath(), true);
                 if (!qa && candidate != null) code = version(candidate);
@@ -63,7 +63,7 @@ final class SideloadQaUpdater {
                 if (candidate == null || !activity.getPackageName().equals(candidate.packageName)
                         || version(candidate) != code || signer(current).length == 0
                         || !Arrays.equals(signer(current), signer(candidate)))
-                    throw new IllegalArgumentException("QA update package, version or signature does not match");
+                    throw new IllegalArgumentException("Android update package, version or signature does not match");
                 final long updateCode = code;
                 activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
                     .setTitle(qa ? "Install QA update?" : "Install Android update?")
@@ -71,7 +71,7 @@ final class SideloadQaUpdater {
                     .setNegativeButton("Later", null)
                     .setPositiveButton("Continue", (dialog, which) -> install(apk)).show());
             } catch (Exception error) {
-                show("QA update unavailable: " + error.getMessage());
+                show("Android update unavailable: " + error.getMessage());
             } finally { busy = false; }
         }, "qa-updater").start();
     }

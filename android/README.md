@@ -32,6 +32,22 @@ HTTPS feed; the Play `release` variant omits that permission and uses Play Core.
 Publishing a regular update requires the same private sideload signing key
 for every version and a verified APK on the Settings manifest. The current
 production download has not been replaced.
+
+The private website-channel rehearsal uses `websiteQaRelease` (the regular
+`app.haykasa.android` package, non-debuggable) and a different durable signing
+key from Play and debug QA. Configure Actions secrets
+`HAYKASA_ANDROID_WEBSITE_KEYSTORE_BASE64`,
+`HAYKASA_ANDROID_WEBSITE_KEYSTORE_PASSWORD`,
+`HAYKASA_ANDROID_WEBSITE_KEY_ALIAS` (`haykasa-website`), and
+`HAYKASA_ANDROID_WEBSITE_KEY_PASSWORD`. The CI artifact is private and must
+not be published as the production download. On the test computer, run
+`adb reverse tcp:8766 tcp:8766` and
+`ANDROID_HOME=<SDK path> node docs/qa/android/serve-website-qa-update.mjs <higher websiteQaRelease APK>`.
+The test server binds to loopback, serves the website manifest/download paths
+over HTTPS, and uses a test-only certificate trusted only by websiteQaRelease.
+Its certificate and key under `docs/qa/android/tls/` are not production
+credentials. The production `sideloadRelease` variant uses normal platform
+HTTPS trust and the public website origin.
 Remove
 the ADB reverse mapping and stop the server after the test.
 
