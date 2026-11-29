@@ -65,8 +65,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         updater = new PlayAppUpdater(this);
-        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
-            qaUpdater = new SideloadQaUpdater(this);
+        if (!PlayAppUpdater.isPlayInstallation(this))
+            qaUpdater = new SideloadQaUpdater(this, BuildConfig.QA_UPDATE_CHANNEL);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBackOrFinish);
         getWindow().setStatusBarColor(0xff060d1b);
         getWindow().setNavigationBarColor(0xff060d1b);
@@ -141,8 +141,8 @@ public final class MainActivity extends Activity {
         content.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (qaUpdater != null) {
             Button qa = new Button(this);
-            qa.setText(R.string.qa_update_button);
-            qa.setContentDescription(getString(R.string.qa_update_description));
+            qa.setText(BuildConfig.QA_UPDATE_CHANNEL ? R.string.qa_update_button : R.string.update_check_button);
+            qa.setContentDescription(getString(BuildConfig.QA_UPDATE_CHANNEL ? R.string.qa_update_description : R.string.update_check_description));
             qa.setOnClickListener(clicked -> qaUpdater.check());
             FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,

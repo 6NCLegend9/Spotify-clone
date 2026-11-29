@@ -39,7 +39,7 @@ final class PlayAppUpdater implements AutoCloseable {
     }
 
     @SuppressWarnings("deprecation")
-    private static boolean isPlayInstallation(Activity activity) {
+    static boolean isPlayInstallation(Activity activity) {
         if ((activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) return false;
         try {
             PackageManager packages = activity.getPackageManager();

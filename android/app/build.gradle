@@ -34,6 +34,7 @@ if (requireReleaseSigning || anyReleaseSigningProvided) {
 }
 
 android {
+    buildFeatures { buildConfig true }
     namespace 'app.haykasa.android'
     compileSdk 36
     buildToolsVersion "36.0.0"
@@ -41,8 +42,8 @@ android {
         applicationId 'app.haykasa.android'
         minSdk 23
         targetSdk 36
-        versionCode 9
-        versionName '1.0.8'
+        versionCode 10
+        versionName '1.0.9'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets { androidTest.assets.srcDirs += "build/generated/qaAssets" }
@@ -68,11 +69,21 @@ android {
         debug {
             applicationIdSuffix '.debug'
             versionNameSuffix '-debug'
+            buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'true'
             if (qaKeystorePath) signingConfig signingConfigs.qa
         }
         release {
             minifyEnabled false
+            buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'false'
             if (configureReleaseSigning) signingConfig signingConfigs.release
+        }
+        qaRelease {
+            initWith release
+            matchingFallbacks = ['release']
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-qa'
+            buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'true'
+            if (qaKeystorePath) signingConfig signingConfigs.qa
         }
     }
     compileOptions {
@@ -85,7 +96,6 @@ android {
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     implementation 'androidx.webkit:webkit:1.14.0'
-    implementation 'androidx.core:core:1.9.0'
     implementation 'androidx.media3:media3-exoplayer:1.8.0'
     implementation 'androidx.media3:media3-session:1.8.0'
     implementation 'com.google.android.play:app-update:2.1.0'

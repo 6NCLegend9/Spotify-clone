@@ -135,7 +135,7 @@ jobs:
           HAYKASA_ANDROID_QA_KEYSTORE_PASSWORD: ${{ secrets.HAYKASA_ANDROID_QA_KEYSTORE_PASSWORD }}
           HAYKASA_ANDROID_QA_KEY_ALIAS: ${{ secrets.HAYKASA_ANDROID_QA_KEY_ALIAS }}
           HAYKASA_ANDROID_QA_KEY_PASSWORD: ${{ secrets.HAYKASA_ANDROID_QA_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug testReleaseUnitTest lintRelease bundleRelease prepareEmulatorDependencies
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug testReleaseUnitTest lintRelease bundleRelease assembleQaRelease lintQaRelease prepareEmulatorDependencies
       - name: Verify stable QA certificate
         shell: bash
         run: |
@@ -147,10 +147,23 @@ jobs:
             echo '::error::Android QA APK signer differs from the established update certificate.'
             exit 1
           fi
+          qa_apk=android/app/build/outputs/apk/qaRelease/app-qaRelease.apk
+          qa_actual=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$qa_apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          if [ "$qa_actual" != "$expected" ]; then
+            echo '::error::Release-like QA APK signer differs from the established update certificate.'
+            exit 1
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: haykasa-android-debug-${{ github.sha }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload private release-like QA APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: haykasa-android-qa-release-${{ github.sha }}
+          path: android/app/build/outputs/apk/qaRelease/app-qaRelease.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload unsigned release bundle for review

@@ -17,4 +17,6 @@
     <string name="update_later">Later</string>
     <string name="qa_update_button">QA update</string>
     <string name="qa_update_description">Check QA update</string>
+    <string name="update_check_button">Check update</string>
+    <string name="update_check_description">Check Android update</string>
 </resources>

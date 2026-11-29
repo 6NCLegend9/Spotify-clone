@@ -2,15 +2,18 @@ package app.haykasa.android;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
-import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -19,42 +22,52 @@ import java.util.Arrays;
 import java.util.Locale;
 import org.json.JSONObject;
 
-/** Private, debug-only updater fixture served through adb reverse on loopback. */
+/** Verified sideload updater; QA builds use a private adb-reverse feed. */
 final class SideloadQaUpdater {
     private static final String BASE = "http://127.0.0.1:8765/";
+    private static final String PRODUCTION = "https://haykasa.vercel.app/";
     private static final long MAX_APK = 100L * 1024 * 1024;
     private final Activity activity;
+    private final boolean qa;
     private boolean busy;
 
-    SideloadQaUpdater(Activity activity) { this.activity = activity; }
+    SideloadQaUpdater(Activity activity, boolean qa) { this.activity = activity; this.qa = qa; }
 
     void check() {
         if (busy) return;
         busy = true;
         new Thread(() -> {
             try {
-                JSONObject manifest = new JSONObject(new String(read(BASE + "manifest.json", 8192), java.nio.charset.StandardCharsets.UTF_8));
-                int code = manifest.getInt("versionCode");
+                JSONObject manifest = new JSONObject(new String(read((qa ? BASE + "manifest.json" : PRODUCTION + "api/android/manifest"), 8192), java.nio.charset.StandardCharsets.UTF_8));
+                if (!qa && !manifest.optBoolean("available")) { show("Android update information is unavailable."); return; }
+                long code = qa ? manifest.getLong("versionCode") : -1;
                 String hash = manifest.getString("sha256").toLowerCase(Locale.ROOT);
-                if (!hash.matches("[0-9a-f]{64}") || !"update.apk".equals(manifest.getString("file")))
-                    throw new IllegalArgumentException("Invalid QA update manifest");
+                if (!hash.matches("[0-9a-f]{64}") || (qa && !"update.apk".equals(manifest.getString("file"))))
+                    throw new IllegalArgumentException("Invalid Android update manifest");
+                if (!qa && (manifest.getLong("sizeBytes") <= 0 || manifest.getLong("sizeBytes") > MAX_APK))
+                    throw new IllegalArgumentException("Invalid Android update size");
                 PackageInfo current = packageInfo(activity.getPackageName(), false);
-                if (code <= version(current)) { show("No newer QA update is available."); return; }
+                if (qa && code <= version(current)) { show("No newer QA update is available."); return; }
                 File dir = new File(activity.getCacheDir(), "updates");
                 if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot prepare update cache");
                 File apk = new File(dir, "update.apk");
-                byte[] bytes = read(BASE + "update.apk", MAX_APK);
+                byte[] bytes = read(qa ? BASE + "update.apk" : PRODUCTION + "api/android/download", MAX_APK);
+                if (!qa && bytes.length != manifest.getLong("sizeBytes"))
+                    throw new IllegalArgumentException("Android update size does not match");
                 if (!hash.equals(hex(MessageDigest.getInstance("SHA-256").digest(bytes))))
                     throw new IllegalArgumentException("QA update checksum does not match");
                 try (FileOutputStream out = new FileOutputStream(apk)) { out.write(bytes); }
                 PackageInfo candidate = packageInfo(apk.getAbsolutePath(), true);
+                if (!qa && candidate != null) code = version(candidate);
+                if (code <= version(current)) { show("No newer Android update is available."); return; }
                 if (candidate == null || !activity.getPackageName().equals(candidate.packageName)
                         || version(candidate) != code || signer(current).length == 0
                         || !Arrays.equals(signer(current), signer(candidate)))
                     throw new IllegalArgumentException("QA update package, version or signature does not match");
+                final long updateCode = code;
                 activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
-                    .setTitle("Install QA update?")
-                    .setMessage("Android will ask you to approve version " + code + ". Playback may stop during installation.")
+                    .setTitle(qa ? "Install QA update?" : "Install Android update?")
+                    .setMessage("Android will ask you to approve version " + updateCode + ". Playback may stop during installation.")
                     .setNegativeButton("Later", null)
                     .setPositiveButton("Continue", (dialog, which) -> install(apk)).show());
             } catch (Exception error) {
@@ -65,15 +78,37 @@ final class SideloadQaUpdater {
 
     private void install(File apk) {
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(activity).setMessage("Allow HayKasa QA to install this update, then choose Check QA update again.")
+            new AlertDialog.Builder(activity).setMessage("Allow HayKasa to install this update, then choose Check update again.")
                 .setPositiveButton("Open settings", (d, w) -> activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + activity.getPackageName())))).setNegativeButton("Cancel", null).show();
             return;
         }
-        Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".qa-updates", apk);
-        Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        activity.startActivity(intent);
+        new Thread(() -> {
+            PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(activity.getPackageName());
+            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+            int sessionId = -1;
+            try {
+                sessionId = installer.createSession(params);
+                try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+                    try (FileInputStream input = new FileInputStream(apk);
+                         OutputStream output = session.openWrite("HayKasa-Android.apk", 0, apk.length())) {
+                        byte[] buffer = new byte[8192]; int count;
+                        while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                        session.fsync(output);
+                    }
+                    Intent callback = new Intent(activity, UpdateInstallReceiver.class);
+                    callback.setAction("app.haykasa.android.QA_INSTALL_STATUS");
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                    PendingIntent result = PendingIntent.getBroadcast(activity, sessionId, callback, flags);
+                    session.commit(result.getIntentSender());
+                }
+            } catch (Exception error) {
+                if (sessionId >= 0) installer.abandonSession(sessionId);
+                show("Android installer could not start: " + error.getMessage());
+            }
+        }, "qa-install").start();
     }
 
     private void show(String message) { activity.runOnUiThread(() -> {
@@ -98,12 +133,23 @@ final class SideloadQaUpdater {
         return value.toString();
     }
     private static byte[] read(String address, long limit) throws Exception {
+        return read(address, limit, 0);
+    }
+    private static byte[] read(String address, long limit, int redirects) throws Exception {
+        if (redirects > 4) throw new IllegalStateException("Too many Android download redirects");
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setConnectTimeout(3000);
         connection.setReadTimeout(15000);
         connection.setInstanceFollowRedirects(false);
         try {
-            if (connection.getResponseCode() != 200 || connection.getContentLength() > limit)
+            int status = connection.getResponseCode();
+            if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+                URL next = new URL(new URL(address), connection.getHeaderField("Location"));
+                if (!address.startsWith("https://") || !"https".equals(next.getProtocol()))
+                    throw new IllegalStateException("Unsafe Android download redirect");
+                return read(next.toString(), limit, redirects + 1);
+            }
+            if (status != 200 || connection.getContentLength() > limit)
                 throw new IllegalStateException("Local QA server did not return an update");
             try (InputStream in = connection.getInputStream(); java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
                 byte[] buffer = new byte[8192]; int count;
