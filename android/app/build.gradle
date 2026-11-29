@@ -11,6 +11,17 @@ def anyReleaseSigningProvided = releaseSigningEnvironment.values().any { it != n
 def missingReleaseSigning = releaseSigningEnvironment.findAll { name, value -> value == null || value.isEmpty() }.keySet()
 def configureReleaseSigning = missingReleaseSigning.isEmpty()
 def releaseKeystore = null
+def qaKeystorePath = System.getenv('HAYKASA_ANDROID_QA_KEYSTORE_PATH')
+def qaKeystorePassword = System.getenv('HAYKASA_ANDROID_QA_KEYSTORE_PASSWORD')
+def qaKeyAlias = System.getenv('HAYKASA_ANDROID_QA_KEY_ALIAS')
+def qaKeyPassword = System.getenv('HAYKASA_ANDROID_QA_KEY_PASSWORD')
+def anyQaSigningProvided = [qaKeystorePath, qaKeystorePassword, qaKeyAlias, qaKeyPassword].any { it != null }
+if (anyQaSigningProvided && [qaKeystorePath, qaKeystorePassword, qaKeyAlias, qaKeyPassword].any { !it }) {
+    throw new GradleException('Incomplete Android QA signing configuration.')
+}
+if (qaKeystorePath && !file(qaKeystorePath).isFile()) {
+    throw new GradleException('Android QA keystore file is missing.')
+}
 
 if (requireReleaseSigning || anyReleaseSigningProvided) {
     if (!configureReleaseSigning) {
@@ -30,12 +41,20 @@ android {
         applicationId 'app.haykasa.android'
         minSdk 23
         targetSdk 36
-        versionCode 5
-        versionName '1.0.4'
+        versionCode 6
+        versionName '1.0.5'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets { androidTest.assets.srcDirs += "build/generated/qaAssets" }
     signingConfigs {
+        if (qaKeystorePath) {
+            qa {
+                storeFile file(qaKeystorePath)
+                storePassword qaKeystorePassword
+                keyAlias qaKeyAlias
+                keyPassword qaKeyPassword
+            }
+        }
         if (configureReleaseSigning) {
             release {
                 storeFile releaseKeystore
@@ -46,7 +65,11 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix '.debug'; versionNameSuffix '-debug' }
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+            if (qaKeystorePath) signingConfig signingConfigs.qa
+        }
         release {
             minifyEnabled false
             if (configureReleaseSigning) signingConfig signingConfigs.release

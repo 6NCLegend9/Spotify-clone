@@ -1,5 +1,16 @@
 # HayKasa Android
 
+## QA APK updates
+
+CI debug APKs need a stable, private QA signing key for in-place replacement.
+Configure the repository secret `HAYKASA_ANDROID_QA_KEYSTORE_BASE64` and the
+password and alias secrets used by the Android CI workflow. The key signs only
+`app.haykasa.android.debug`; it must never be used for release or Play bundles.
+Version 1.0.5-debug (code 6) starts the stable signing series. Earlier CI debug
+APKs used changing runner keys and cannot be replaced in place; uninstall an
+earlier debug APK once before installing the first QA-signed build. Later QA-signed
+CI builds can replace it without clearing app data when their version code is not lower.
+
 Android 6.0+ app containing the production mobile interface and a native Media3 audio service. The website supplies accounts, playlists, search, and the authenticated media resolver. The Android service owns successfully resolved source audio, audio focus, headphone disconnection, media notifications and lock-screen play/pause/seek. The bridge only accepts messages from the main frame of `https://haykasa.vercel.app`, and the service accepts only that origin's signed `/v1/assets/<id>` source URLs. Cookies and signed source URLs are not logged or written to app preferences. Android backs up neither app data nor sessions.
 
 ## Background playback dependency
