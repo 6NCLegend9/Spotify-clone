@@ -100,7 +100,7 @@ jobs:
           HAYKASA_ANDROID_WEBSITE_KEYSTORE_PASSWORD: ${{ secrets.HAYKASA_ANDROID_WEBSITE_KEYSTORE_PASSWORD }}
           HAYKASA_ANDROID_WEBSITE_KEY_ALIAS: ${{ secrets.HAYKASA_ANDROID_WEBSITE_KEY_ALIAS }}
           HAYKASA_ANDROID_WEBSITE_KEY_PASSWORD: ${{ secrets.HAYKASA_ANDROID_WEBSITE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testWebsiteQaReleaseUnitTest lintWebsiteQaRelease assembleWebsiteQaRelease
+        run: ./gradlew --no-daemon testWebsiteQaReleaseUnitTest lintWebsiteQaRelease assembleWebsiteQaRelease lintSideloadRelease assembleSideloadRelease
       - name: Verify website signature and package
         shell: bash
         env:
@@ -114,11 +114,23 @@ jobs:
           expected=$(keytool -list -v -keystore "$HAYKASA_ANDROID_WEBSITE_KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr '[:upper:]' '[:lower:]')
           actual=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           test -n "$expected" && test "$actual" = "$expected"
+          website_apk=android/app/build/outputs/apk/sideloadRelease/app-sideloadRelease.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$website_apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$website_apk" | grep -q "^package: name='app.haykasa.android'"
+          website_actual=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$website_apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test "$website_actual" = "$expected"
           sha256sum "$apk"
+          sha256sum "$website_apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: haykasa-android-website-qa-${{ github.sha }}
           path: android/app/build/outputs/apk/websiteQaRelease/app-websiteQaRelease.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: haykasa-android-website-sideload-${{ github.sha }}
+          path: android/app/build/outputs/apk/sideloadRelease/app-sideloadRelease.apk
           if-no-files-found: error
           retention-days: 14
       - name: Remove private signing material
