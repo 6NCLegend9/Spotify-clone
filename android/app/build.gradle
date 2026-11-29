@@ -11,6 +11,28 @@ def anyReleaseSigningProvided = releaseSigningEnvironment.values().any { it != n
 def missingReleaseSigning = releaseSigningEnvironment.findAll { name, value -> value == null || value.isEmpty() }.keySet()
 def configureReleaseSigning = missingReleaseSigning.isEmpty()
 def releaseKeystore = null
+def qaKeystorePath = System.getenv('HAYKASA_ANDROID_QA_KEYSTORE_PATH')
+def qaKeystorePassword = System.getenv('HAYKASA_ANDROID_QA_KEYSTORE_PASSWORD')
+def qaKeyAlias = System.getenv('HAYKASA_ANDROID_QA_KEY_ALIAS')
+def qaKeyPassword = System.getenv('HAYKASA_ANDROID_QA_KEY_PASSWORD')
+def websiteKeystorePath = System.getenv('HAYKASA_ANDROID_WEBSITE_KEYSTORE_PATH')
+def websiteKeystorePassword = System.getenv('HAYKASA_ANDROID_WEBSITE_KEYSTORE_PASSWORD')
+def websiteKeyAlias = System.getenv('HAYKASA_ANDROID_WEBSITE_KEY_ALIAS')
+def websiteKeyPassword = System.getenv('HAYKASA_ANDROID_WEBSITE_KEY_PASSWORD')
+def anyWebsiteSigningProvided = [websiteKeystorePath, websiteKeystorePassword, websiteKeyAlias, websiteKeyPassword].any { it != null }
+if (anyWebsiteSigningProvided && [websiteKeystorePath, websiteKeystorePassword, websiteKeyAlias, websiteKeyPassword].any { !it }) {
+    throw new GradleException('Incomplete Android website signing configuration.')
+}
+if (websiteKeystorePath && !file(websiteKeystorePath).isFile()) {
+    throw new GradleException('Android website keystore file is missing.')
+}
+def anyQaSigningProvided = [qaKeystorePath, qaKeystorePassword, qaKeyAlias, qaKeyPassword].any { it != null }
+if (anyQaSigningProvided && [qaKeystorePath, qaKeystorePassword, qaKeyAlias, qaKeyPassword].any { !it }) {
+    throw new GradleException('Incomplete Android QA signing configuration.')
+}
+if (qaKeystorePath && !file(qaKeystorePath).isFile()) {
+    throw new GradleException('Android QA keystore file is missing.')
+}
 
 if (requireReleaseSigning || anyReleaseSigningProvided) {
     if (!configureReleaseSigning) {
@@ -23,6 +45,7 @@ if (requireReleaseSigning || anyReleaseSigningProvided) {
 }
 
 android {
+    buildFeatures { buildConfig true }
     namespace 'app.haykasa.android'
     compileSdk 36
     buildToolsVersion "36.0.0"
@@ -30,12 +53,28 @@ android {
         applicationId 'app.haykasa.android'
         minSdk 23
         targetSdk 36
-        versionCode 3
-        versionName '1.0.2'
+        versionCode 13
+        versionName '1.0.12'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets { androidTest.assets.srcDirs += "build/generated/qaAssets" }
     signingConfigs {
+        if (qaKeystorePath) {
+            qa {
+                storeFile file(qaKeystorePath)
+                storePassword qaKeystorePassword
+                keyAlias qaKeyAlias
+                keyPassword qaKeyPassword
+            }
+        }
+        if (websiteKeystorePath) {
+            website {
+                storeFile file(websiteKeystorePath)
+                storePassword websiteKeystorePassword
+                keyAlias websiteKeyAlias
+                keyPassword websiteKeyPassword
+            }
+        }
         if (configureReleaseSigning) {
             release {
                 storeFile releaseKeystore
@@ -46,15 +85,55 @@ android {
         }
     }
     buildTypes {
-        debug { applicationIdSuffix '.debug'; versionNameSuffix '-debug' }
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+            buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'true'
+            buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://haykasa.vercel.app/"'
+            if (qaKeystorePath) signingConfig signingConfigs.qa
+        }
         release {
             minifyEnabled false
+            buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'false'
+            buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'false'
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://haykasa.vercel.app/"'
             if (configureReleaseSigning) signingConfig signingConfigs.release
         }
+        qaRelease {
+            initWith release
+            matchingFallbacks = ['release']
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-qa'
+            buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'true'
+            buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://haykasa.vercel.app/"'
+            if (qaKeystorePath) signingConfig signingConfigs.qa
+        }
+        sideloadRelease {
+            initWith release
+            matchingFallbacks = ['release']
+            signingConfig null
+            buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://haykasa.vercel.app/"'
+            if (websiteKeystorePath) signingConfig signingConfigs.website
+        }
+        websiteQaRelease {
+            initWith sideloadRelease
+            matchingFallbacks = ['sideloadRelease', 'release']
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://127.0.0.1:8766/"'
+            if (websiteKeystorePath) signingConfig signingConfigs.website
+        }
     }
-    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        // Keep Java functional APIs available on the existing Android 6 minimum.
+        coreLibraryDesugaringEnabled true
+    }
 }
 dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.media3:media3-exoplayer:1.8.0'
     implementation 'androidx.media3:media3-session:1.8.0'
@@ -63,4 +142,22 @@ dependencies {
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test:rules:1.6.1'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    // Play's pinned fake exposes Activity Result overloads not used by this app.
+    // Supply their types to the instrumentation APK only, never the release APK.
+    androidTestImplementation('androidx.activity:activity:1.11.0') { transitive = false }
+}
+
+tasks.register('prepareEmulatorDependencies') {
+    dependsOn 'assembleDebugAndroidTest'
+    doLast {
+        // AGP 8.13.2 resolves these host-only runner jars separately from APK builds.
+        def runners = configurations.findAll {
+            it.canBeResolved && it.name.startsWith('_internal-unified-test-platform-')
+        }
+        if (runners.isEmpty()) throw new GradleException('Android test-runner configurations are missing; review the AGP cache preparation task.')
+        runners.each { configuration ->
+            if (configuration.files.isEmpty()) throw new GradleException("Android test-runner configuration has no artifacts: ${configuration.name}")
+        }
+        logger.lifecycle("Prepared ${runners.size()} Android test-runner dependency configurations.")
+    }
 }
