@@ -135,7 +135,7 @@ jobs:
           HAYKASA_ANDROID_QA_KEYSTORE_PASSWORD: ${{ secrets.HAYKASA_ANDROID_QA_KEYSTORE_PASSWORD }}
           HAYKASA_ANDROID_QA_KEY_ALIAS: ${{ secrets.HAYKASA_ANDROID_QA_KEY_ALIAS }}
           HAYKASA_ANDROID_QA_KEY_PASSWORD: ${{ secrets.HAYKASA_ANDROID_QA_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug testReleaseUnitTest lintRelease bundleRelease assembleQaRelease lintQaRelease prepareEmulatorDependencies
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug testReleaseUnitTest lintRelease bundleRelease assembleQaRelease lintQaRelease assembleSideloadRelease lintSideloadRelease prepareEmulatorDependencies
       - name: Verify stable QA certificate
         shell: bash
         run: |

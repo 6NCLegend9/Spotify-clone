@@ -70,11 +70,13 @@ android {
             applicationIdSuffix '.debug'
             versionNameSuffix '-debug'
             buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'true'
+            buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
             if (qaKeystorePath) signingConfig signingConfigs.qa
         }
         release {
             minifyEnabled false
             buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'false'
+            buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'false'
             if (configureReleaseSigning) signingConfig signingConfigs.release
         }
         qaRelease {
@@ -83,7 +85,14 @@ android {
             applicationIdSuffix '.debug'
             versionNameSuffix '-qa'
             buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'true'
+            buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
             if (qaKeystorePath) signingConfig signingConfigs.qa
+        }
+        sideloadRelease {
+            initWith release
+            matchingFallbacks = ['release']
+            buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
+            if (configureReleaseSigning) signingConfig signingConfigs.release
         }
     }
     compileOptions {

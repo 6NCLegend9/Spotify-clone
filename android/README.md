@@ -27,6 +27,11 @@ instead uses the private loopback feed. The QA signer must never be used for
 the production release. The old production Settings download was signed with
 an ephemeral CI debug key; its private key is not available in the repository.
 It cannot be claimed as a data-preserving upgrade to the new signing series.
+The `sideloadRelease` variant carries the installer permission and regular
+HTTPS feed; the Play `release` variant omits that permission and uses Play Core.
+Publishing a regular update requires the same private sideload signing key
+for every version and a verified APK on the Settings manifest. The current
+production download has not been replaced.
 Remove
 the ADB reverse mapping and stop the server after the test.
 

@@ -65,7 +65,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         updater = new PlayAppUpdater(this);
-        if (!PlayAppUpdater.isPlayInstallation(this))
+        if (BuildConfig.SIDELOAD_UPDATES && !PlayAppUpdater.isPlayInstallation(this))
             qaUpdater = new SideloadQaUpdater(this, BuildConfig.QA_UPDATE_CHANNEL);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBackOrFinish);
         getWindow().setStatusBarColor(0xff060d1b);
