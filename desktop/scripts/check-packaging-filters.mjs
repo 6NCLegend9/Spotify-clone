@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -39,4 +41,22 @@ test("extensionless directory rules still include their descendants", () => {
   assert.equal(allowed(filter, "assets/nested/icon.png"), true);
   assert.equal(allowed(filter, "assets/private/key"), false);
   assert.equal(allowed(filter, "outside/icon.png"), false);
+});
+
+test("the Windows build dependency creates and cleans up a literal temporary directory", () => {
+  const helper = require.resolve("electron-winstaller/lib/temp-utils.js");
+  const child = spawnSync(process.execPath, ["-e", `
+    const fs = require("node:fs");
+    const path = require("node:path");
+    require(process.argv[1]).createTempDir("si-").then(directory => {
+      fs.writeFileSync(path.join(directory, "test"), "test");
+      process.stdout.write(directory);
+    }).catch(error => {
+      console.error(error);
+      process.exitCode = 1;
+    });
+  `, helper], { encoding: "utf8" });
+  assert.equal(child.status, 0, child.stderr);
+  assert.match(path.basename(child.stdout), /^si-/);
+  assert.equal(existsSync(child.stdout), false);
 });
