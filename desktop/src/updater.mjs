@@ -65,12 +65,6 @@ export class DesktopUpdater {
       version: info?.version || "",
       detail: "A newer HayKasa Desktop version is available.",
     }));
-    autoUpdater.on("update-not-available", () => this.emit({
-      state: "up-to-date",
-      version: this.app.getVersion(),
-      progress: 0,
-      detail: "HayKasa Desktop is up to date.",
-    }));
     autoUpdater.on("download-progress", (progress) => this.emit({
       state: "downloading",
       progress: Math.max(0, Math.min(100, Number(progress?.percent) || 0)),
@@ -233,7 +227,18 @@ export class DesktopUpdater {
         });
         return this.getStatus();
       }
-      await autoUpdater.checkForUpdates();
+      const result = await autoUpdater.checkForUpdates();
+      if (this.suspended || (options.generation !== undefined && options.generation !== this.checkGeneration)) return this.getStatus();
+      if (result?.isUpdateAvailable === false) {
+        // Only a newer release reaches the feed check. A negative result here
+        // can mean the feed and manifest came from different release snapshots.
+        this.emit({
+          state: "error",
+          version: this.app.getVersion(),
+          progress: 0,
+          detail: `HayKasa Desktop ${manifest.latest} is not available from the update feed yet. Try again later.`,
+        });
+      }
     } catch (error) {
       if (this.suspended || (options.generation !== undefined && options.generation !== this.checkGeneration)) return this.getStatus();
       this.emit({

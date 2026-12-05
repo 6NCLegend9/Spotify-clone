@@ -131,3 +131,18 @@ test("another policy suspension cancels a queued manual retry", async () => {
   h.release(); await Promise.all([retired, manual]);
   assert.equal(h.requests, 0);
 });
+
+test("a feed behind a newer published release cannot report that the app is current", async () => {
+  const h = harness();
+  h.engine.checkForUpdates = async () => {
+    const updateInfo = { version: "1.1.0" };
+    h.listeners.get("update-not-available")?.(updateInfo);
+    return { isUpdateAvailable: false, updateInfo };
+  };
+  const pending = h.updater.checkNow({ manual: true });
+  await new Promise(setImmediate);
+  h.release();
+  const status = await pending;
+  assert.equal(status.state, "error");
+  assert.match(status.detail, /1\.2\.0.*try again/i);
+});
