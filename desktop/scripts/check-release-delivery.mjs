@@ -53,6 +53,7 @@ try {
   const assets = [installer, `${installer}.blockmap`, "latest.yml", "release-manifest.json"].map(name => ({ name }));
   let release = { draft: false, prerelease: false, tag_name: tag, assets };
   let servedEnvelope = envelope;
+  let previewDownload = null;
   const requests = [];
   const fetchImpl = async value => {
     const url = String(value); requests.push(url);
@@ -72,7 +73,7 @@ try {
     .replace(/^export /gm, "");
   const route = vm.createContext({
     Response, URL, console: { error() {} }, process: { env: {} },
-    fetchManualDesktopDownload: async () => null, CURRENT_DESKTOP_API_VERSION: 1,
+    fetchManualDesktopDownload: async () => null, fetchLatestDesktopPreview: async () => previewDownload, CURRENT_DESKTOP_API_VERSION: 1,
     desktopAppDownloadUrl, normalizeDesktopReleaseChannel, desktopRolloutPercent,
     fetchVerifiedDesktopGithubRelease: trust, verifyDesktopReleaseEnvelope,
   });
@@ -110,6 +111,16 @@ try {
   const rejected = await getManifest();
   assert.equal(rejected.published, false);
   assert.equal(rejected.signed, false, "An invalid manifest signature cannot become a signed release");
+  assert.equal(rejected.manualDownload, null, "No preview or legacy build: nothing is offered");
+  previewDownload = { downloadUrl: "/api/desktop/download", installerUrl: "https://github.com/x/releases/download/desktop-internal-v1.1.0-internal.7/HayKasa-Setup-1.1.0-internal.7-x64.exe",
+    version: "1.1.0-internal.7", sizeBytes: 123, source: "github-internal", signatureVerified: false, preview: true };
+  const withPreview = await getManifest();
+  assert.equal(withPreview.published, false, "An unsigned preview never becomes the signed stable release");
+  assert.equal(withPreview.signed, false);
+  assert.equal(withPreview.manualDownload.preview, true, "Unsigned preview is offered as the website download");
+  assert.equal(withPreview.manualDownload.version, "1.1.0-internal.7");
+  assert.equal("installerUrl" in withPreview.manualDownload, false, "Public manifest hides the raw installer URL");
+  previewDownload = null;
   assert.equal((await getFeed(installer)).status, 404, "Untrusted metadata cannot redirect to an installer");
   assert(requests.every(url => url === DESKTOP_RELEASES_API_URL || url.startsWith(baseUrl)));
 
