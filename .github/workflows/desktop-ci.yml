@@ -58,6 +58,8 @@ jobs:
         run: node --test desktop/scripts/check-packaging-filters.mjs
       - name: Verify automatic releases and updater notifications
         run: node desktop/scripts/check-auto-release.mjs
+      - name: Unsigned builds follow the internal update feed
+        run: node desktop/scripts/check-update-channel.mjs
       - name: Verify updater suspension and install-on-quit policy
         run: node --test desktop/scripts/check-updater-suspension.mjs
       - name: Verify useful native diagnostics without credential disclosure

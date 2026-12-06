@@ -349,7 +349,7 @@ export default function DesktopAppCard() {
                       ? "Windows installer. Open the downloaded file to install HayKasa, add Start Menu and desktop shortcuts, and launch it like a normal app. Windows may show a publisher warning until the production signing certificate is configured."
                       : "Signed desktop installer. Open the downloaded file to install HayKasa. Updates are handled by the app after setup."
                   : manualDownload?.preview
-                    ? "Latest Windows build. It isn't code-signed yet, so Windows SmartScreen may say \"Windows protected your PC\" — choose More info, then Run anyway. Download again later to get newer builds; automatic updates start once releases are signed."
+                    ? "Latest Windows build. It isn't code-signed yet, so Windows SmartScreen may say \"Windows protected your PC\" — choose More info, then Run anyway. After setup, HayKasa updates itself to newer builds automatically."
                   : manualDownload
                     ? "Previously published Windows installer. Automatic updates are not available for this download. Windows may show a publisher warning."
                     : "A Windows installer is not available right now. Already-installed desktop apps can still use HayKasa."}
