@@ -8,6 +8,9 @@ const repository = ANDROID_RELEASE_REPOSITORY;
 const runId = process.env.ANDROID_PREVIEW_RUN_ID;
 const maximum = 100 * 1024 * 1024;
 const apkName = ANDROID_APK_NAME;
+// Durable website signer (alias haykasa-website). Every published APK must use
+// it so the in-app updater can install newer builds over older ones.
+const WEBSITE_CERT_SHA256 = "0206dab6212e472aa2932ca8a0a09ec1fb855b72b227ac475e7d70bec855319d";
 class PublicationError extends Error {}
 function requireValue(condition, message) { if (!condition) throw new PublicationError(message); }
 function gh(args) { return execFileSync("gh", args, { maxBuffer: maximum, stdio: ["ignore", "pipe", "pipe"] }); }
@@ -61,14 +64,20 @@ function main() {
   try { execFileSync("git", ["merge-base", "--is-ancestor", run.head_sha, "origin/main"], { stdio: "ignore" }); merged = true; } catch { /* Reject source outside main. */ }
   requireValue(merged, "Android source must already be merged into main.");
   const jobs = completeList(`actions/runs/${runId}/jobs?per_page=100&filter=latest`, "jobs");
-  requireValue(["apk", "Android 33 emulator", "Android 36 emulator", "Live Android playback qualification"].every(name => {
-    const matches = jobs.filter(job => job.name === name);
-    return matches.length === 1 && matches[0].status === "completed" && matches[0].conclusion === "success"
-      && matches[0].run_id === run.id && matches[0].head_sha === run.head_sha;
-  }), "APK, both required emulator jobs and live playback qualification must pass for this exact run before publication.");
+  const job = name => {
+    const matches = jobs.filter(item => item.name === name);
+    return matches.length === 1 && matches[0].status === "completed" && matches[0].run_id === run.id
+      && matches[0].head_sha === run.head_sha ? matches[0].conclusion : null;
+  };
+  requireValue(["apk", "Private website-signed APK", "Android 33 emulator", "Android 36 emulator"].every(name => job(name) === "success"),
+    "APK, website-signed APK and both emulator jobs must pass for this exact run before publication.");
+  // Live YouTube qualification runs only on request; publish without it but say so.
+  const live = job("Live Android playback qualification");
+  requireValue(live === "success" || live === "skipped", "Live Android playback qualification failed for this run.");
+  const liveQualified = live === "success";
   const artifacts = completeList(`actions/runs/${runId}/artifacts?per_page=100`, "artifacts");
-  const matches = artifacts.filter(artifact => artifact.name === `haykasa-android-debug-${run.head_sha}` && artifact.expired === false);
-  requireValue(matches.length === 1, "Exactly one unexpired Android debug artifact is required.");
+  const matches = artifacts.filter(artifact => artifact.name === `haykasa-android-website-sideload-${run.head_sha}` && artifact.expired === false);
+  requireValue(matches.length === 1, "Exactly one unexpired website-signed Android artifact is required.");
   const artifact = matches[0];
   requireValue(Number.isSafeInteger(artifact.id) && artifact.id > 0 && Number.isSafeInteger(artifact.size_in_bytes)
     && artifact.size_in_bytes > 0 && artifact.size_in_bytes < maximum && /^sha256:[a-f0-9]{64}$/.test(artifact.digest || "")
@@ -78,12 +87,15 @@ function main() {
   requireValue(`sha256:${sha256(archive)}` === artifact.digest, "Artifact archive digest mismatch.");
   fs.writeFileSync("android-preview-artifact.zip", archive);
   const entries = execFileSync("unzip", ["-Z1", "android-preview-artifact.zip"], { encoding: "utf8", maxBuffer: 4096 }).trim();
-  requireValue(entries === "app-debug.apk", "Unexpected artifact archive contents.");
-  const apk = execFileSync("unzip", ["-p", "android-preview-artifact.zip", "app-debug.apk"], { maxBuffer: maximum });
+  requireValue(entries === "app-sideloadRelease.apk", "Unexpected artifact archive contents.");
+  const apk = execFileSync("unzip", ["-p", "android-preview-artifact.zip", "app-sideloadRelease.apk"], { maxBuffer: maximum });
   requireValue(apk.length > 0 && apk.length < maximum, "Invalid APK size.");
   fs.writeFileSync(apkName, apk);
   const signature = execFileSync("jarsigner", ["-verify", apkName], { encoding: "utf8", maxBuffer: 64000, env: { ...process.env, LC_ALL: "C" } });
   requireValue(/jar verified\./i.test(signature), "APK JAR signature verification failed.");
+  const certificate = execFileSync("keytool", ["-printcert", "-jarfile", apkName], { encoding: "utf8", maxBuffer: 64000, env: { ...process.env, LC_ALL: "C" } });
+  const signer = /SHA256:\s*([0-9A-F:]+)/i.exec(certificate)?.[1]?.replaceAll(":", "").toLowerCase();
+  requireValue(signer === WEBSITE_CERT_SHA256, "APK is not signed with the durable HayKasa website certificate.");
   const digest = sha256(apk);
   const tag = `${ANDROID_PREVIEW_TAG_PREFIX}${run.head_sha}`;
   const existing = api(`releases/tags/${tag}`, true);
@@ -100,8 +112,8 @@ function main() {
   const metadata = { schemaVersion: 1, sourceSha: run.head_sha, workflowRunId: run.id, artifactId: artifact.id,
     artifactSha256: artifact.digest.slice(7), apkSha256: digest, apkSizeBytes: apk.length,
     sourceCommittedAt: timestamp(execFileSync("git", ["show", "-s", "--format=%cI", run.head_sha], { encoding: "utf8" }).trim()),
-    buildCreatedAt: timestamp(run.created_at), androidApis: [33, 36] };
-  const notes = `Download **${apkName}** below and open it on Android 6.0+. No ZIP extraction or GitHub account is needed.\n\nPreview build **${run.head_sha.slice(0, 7)}**, created ${metadata.buildCreatedAt}. APK and Android 13/API33 + Android 16/API36 emulator checks passed.\n\nSamsung Auto Blocker may prevent installation outside approved stores. You can use https://haykasa.vercel.app without an APK. Installation help: https://github.com/${repository}/blob/main/android/README.md#samsung-unknown-app-blocked .\n\nThis is a debug-signed **Android Preview**, not a Play Store or production-signed release. A preview built with another test key may require uninstalling the older preview first. These downloads do not provide automatic Android updates.\n\nThe app uses HayKasa's live mobile website. Embedded YouTube remains a foreground fallback; native source audio requires an available backend. Emulator checks do not prove live extraction or physical-device behavior.\n\nVerified build: https://github.com/${repository}/actions/runs/${runId} . Source commit: ${run.head_sha}, merged into main.\n\nAPK SHA-256: \`${digest}\`.\n\n<!-- ${ANDROID_PREVIEW_METADATA_MARKER} ${JSON.stringify(metadata)} -->\n`;
+    buildCreatedAt: timestamp(run.created_at), androidApis: [33, 36], liveQualified };
+  const notes = `Download **${apkName}** below and open it on Android 6.0+. No ZIP extraction or GitHub account is needed.\n\nPreview build **${run.head_sha.slice(0, 7)}**, created ${metadata.buildCreatedAt}. APK and Android 13/API33 + Android 16/API36 emulator checks passed${liveQualified ? ", including live playback qualification" : "; live YouTube playback qualification was not run for this build"}.\n\nSamsung Auto Blocker may prevent installation outside approved stores. You can use https://haykasa.vercel.app without an APK. Installation help: https://github.com/${repository}/blob/main/android/README.md#samsung-unknown-app-blocked .\n\nThis **Android Preview** is signed with HayKasa's permanent website key (certificate SHA-256 \`${WEBSITE_CERT_SHA256}\`), so newer previews install over older ones and the app's **Check for updates** button can update it. It is not a Play Store release. Older debug-signed previews must be uninstalled once before installing this one.\n\nThe app uses HayKasa's live mobile website. Embedded YouTube remains a foreground fallback; native source audio requires an available backend. Emulator checks do not prove live extraction or physical-device behavior.\n\nVerified build: https://github.com/${repository}/actions/runs/${runId} . Source commit: ${run.head_sha}, merged into main.\n\nAPK SHA-256: \`${digest}\`.\n\n<!-- ${ANDROID_PREVIEW_METADATA_MARKER} ${JSON.stringify(metadata)} -->\n`;
   fs.writeFileSync("android-preview-notes.md", notes);
   gh(["release", "create", tag, apkName, "--repo", repository, "--target", run.head_sha, "--prerelease", "--latest=false", "--title", `HayKasa Android Preview ${run.head_sha.slice(0, 7)}`, "--notes-file", "android-preview-notes.md"]);
   const published = api(`releases/tags/${tag}`);

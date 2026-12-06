@@ -94,6 +94,10 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/haykasa-website.jks"
           chmod 600 "$RUNNER_TEMP/haykasa-website.jks"
           echo "HAYKASA_ANDROID_WEBSITE_KEYSTORE_PATH=$RUNNER_TEMP/haykasa-website.jks" >> "$GITHUB_ENV"
+      - name: Number published website builds
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: echo "HAYKASA_ANDROID_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Build release-like website updater APK
         working-directory: android
         env:

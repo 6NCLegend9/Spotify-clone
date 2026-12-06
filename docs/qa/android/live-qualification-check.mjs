@@ -50,12 +50,15 @@ const admit = new Function("completeList", "requireValue", "runId", "run", admis
 function publication(jobs) {
   admit(() => jobs, (condition, reason) => { if (!condition) throw Error(reason); }, "123", { id: 123, head_sha: commit });
 }
-const jobs = ["apk", "Android 33 emulator", "Android 36 emulator", "Live Android playback qualification"]
+const jobs = ["apk", "Android 33 emulator", "Android 36 emulator", "Live Android playback qualification", "Private website-signed APK"]
   .map(name => ({ name, status: "completed", conclusion: "success", run_id: 123, head_sha: commit }));
-test("publication requires the exact-run live qualification job", () => {
+test("publication blocks a failed live qualification but allows a skipped one", () => {
   publication(jobs);
-  assert.throws(() => publication(jobs.slice(0, 3)));
-  for (const override of [{ conclusion: "failure" }, { conclusion: "skipped" }, { head_sha: "b".repeat(40) }, { run_id: 124 }]) {
-    assert.throws(() => publication([...jobs.slice(0, 3), { ...jobs[3], ...override }]));
+  const without = jobs.filter((_, index) => index !== 3);
+  assert.throws(() => publication(without));
+  publication([...without, { ...jobs[3], conclusion: "skipped" }]);
+  for (const override of [{ conclusion: "failure" }, { head_sha: "b".repeat(40) }, { run_id: 124 }]) {
+    assert.throws(() => publication([...without, { ...jobs[3], ...override }]));
   }
+  assert.throws(() => publication(jobs.slice(0, 4)), /website-signed APK/);
 });

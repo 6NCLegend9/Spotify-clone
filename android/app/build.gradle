@@ -53,7 +53,8 @@ android {
         applicationId 'app.haykasa.android'
         minSdk 23
         targetSdk 36
-        versionCode 13
+        // CI sets this for published website builds so each one is newer.
+        versionCode((System.getenv('HAYKASA_ANDROID_VERSION_CODE') ?: '13') as int)
         versionName '1.0.12'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
