@@ -158,6 +158,42 @@ async function scenario(name, kind, mode, run, viewport = { width: 1440, height:
         assert.equal(await page.evaluate(() => qaAddRequests[0].id), 'collab-object');
         assert.equal(await page.evaluate(() => qaEvents.length), 1);
       });
+      await scenario(kind + '-adds-one-track-to-several-playlists', kind, 'normal', async page => {
+        await open(page, kind);
+        await page.getByRole('menuitem', { name: 'Add to several playlists…', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add to playlists' });
+        await dialog.waitFor();
+        assert.equal(await dialog.getByRole('button', { name: 'Add', exact: true }).isDisabled(), true);
+        await dialog.getByRole('checkbox', { name: 'A private playlist 1' }).check();
+        await dialog.getByRole('checkbox', { name: 'A private playlist 3' }).check();
+        await dialog.getByRole('button', { name: 'Add to 2 playlists', exact: true }).click();
+        await dialog.waitFor({ state: 'detached' });
+        assert.deepEqual(await page.evaluate(() => qaAddRequests.map(item => [item.id, item.song, Boolean(item.options.requestId), Boolean(item.options.allowDuplicate)])),
+          [['A-1', 'abcdefghijk', true, false], ['A-3', 'abcdefghijk', true, false]]);
+        assert.equal(await page.evaluate(() => qaEvents.length), 2);
+        assert.equal(await page.evaluate(() => qaToasts.includes('Added to 2 playlists')), true);
+      });
+      await scenario(kind + '-several-playlists-skips-duplicates-and-keeps-failures', kind, 'normal', async page => {
+        await page.evaluate(() => { qaAddMode = 'duplicate'; });
+        await open(page, kind);
+        await page.getByRole('menuitem', { name: 'Add to several playlists…', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Add to playlists' });
+        await dialog.getByRole('checkbox', { name: 'A private playlist 2' }).check();
+        await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+        await dialog.waitFor({ state: 'detached' });
+        assert.equal(await page.evaluate(() => qaToasts.includes('Already in A private playlist 2')), true);
+        assert.equal(await page.evaluate(() => qaEvents.length), 0);
+        await page.evaluate(() => { qaAddMode = 'error'; });
+        await open(page, kind);
+        await page.getByRole('menuitem', { name: 'Add to several playlists…', exact: true }).click();
+        await dialog.getByRole('checkbox', { name: 'A private playlist 1' }).check();
+        await dialog.getByRole('checkbox', { name: 'A private playlist 2' }).check();
+        await dialog.getByRole('button', { name: 'Add to 2 playlists', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Add to 2 playlists', exact: true }).waitFor();
+        assert.equal(await dialog.getByRole('checkbox', { name: 'A private playlist 1' }).isChecked(), true);
+        assert.equal(await dialog.getByRole('checkbox', { name: 'A private playlist 2' }).isChecked(), true);
+        assert.equal(await dialog.getByRole('checkbox', { name: 'A private playlist 3' }).isChecked(), false);
+      });
       await scenario(kind + '-read-only-library-keeps-create-and-add', kind, 'normal', async page => {
         await page.evaluate(() => { qaDestinationLists.A = [
           { _id: 'read-only', name: 'Saved public read-only', user: 'other', collaborators: [], visibility: 'public' },

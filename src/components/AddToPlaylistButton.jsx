@@ -18,6 +18,7 @@ import useAccountScope from "@/hooks/useAccountScope";
 import usePlaylistAddition from "@/hooks/usePlaylistAddition";
 import PlaylistDuplicateDialog from "@/components/PlaylistDuplicateDialog";
 import PlaylistModal from "@/components/Sidebar/PlaylistModal";
+import AddToPlaylistsDialog from "@/components/AddToPlaylistsDialog";
 
 const menuItemClass = "block min-h-11 w-full truncate rounded-md px-2 py-2 text-left text-sm text-white hover:bg-[var(--navy-panel)] hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-50";
 
@@ -38,6 +39,7 @@ function AccountAddToPlaylistButton({ track, className = "", scope }) {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [choosingMany, setChoosingMany] = useState(false);
   const closeMenu = () => {
     if (menuRef.current?.contains(document.activeElement)) buttonRef.current?.focus();
     setShowMenu(false);
@@ -221,6 +223,8 @@ function AccountAddToPlaylistButton({ track, className = "", scope }) {
                   {addingId === playlist._id ? "Adding…" : playlist.name || "Untitled playlist"}
                 </button>
               ))}
+              {!loading && !loadError && playlists?.length > 1 && <button type="button" role="menuitem" disabled={Boolean(addingId)} className={menuItemClass}
+                onClick={() => { closeMenu(); setChoosingMany(true); }}>Add to several playlists…</button>}
               {!loading && !loadError && <button type="button" role="menuitem" disabled={Boolean(addingId)} className={menuItemClass}
                 onClick={() => { closeMenu(); setCreating(true); }}>Create playlist</button>}
             </div>
@@ -228,6 +232,8 @@ function AccountAddToPlaylistButton({ track, className = "", scope }) {
           document.body,
         )}
       <PlaylistDuplicateDialog addition={addition} />
+      <AddToPlaylistsDialog open={choosingMany} onClose={() => setChoosingMany(false)}
+        track={track} playlists={playlists} scope={scope} />
       <PlaylistModal show={creating} setShow={setCreating} navigateOnCreate={false}
         onCreated={playlist => {
           if (!scope.isCurrent()) return;

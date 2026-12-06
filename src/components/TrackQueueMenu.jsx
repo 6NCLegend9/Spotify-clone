@@ -28,6 +28,7 @@ import { placeAnchoredMenu } from "@/utils/anchoredMenu.mjs";
 import { canEditPlaylist } from "@/utils/playlistAccess.mjs";
 import useAccountScope from "@/hooks/useAccountScope";
 import usePlaylistAddition from "@/hooks/usePlaylistAddition";
+import AddToPlaylistsDialog from "@/components/AddToPlaylistsDialog";
 import PlaylistDuplicateDialog from "@/components/PlaylistDuplicateDialog";
 import PlaylistModal from "@/components/Sidebar/PlaylistModal";
 
@@ -49,6 +50,7 @@ function AccountTrackQueueMenu({ track, className = "", buttonLabel = "Track opt
   const [view, setView] = useState("actions");
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const [playlists, setPlaylists] = useState(null);
+  const [choosingMany, setChoosingMany] = useState(false);
   const [loadingPlaylists, setLoadingPlaylists] = useState(false);
   const [playlistError, setPlaylistError] = useState("");
   const [creating, setCreating] = useState(false);
@@ -260,6 +262,8 @@ function AccountTrackQueueMenu({ track, className = "", buttonLabel = "Track opt
           {!loadingPlaylists && !playlistError && playlists?.length === 0 && <p className="px-3 py-3 text-xs text-[var(--muted)]">No editable playlists.</p>}
           {!loadingPlaylists && !playlistError && <button type="button" role="menuitem" disabled={Boolean(addingPlaylistId)} className={actionClass}
             onClick={() => { closeMenu(); setCreating(true); }}><FiPlus size="1em" aria-hidden="true" /><span>Create playlist</span></button>}
+          {!loadingPlaylists && !playlistError && playlists?.length > 1 && <button type="button" role="menuitem" disabled={Boolean(addingPlaylistId)} className={actionClass}
+            onClick={() => { closeMenu(); setChoosingMany(true); }}><FiPlus size="1em" aria-hidden="true" /><span>Add to several playlists…</span></button>}
           {!loadingPlaylists && !playlistError && playlists?.length > 0 && <div className="max-h-56 overflow-y-auto overscroll-contain py-1">
             {playlists.map((playlist) => <button
               key={playlist._id}
@@ -309,6 +313,8 @@ function AccountTrackQueueMenu({ track, className = "", buttonLabel = "Track opt
       </button>
       {menu}
       <PlaylistDuplicateDialog addition={addition} />
+      <AddToPlaylistsDialog open={choosingMany} onClose={() => setChoosingMany(false)}
+        track={track} playlists={playlists} scope={scope} />
       <PlaylistModal show={creating} setShow={setCreating} navigateOnCreate={false}
         onCreated={playlist => {
           if (!scope.isCurrent()) return;
