@@ -538,6 +538,20 @@ export default function useJamSession() {
             toast("Aux is back with the host.");
           }
         })
+        .on("broadcast", { event: "member-removed" }, ({ payload }) => {
+          if (!isCurrent() || !payload?.targetId) return;
+          if (payload.targetId === participantKeyRef.current && asRole === "guest") {
+            resetLocal();
+            toast.error("The host removed you from this Jam.");
+            return;
+          }
+          membersRef.current.delete(payload.targetId);
+          publishMembers();
+          if (asRole === "host" && auxRef.current?.holderId === payload.targetId) {
+            publishAux(null);
+            toast("Aux is back with the host.");
+          }
+        })
         .on("broadcast", { event: "enqueue" }, ({ payload }) => {
           if (isCurrent() && payload?.track?.id) {
             dispatch(appendToQueue([payload.track]));
@@ -776,6 +790,22 @@ export default function useJamSession() {
     return true;
   }, [publishAux]);
 
+  const removeMember = useCallback(async (participantId) => {
+    const channel = channelRef.current;
+    if (roleRef.current !== "host" || !channel || !participantId || participantId === participantKeyRef.current) return false;
+    const member = membersRef.current.get(participantId);
+    const result = await channel.send({ type: "broadcast", event: "member-removed", payload: { targetId: participantId } });
+    if (result !== "ok") {
+      toast.error("Couldn’t remove that listener. Try again.");
+      return false;
+    }
+    membersRef.current.delete(participantId);
+    publishMembers();
+    if (auxRef.current?.holderId === participantId) publishAux(null);
+    toast(`${member?.name || "Listener"} was removed and can’t rejoin with this code.`);
+    return true;
+  }, [publishAux, publishMembers]);
+
   const reclaimAux = useCallback(() => {
     if (roleRef.current !== "host" || !auxRef.current) return false;
     publishAux(null);
@@ -974,6 +1004,7 @@ export default function useJamSession() {
     postScore,
     hasAux: canControlAux(aux, participantKeyRef.current),
     passAux,
+    removeMember,
     reclaimAux,
     requestAuxSkip,
   };

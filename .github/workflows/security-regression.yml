@@ -25,6 +25,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Jam channel revocation and stale-delivery regressions
         run: node scripts/check-jam-revocation.mjs
+      - name: Jam host removal blocks the removed account
+        run: node --test scripts/check-jam-member-removal.mjs
       - name: Crowd station cache isolation regressions
         run: |
           node scripts/check-crowd-cache.mjs

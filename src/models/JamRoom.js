@@ -4,6 +4,8 @@ const schema = new mongoose.Schema({
   code: { type: String, required: true, unique: true },
   hostId: { type: String, required: true },
   members: { type: [String], default: [] },
+  // Accounts the host removed. They cannot rejoin with the room code.
+  removedMembers: { type: [String], default: [] },
   startedAt: { type: Number, required: true },
   expiresAt: { type: Date, required: true },
   closed: { type: Boolean, default: false },

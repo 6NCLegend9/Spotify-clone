@@ -28,6 +28,17 @@ export async function POST(request) {
     }
     if (body.event === "sync") payload.at = Date.now();
     if (body.event === "arcade-score") Object.assign(payload, sanitizeArcadeScore({ ...body.payload, name: payload.name }));
+    if (body.event === "member-removed") {
+      const targetId = typeof body.payload.targetId === "string" ? body.payload.targetId : "";
+      if (!/^[a-f0-9]{24}$/i.test(targetId) || targetId === userId || targetId === String(room.hostId)) return apiError("VALIDATION_ERROR");
+      const removed = await JamRoom.updateOne(
+        { _id: room._id, hostId: userId, "removedMembers.199": { $exists: false } },
+        { $pull: { members: targetId }, $addToSet: { removedMembers: targetId } },
+      );
+      if (!removed.matchedCount) return apiError("VALIDATION_ERROR", { message: "This Jam can’t remove more listeners." });
+      for (const key of Object.keys(payload)) if (!["participantId", "role", "name", "startedAt"].includes(key)) delete payload[key];
+      payload.targetId = targetId;
+    }
     if (body.event === "member-left") {
       if (role === "host") body.event = "ended";
       else await JamRoom.updateOne({ _id: room._id }, { $pull: { members: userId } });

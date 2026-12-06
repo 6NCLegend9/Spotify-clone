@@ -163,6 +163,7 @@ export async function POST(request) {
           ],
         },
         { $or: [{ members: userId }, { "members.49": { $exists: false } }] },
+        { removedMembers: { $ne: userId } },
       ],
     }, { $addToSet: { members: userId } }, { new: true });
     if (!room) return apiError("NOT_FOUND", { message: "This Jam is no longer available or is full." });

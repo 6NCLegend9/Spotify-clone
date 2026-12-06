@@ -44,8 +44,9 @@ export async function signedJamChannel(raw, grant) {
         if (!active || !data) return;
         if (["heartbeat", "join-request", "join-accept"].includes(data.event)) members.set(data.senderId, { payload: data.payload, seenAt: Date.now() });
         if (data.event === "member-left" || data.event === "ended") members.delete(data.senderId);
+        if (data.event === "member-removed" && typeof data.payload?.targetId === "string") members.delete(data.payload.targetId);
         handler({ payload: data.payload });
-        if (["heartbeat", "join-request", "join-accept", "member-left"].includes(data.event)) presenceHandlers.forEach((callback) => callback());
+        if (["heartbeat", "join-request", "join-accept", "member-left", "member-removed"].includes(data.event)) presenceHandlers.forEach((callback) => callback());
       });
       return wrapper;
     },

@@ -450,6 +450,29 @@ export default function JamController() {
               </div>
             ) : null}
 
+            {jam.role === "host" && jam.status === "connected" && (jam.people || []).some((person) => person.role === "guest") ? (
+              <div className="glass-panel rounded-xl p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#9aa8b5]">Listeners</p>
+                <ul className="mt-2 flex flex-col gap-1">
+                  {(jam.people || [])
+                    .filter((person) => person.role === "guest")
+                    .map((person) => (
+                      <li key={person.participantId} className="flex items-center justify-between gap-3 text-sm text-gray-200">
+                        <span className="truncate">{person.name}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${person.name} from this Jam`}
+                          onClick={() => void jam.removeMember(person.participantId)}
+                          className="min-h-11 shrink-0 rounded-full px-3 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ) : null}
+
             {jam.role === "host" && jam.status === "connected" ? (
               <div className="glass-panel rounded-xl p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#9aa8b5]">Pass the aux</p>
