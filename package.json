@@ -85,10 +85,10 @@
     "@serwist/next": {
       "browserslist": "4.28.7",
       "zod": "4.6.6",
-      "glob": "14.0.2"
+      "glob": "14.0.7"
     },
     "@serwist/build": {
-      "glob": "14.0.2",
+      "glob": "14.0.7",
       "zod": "4.6.6"
     },
     "source-map-js": "1.2.2"
