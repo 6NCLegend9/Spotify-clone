@@ -88,6 +88,9 @@ function AccountSearchResults({ query }) {
   const [extrasLoaded, setExtrasLoaded] = useState(false);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const [extrasError, setExtrasError] = useState(null);
+  // The Top result is chosen once per query, after artist results settle, so
+  // the card never swaps from a song to an artist under the user's pointer.
+  const [topChoice, setTopChoice] = useState(null);
   const [followedArtists, setFollowedArtists] = useState({ followedArtists: [], followedArtistsMeta: [] });
   const [followError, setFollowError] = useState(null);
   const [loadingFollows, setLoadingFollows] = useState(false);
@@ -351,7 +354,15 @@ function AccountSearchResults({ query }) {
     if (isAll && !loading && !extrasLoaded) void loadExtras();
   }, [isAll, loading, extrasLoaded, loadExtras]);
 
-  const topArtist = isAll ? preferredArtistChannel(artists, query) : null;
+  useEffect(() => {
+    if (!isAll || !extrasLoaded || loadingExtras) return;
+    setTopChoice((current) => current?.query === query
+      ? current
+      : { query, artist: preferredArtistChannel(artists, query) });
+  }, [isAll, extrasLoaded, loadingExtras, artists, query]);
+
+  const topDecided = topChoice?.query === query;
+  const topArtist = isAll && topDecided ? topChoice.artist : null;
   const songsToShow = isAll ? visibleResults.slice(0, 4) : visibleResults;
 
   const playPlaylist = async (playlist) => {
@@ -444,7 +455,11 @@ function AccountSearchResults({ query }) {
       {!loading && resultType === "video" && visibleResults.length > 0 && <div className={isAll ? styles.overview : styles.songResults}>
         {isAll && <section aria-label="Top result">
           <h2 className="mb-4 text-2xl font-bold">Top result</h2>
-          {topArtist ? <article className={styles.topCard}>
+          {!topDecided ? <div className={`${styles.topCard} animate-pulse`} aria-busy="true" aria-label="Loading top result" data-top-result-pending="">
+            <div className="mb-5 h-24 w-24 rounded-md bg-white/10" />
+            <div className="h-7 w-3/4 rounded bg-white/10" />
+            <div className="mt-3 h-5 w-1/3 rounded bg-white/10" />
+          </div> : topArtist ? <article className={styles.topCard}>
             <Link href={artistPageHref(topArtist.id, topArtist.title)} className={styles.topArtist}>
               <MediaImage src={topArtist.thumbnail} alt="" className={styles.topPortrait} />
               <strong>{cleanTitle(topArtist.title)}</strong><span>Artist</span>
