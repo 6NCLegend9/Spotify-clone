@@ -17,6 +17,7 @@ export const SUPPORTED_USER_SETTING_KEYS = Object.freeze([
   "captions",
   "fadeEnabled",
   "fadeSeconds",
+  "crossfadeSeconds",
   "discordPresence",
   "discordPresenceConsent",
   "browserNotifications",

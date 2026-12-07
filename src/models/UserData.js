@@ -123,6 +123,7 @@ const fileSchema = new mongoose.Schema(
             captions: { type: Boolean, default: false },
             fadeEnabled: { type: Boolean, default: true },
             fadeSeconds: { type: Number, min: 0, max: 12, default: 0.8 },
+            crossfadeSeconds: { type: Number, min: 0, max: 6, default: 0 },
             discordPresence: { type: Boolean, default: false },
             discordPresenceConsent: { type: Boolean, default: false },
             browserNotifications: { type: Boolean, default: false },

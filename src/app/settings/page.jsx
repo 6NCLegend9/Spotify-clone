@@ -20,6 +20,7 @@ import AccessibleDialog from "@/components/AccessibleDialog";
 import { hasAndroidAudioBridge, getAndroidAudioProcessingSupport, getAndroidMeasuredLoudnessSupport, subscribeAndroidAudioProcessingSupport } from "@/components/MusicPlayer/media/androidAudioElement.mjs";
 import useAccountScope from "@/hooks/useAccountScope";
 import { browserNotificationPermission, browserNotificationsEnabled, requestBrowserNotificationPermission } from "@/utils/browserNotifications.mjs";
+import { DEFAULT_CROSSFADE_SECONDS, MAX_CROSSFADE_SECONDS } from "@/utils/crossfade.mjs";
 
 const normalizationOptions = [["quiet", "Quiet"], ["normal", "Original"], ["loud", "Loud"]];
 const eqPresetOptions = EQ_PRESETS.map((preset) => [preset, preset]);
@@ -415,6 +416,29 @@ function AccountSettings({ scope }) {
             className="mt-3 h-8 w-full accent-[#096192] disabled:opacity-40"
           />
         </label>
+        <div className="mt-6 border-t border-white/10 pt-5">
+          <Toggle
+            label="Crossfade songs"
+            description="The next song starts while the current one fades out, so they overlap. Works in desktop browsers and the Windows app; phones keep the fade above."
+            checked={Number(settings.crossfadeSeconds) > 0}
+            onChange={(value) => set("crossfadeSeconds", value ? DEFAULT_CROSSFADE_SECONDS : 0)}
+          />
+          {Number(settings.crossfadeSeconds) > 0 && (
+            <label className="mt-4 block text-sm text-gray-300">
+              Crossfade length · {Number(settings.crossfadeSeconds).toFixed(1)}s
+              <input
+                type="range"
+                min="1"
+                max={MAX_CROSSFADE_SECONDS}
+                step="0.5"
+                value={settings.crossfadeSeconds}
+                aria-valuetext={`${Number(settings.crossfadeSeconds).toFixed(1)} seconds`}
+                onChange={(event) => set("crossfadeSeconds", Number(event.target.value))}
+                className="mt-3 h-8 w-full accent-[#096192]"
+              />
+            </label>
+          )}
+        </div>
       </section>
 
       <section className="settings-grid mb-8 grid gap-6">

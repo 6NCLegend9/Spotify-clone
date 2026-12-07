@@ -72,6 +72,11 @@ function validatedSettings(value) {
       && (!Number.isFinite(setting) || setting < 0 || setting > 12)
     ) {
       invalidSetting("fadeSeconds must be a number between 0 and 12.");
+    } else if (
+      key === "crossfadeSeconds"
+      && (!Number.isFinite(setting) || setting < 0 || setting > 6)
+    ) {
+      invalidSetting("crossfadeSeconds must be a number between 0 and 6.");
     }
 
     settings[key] = setting;

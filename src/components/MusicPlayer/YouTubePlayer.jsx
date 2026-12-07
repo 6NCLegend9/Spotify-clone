@@ -76,6 +76,7 @@ import { accountStorageGeneration } from "@/utils/accountStorage.mjs";
 import { publishMediaMetadata, publishMediaPlaybackState } from "@/utils/mediaSessionCompatibility.mjs";
 import { shouldHoldPlaybackWakeLock } from "@/utils/wakeLockPolicy.mjs";
 import { hiddenYoutubeViewportStyle, HIDDEN_YOUTUBE_VIEWPORT } from "@/utils/youtubePresentationPolicy.mjs";
+import { effectiveCrossfadeSeconds } from "@/utils/crossfade.mjs";
 const ClockedCaptionKaraoke = dynamic(() => import("./ClockedCaptionKaraoke"), { ssr: false });
 
 const handleThumbError = (event) => {
@@ -181,12 +182,23 @@ function YouTubePlayer() {
     captions,
     fadeEnabled,
     fadeSeconds,
+    crossfadeSeconds: crossfadeSetting,
     privateSession,
     listeningInsights,
     owner: settingsOwner,
   } = useSelector((state) => state.settings);
-  const transitionMode = "off";
-  const crossfadeSeconds = 0;
+  // Overlapping crossfade needs two YouTube players sounding at once, which
+  // phones, data saver and the native Android engine cannot do.
+  const [overlapEnvironment, setOverlapEnvironment] = useState({ coarsePointer: false, finePointer: true });
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    setOverlapEnvironment({
+      coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+      finePointer: window.matchMedia("(any-pointer: fine)").matches,
+    });
+  }, []);
+  const crossfadeSeconds = effectiveCrossfadeSeconds(crossfadeSetting, { ...overlapEnvironment, dataSaver });
+  const transitionMode = crossfadeSeconds > 0 ? "crossfade" : "off";
   const videoId = video?.id || "";
   const playbackVolume = youtubePlaybackVolume(undefined, normalization);
   const captionsEnabled = captions !== false;
@@ -2362,8 +2374,10 @@ function YouTubePlayer() {
       const remaining = dur - time;
       // Fade the last seconds of the track down so it blends into the next one.
       const fadeWindow = Math.min(Number(fadeSeconds) || 0, dur / 3);
+      const crossfadeWillRun = crossfadeSeconds > 0 && nextVideo && isPreloadedFor(nextVideo.id);
       if (
-        fadeEnabled !== false
+        !crossfadeWillRun
+        && fadeEnabled !== false
         && !activePlayer.nativeRepeatOne
         && dur > 8
         && fadeWindow >= 0.5
@@ -2376,7 +2390,7 @@ function YouTubePlayer() {
         rampVolume(activePlayer, 1, 0, { durationMs: remaining * 1000 });
       }
 
-      const requestedFadeSeconds = 0;
+      const requestedFadeSeconds = crossfadeSeconds;
       // YouTube's first iframe media segment is typically about five seconds.
       // Releasing the outgoing stream sooner leaves headroom for segment two.
       const crossfadeWindow = Math.min(

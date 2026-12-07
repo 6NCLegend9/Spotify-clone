@@ -43,6 +43,8 @@ jobs:
       - run: node docs/qa/vercel-media/config-check.cjs
       - run: node docs/qa/playlist-duration/check.cjs
       - run: node docs/qa/home-discovery/check.cjs
+      - name: Verify crossfade length, curves and where overlap is allowed
+        run: node --test scripts/check-crossfade.mjs
       - name: Verify search, radio and recommendations skip non-music and long mixes
         run: node --test scripts/check-music-discovery-filter.mjs
       - run: node docs/qa/integration-conflicts/check.cjs
