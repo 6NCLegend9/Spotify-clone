@@ -1019,18 +1019,6 @@ select:-webkit-autofill {
     );
   }
 
-  /* Seigaiha wave scales from the HayKasa logo, fading out under the greeting. */
-  .home-wash::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    opacity: 0.11;
-    background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='40'%20height='20'%20viewBox='0%200%2040%2020'%3E%3Ccircle%20cx='20'%20cy='-10'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='-10'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='-10'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3C/svg%3E");
-    background-size: 40px 20px;
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.55) 35%, transparent 80%);
-    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.55) 35%, transparent 80%);
-  }
-
   .home-header {
     position: relative;
     z-index: 1;
@@ -1041,6 +1029,23 @@ select:-webkit-autofill {
     padding-top: max(0.15rem, env(safe-area-inset-top, 0px));
     margin-bottom: 1.25rem;
   }
+
+  /* Seigaiha wave scales from the HayKasa logo, fading out under the greeting. */
+  .home-header::before {
+    content: "";
+    position: absolute;
+    inset: -1.25rem -1rem auto;
+    height: 15rem;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.11;
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='40'%20height='20'%20viewBox='0%200%2040%2020'%3E%3Ccircle%20cx='20'%20cy='-10'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='-10'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='-10'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3C/svg%3E");
+    background-size: 40px 20px;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.55) 35%, transparent 80%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.55) 35%, transparent 80%);
+  }
+
+  html[data-a11y-contrast="high"] .home-header::before { display: none; }
 
   .home-header-row {
     display: flex;

@@ -1,5 +1,5 @@
 /* Shared music workspace: toolbar, independently scrolling panels and persistent transport. */
-:global(body):has(.navbar) { font-family: Arial, Helvetica, system-ui, sans-serif; background: var(--navy); }
+:global(body):has(.navbar) { font-family: var(--font-poppins); background: var(--navy); }
 :global(.app-shell):has(.navbar) { --accent: var(--appearance-accent, #0E7385); --play-ink: var(--appearance-play-ink, #fff); --text: #F2EEE6; --muted: #A9B8CC; --hairline: rgb(255 255 255 / 10%); --hairline-cyan: rgb(255 255 255 / 10%); --desktop-player-h: 88px; --mobile-player-h: 64px; --mobile-tabbar-h: calc(64px + env(safe-area-inset-bottom, 0px)); height: 100dvh; max-height: 100dvh; min-height: 0; background: var(--navy); }
 .navbar { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: minmax(48px,1fr) minmax(280px,546px) minmax(220px,1fr); align-items: center; min-width: 0; height: 64px; min-height: 64px; padding: 8px 12px; gap: 16px; background: var(--navy); border: 0; border-radius: 0; margin: 0; z-index: 40; }
 .navbar :global(.navbar-slot-start), .navbar :global(.navbar-slot-end), .navbar :global(.navbar-search-cluster) { grid-area: auto; min-width: 0; }
@@ -18,9 +18,9 @@
 .navbar :global(.search-field:focus-within) { background: var(--navy-panel); border-color: #fff; }
 .navbar :global(.search-field-input) { color: #fff; font-size: 16px; font-weight: 400; min-width: 0; letter-spacing: 0; }
 .navbar :global(.search-field-input:focus-visible) { outline: none; }
-.navbar :global(.search-field-input::placeholder), .navbar :global(.search-field-icon) { color: #b3b3b3; }
+.navbar :global(.search-field-input::placeholder), .navbar :global(.search-field-icon) { color: var(--muted); }
 .navbar :global(.search-field-icon), .navbar :global(.search-clear svg), .navbar :global(.search-browse svg), .navbar :global(.search-back svg) { width: 22px; height: 22px; }
-.navbar :global(.search-clear), .navbar :global(.search-browse), .navbar :global(.search-back) { flex-shrink: 0; place-items: center; min-width: 44px; width: 44px; height: 44px; border-radius: 999px; color: #b3b3b3; }
+.navbar :global(.search-clear), .navbar :global(.search-browse), .navbar :global(.search-back) { flex-shrink: 0; place-items: center; min-width: 44px; width: 44px; height: 44px; border-radius: 999px; color: var(--muted); }
 .navbar :global(.search-clear), .navbar :global(.search-back) { display: grid; }
 .navbar :global(.search-clear:hover), .navbar :global(.search-back:hover) { color: var(--text); background: var(--fill); }
 .navbar :global(.search-clear:focus-visible), .navbar :global(.search-browse:focus-visible), .navbar :global(.search-back:focus-visible) { outline: 2px solid var(--text); outline-offset: -4px; }
@@ -30,7 +30,7 @@
 .account img, .account > span { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .account > span { display: grid; place-items: center; background: var(--accent); color: var(--play-ink); font-weight: 700; }
 .accountName { display: none; }
-.install, .signup { color: #b3b3b3; font-size: 14px; font-weight: 700; white-space: nowrap; min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.install, .signup { color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .install:hover, .signup:hover { color: #fff; }
 .login { display: flex; align-items: center; min-height: 48px; padding: 0 28px; background: #fff; color: #000; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; }
 .login:hover { transform: scale(1.03); background: #f0f0f0; }
@@ -54,17 +54,17 @@
 :global(.app-shell):has(.navbar) :global(.kasa-library-scroll a[data-library-playlist][aria-current="page"]) { background: #ffffff12; border-radius: 4px; }
 :global(.app-shell.is-sidebar-collapsed):has(.navbar) :global(.sidebar-head-actions) { display: none; }
 :global(.app-shell.is-sidebar-collapsed):has(.navbar) :global(.sidebar-head) { padding-inline: 8px; }
-:global(.app-shell):has(.navbar) :global(.sidebar-library-title) { display: flex; align-items: center; gap: 12px; min-height: 44px; color: #b3b3b3; font-size: 16px; font-weight: 700; }
+:global(.app-shell):has(.navbar) :global(.sidebar-library-title) { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--muted); font-size: 16px; font-weight: 700; }
 :global(.app-shell):has(.navbar) :global(.sidebar-library-title:hover) { color: #fff; }
 :global(.app-shell):has(.navbar) :global(.kasa-sidebar-nav) { display: none; }
 :global(.app-shell.is-sidebar-collapsed):has(.navbar) :global(.kasa-sidebar-nav) { display: flex; flex-direction: column; padding: 8px; }
-:global(.app-shell):has(.navbar) :global(.nav-link) { border: 0; background: transparent; border-radius: 4px; box-shadow: none; animation: none; min-height: 44px; color: #b3b3b3; font-size: 14px; }
+:global(.app-shell):has(.navbar) :global(.nav-link) { border: 0; background: transparent; border-radius: 4px; box-shadow: none; animation: none; min-height: 44px; color: var(--muted); font-size: 14px; }
 :global(.app-shell):has(.navbar) :global(.nav-link:hover), :global(.app-shell):has(.navbar) :global(.nav-link.is-active) { background: #ffffff12; color: #fff; }
 :global(.app-shell):has(.navbar) :global(.kasa-library-scroll) { overflow-y: auto; min-height: 0; flex: 1; padding: 0 8px 12px; scrollbar-gutter: stable; }
 :global(.app-shell):has(.navbar) :global(.kasa-library-pills) { position: sticky; top: 0; z-index: 2; background: var(--navy-surface); display: flex; gap: 8px; padding: 0 8px 8px; overflow-x: auto; }
 :global(.app-shell):has(.navbar) :global(.kasa-library-pills button) { display: flex; align-items: center; min-height: 36px; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: #ffffff12; white-space: nowrap; }
 :global(.app-shell):has(.navbar) :global(.kasa-library-pills button[aria-pressed="true"]) { background: #fff; color: #000; }
-:global(.app-shell):has(.navbar) :global(.kasa-sidebar-extra) { padding: 16px 8px; color: #b3b3b3; }
+:global(.app-shell):has(.navbar) :global(.kasa-sidebar-extra) { padding: 16px 8px; color: var(--muted); }
 :global(.app-shell):has(.navbar) :global(.kasa-sidebar-extra summary) { min-height: 44px; font-size: 12px; cursor: pointer; }
 :global(.app-shell):has(.navbar) :global(.page-home) { max-width: none; padding: 16px 24px 32px; }
 :global(.app-shell):has(.navbar) :global(.page) { max-width: none; padding-inline: 24px; }
@@ -73,9 +73,9 @@
 :global(.app-shell):has(.navbar) :global(.home-chips) { margin: 0; padding: 0; display: flex; gap: 8px; }
 :global(.app-shell):has(.navbar) :global(.home-chip) { border: 0; background: #ffffff12; color: #fff; min-height: 36px; padding: 8px 14px; font-size: 14px; font-weight: 500; box-shadow: none; }
 :global(.app-shell):has(.navbar) :global(.home-chip.is-active) { background: #fff; color: #000; }
-:global(.app-shell):has(.navbar) :global(.home-display) { font-size: 28px; font-weight: 750; line-height: 1.2; letter-spacing: -.7px; color: #fff; background: none; -webkit-text-fill-color: currentColor; animation: none; }
-:global(.app-shell):has(.navbar) :global(.home-display), :global(.app-shell):has(.navbar) :global(.home-rail-title), :global(.app-shell):has(.navbar) :global(.page-hero h1) { font-family: Arial, Helvetica, system-ui, sans-serif; }
-:global(.app-shell):has(.navbar) :global(.home-subtitle) { font-size: 14px; margin-top: 6px; color: #b3b3b3; }
+:global(.app-shell):has(.navbar) :global(.home-display) { font-size: 30px; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; color: #fff; background: none; -webkit-text-fill-color: currentColor; animation: none; }
+:global(.app-shell):has(.navbar) :global(.home-display), :global(.app-shell):has(.navbar) :global(.home-rail-title), :global(.app-shell):has(.navbar) :global(.page-hero h1) { font-family: var(--font-righteous); letter-spacing: -0.01em; }
+:global(.app-shell):has(.navbar) :global(.home-subtitle) { font-size: 14px; margin-top: 6px; color: var(--muted); }
 :global(.app-shell):has(.navbar) :global(.home-quick) { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
 :global(.app-shell):has(.navbar) :global(.home-quick) > :nth-child(-n+8) { display: flex; }
 :global(.app-shell):has(.navbar) :global(.home-quick-card) { width: 100%; min-height: 64px; height: 64px; gap: 12px; background: #ffffff12; border: 0; border-radius: 4px; box-shadow: none; transform: none; }
@@ -83,15 +83,15 @@
 :global(.app-shell):has(.navbar) :global(.home-quick-art), :global(.app-shell):has(.navbar) :global(.home-quick-card > span:first-child) { width: 64px; height: 64px; }
 :global(.app-shell):has(.navbar) :global(.home-quick-title) { font-size: 14px; font-weight: 700; }
 :global(.app-shell):has(.navbar) :global(.home-rail-title) { font-size: 24px; font-weight: 750; letter-spacing: -.5px; }
-:global(.app-shell):has(.navbar) :global(.home-rail-all) { font-size: 13px; color: #b3b3b3; font-weight: 700; }
+:global(.app-shell):has(.navbar) :global(.home-rail-all) { font-size: 13px; color: var(--muted); font-weight: 700; }
 :global(.app-shell):has(.navbar) :global(.home-rail-card) { width: 180px; flex-basis: 180px; }
 :global(.app-shell):has(.navbar) :global(.home-shelf-card), :global(.app-shell):has(.navbar) :global(.library-tile), :global(.app-shell):has(.navbar) :global(.card) { padding: 12px; background: transparent; border: 0; border-radius: 6px; box-shadow: none; transform: none; }
 :global(.app-shell):has(.navbar) :global(.home-shelf-card:hover), :global(.app-shell):has(.navbar) :global(.library-tile:hover), :global(.app-shell):has(.navbar) :global(.card:hover) { background: #ffffff0d; }
 :global(.app-shell):has(.navbar) :global(.home-square), :global(.app-shell):has(.navbar) :global(.home-square img) { border-radius: 6px; }
 :global(.app-shell):has(.navbar) :global(.home-shelf-title) { font-size: 16px; font-weight: 650; letter-spacing: 0; }
-:global(.app-shell):has(.navbar) :global(.home-shelf-subtitle) { font-size: 14px; color: #b3b3b3; }
+:global(.app-shell):has(.navbar) :global(.home-shelf-subtitle) { font-size: 14px; color: var(--muted); }
 :global(.app-shell):has(.navbar) :global(.btn-primary) { box-shadow: none; background: var(--accent); color: var(--play-ink); }
-:global(.app-shell):has(.navbar) :global(.app-footer) { border-top: 1px solid #ffffff12; color: #b3b3b3; margin: 40px 24px 0; padding: 32px 0; }
+:global(.app-shell):has(.navbar) :global(.app-footer) { border-top: 1px solid #ffffff12; color: var(--muted); margin: 40px 24px 0; padding: 32px 0; }
 :global(.app-shell):has(.navbar) :global(.now-playing-panel__header) { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 8px 16px; }
 :global(.app-shell):has(.navbar) :global(.now-playing-panel__header h2) { font-size: 16px; text-transform: none; letter-spacing: 0; }
 :global(.app-shell):has(.navbar) :global(#kasa-now-playing-slot) { min-height: 0; overflow-y: auto; }
@@ -135,7 +135,7 @@
  :global(.app-shell):has(.navbar) :global(.player-dock:not(.player-dock--full)) { height: var(--mobile-player-h); min-height: var(--mobile-player-h); }
  :global(.app-shell):has(.navbar) :global(.app-tabbar) { display: grid; grid-column: 1; grid-row: 4; background: linear-gradient(color-mix(in srgb, var(--navy-surface) 94%, transparent), var(--navy-surface)); }
  :global(.app-shell):has(.navbar) :global(.app-tab.is-active) { color: #fff; }
- :global(.app-shell):has(.navbar) :global(.app-tab) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 56px; padding: 6px 4px; color: #b3b3b3; font-size: 11px; font-weight: 400; letter-spacing: 0; }
+ :global(.app-shell):has(.navbar) :global(.app-tab) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 56px; padding: 6px 4px; color: var(--muted); font-size: 11px; font-weight: 400; letter-spacing: 0; }
  :global(.app-shell):has(.navbar) :global(.app-tab.is-active) { color: #fff; font-weight: 600; }
  :global(.app-shell):has(.navbar) :global(.app-tab.is-active svg) { filter: none; animation: none; }
  :global(.app-shell):has(.navbar) :global(.kasa-sidebar-nav) { display: flex; flex-direction: column; }
