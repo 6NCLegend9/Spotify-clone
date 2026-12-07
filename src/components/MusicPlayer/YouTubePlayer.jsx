@@ -2466,8 +2466,17 @@ function YouTubePlayer() {
         });
         const existingIds = new Set(list.map((item) => item?.id).filter(Boolean));
 
-        const searches = await Promise.all(
-          seeds.map((seed) => {
+        // YouTube Music's own radio gives similar songs by other artists, the
+        // way Spotify continues a playlist. Keyword searches stay as a
+        // fallback; on their own they mostly return other uploads of the seed.
+        const radioSeedIds = [...new Set([current.id, origin?.id].filter((id) => /^[A-Za-z0-9_-]{11}$/.test(String(id || ""))))];
+        const radioSearches = radioSeedIds.map((id) => requestJson(`/api/youtube-radio?id=${encodeURIComponent(id)}`, {
+          signal: request.controller.signal,
+          fallbackTitle: "Queue search is temporarily unavailable",
+          fallbackMessage: "We couldn’t find more tracks right now.",
+        }).catch(() => null));
+
+        const searches = await Promise.all([...radioSearches, ...seeds.map((seed) => {
             const params = new URLSearchParams({ type: "video", q: seed });
             if (originArtist) params.set("seedArtist", originArtist);
             return requestJson(buildYoutubeSearchUrl(params, "radio"), {
@@ -2475,8 +2484,7 @@ function YouTubePlayer() {
               fallbackTitle: "Queue search is temporarily unavailable",
               fallbackMessage: "We couldn’t find more tracks right now.",
             }).catch(() => null);
-          }),
-        );
+          })]);
 
         const pool = [];
         const seenCandidates = new Set();

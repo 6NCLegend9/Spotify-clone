@@ -50,3 +50,25 @@ test("unknown durations are not dropped for length alone", () => {
   assert.equal(isDiscoveryMusicCandidate({ title: "Song", channel: "Artist" }, "song"), true);
   assert.equal(isDiscoveryMusicCandidate(track("Song", 0), "song"), true);
 });
+
+test("YouTube Music radio becomes playable similar songs without the seed", async () => {
+  const { normalizeMusicUpNext } = await import("../src/utils/artistMusicCatalog.mjs");
+  const panel = {
+    title: { text: "God's Plan Radio" },
+    contents: [
+      { video_id: "mR-xguLSWmA", title: { text: "God's Plan" }, artists: [{ name: "Drake", channel_id: "UCByOQJjav0CUDwxCk-jVNRQ" }], duration: { seconds: 199 } },
+      { video_id: "AAAAAAAAAAA", title: { text: "Sicko Mode" }, artists: [{ name: "Travis Scott" }], duration: { seconds: 312 } },
+      { video_id: "BBBBBBBBBBB", title: { text: "Laugh Now Cry Later" }, artists: [{ name: "Drake" }, { name: "Lil Durk" }], duration: { text: "4:21" } },
+      { primary: { video_id: "CCCCCCCCCCC", title: { text: "Rich Flex" }, author: { name: "Drake & 21 Savage" }, duration: { seconds: 239 } } },
+      { video_id: "bad", title: { text: "Broken" } },
+      { video_id: "AAAAAAAAAAA", title: { text: "Sicko Mode" }, artists: [{ name: "Travis Scott" }] },
+    ],
+  };
+  const { upnext, tracks } = normalizeMusicUpNext("mR-xguLSWmA", panel);
+  assert.equal(upnext.title, "God's Plan Radio");
+  assert.deepEqual(tracks.map((item) => [item.id, item.channel, item.duration]), [
+    ["AAAAAAAAAAA", "Travis Scott", 312],
+    ["BBBBBBBBBBB", "Drake, Lil Durk", 261],
+    ["CCCCCCCCCCC", "Drake & 21 Savage", 239],
+  ]);
+});

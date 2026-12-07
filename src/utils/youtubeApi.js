@@ -89,6 +89,10 @@ export async function fetchYouTubeMusicAlbum(albumId) {
   return artistMusicReader().album(albumId);
 }
 
+export async function fetchYouTubeMusicRadio(videoId) {
+  return artistMusicReader().upNext(videoId);
+}
+
 function textValue(value) {
   if (!value) return "";
   let text = "";
