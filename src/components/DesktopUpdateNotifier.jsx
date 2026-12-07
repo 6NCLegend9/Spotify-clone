@@ -63,7 +63,7 @@ export default function DesktopUpdateNotifier() {
             <button
               type="button"
               disabled={installing}
-              className="rounded-full bg-[#096192] px-3 py-2 text-xs font-bold text-[#041017] disabled:opacity-50"
+              className="rounded-full bg-[#0E7385] px-3 py-2 text-xs font-bold text-[#041017] disabled:opacity-50"
               onClick={async () => {
                 if (!stillReady() || installing) return;
                 const installGeneration = updateGeneration;

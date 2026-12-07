@@ -19,7 +19,7 @@ function playlistMixes(playlists) {
     id: `ytpl-${playlist.id}`,
     playlistId: playlist.id,
     kind: "playlist",
-    palette: { from: "#0b1629", via: "#101f36", to: "#1399c6", bar: "#096192" },
+    palette: { from: "#0C1C38", via: "#122749", to: "#2FB9CB", bar: "#0E7385" },
   }));
 }
 

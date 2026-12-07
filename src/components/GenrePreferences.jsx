@@ -27,11 +27,11 @@ const MAX_PERSONAL_GENRES = 40;
 const SAVED_STATUS_DURATION = 2200;
 
 const CATEGORY_TONES = [
-  "from-[#096192]/25 via-[#1399c6]/10 to-transparent",
-  "from-[#1171ba]/25 via-[#24aae2]/10 to-transparent",
-  "from-[#1399c6]/25 via-[#1171ba]/10 to-transparent",
-  "from-[#24aae2]/25 via-[#1399c6]/10 to-transparent",
-  "from-[#0e8c7f]/25 via-[#1171ba]/10 to-transparent",
+  "from-[#0E7385]/25 via-[#2FB9CB]/10 to-transparent",
+  "from-[#178EA2]/25 via-[#3CC8D8]/10 to-transparent",
+  "from-[#2FB9CB]/25 via-[#178EA2]/10 to-transparent",
+  "from-[#3CC8D8]/25 via-[#2FB9CB]/10 to-transparent",
+  "from-[#0e8c7f]/25 via-[#178EA2]/10 to-transparent",
 ];
 
 function genreKey(value) {
@@ -89,7 +89,7 @@ function GenreChoice({ item, selected, parentName, onToggle, disabled = false })
       disabled={disabled}
       className={`group flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition duration-200 ease-out active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
         selected
-          ? "border-[#096192]/70 bg-[#096192]/10 text-white shadow-[0_0_16px_rgba(9,97,146,0.08)]"
+          ? "border-[#0E7385]/70 bg-[#0E7385]/10 text-white shadow-[0_0_16px_rgba(14,115,133,0.08)]"
           : "border-white/10 bg-white/[0.035] text-white hover:border-white/25 hover:bg-white/[0.06]"
       }`}
     >
@@ -103,8 +103,8 @@ function GenreChoice({ item, selected, parentName, onToggle, disabled = false })
         aria-hidden="true"
         className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs transition ${
           selected
-            ? "border-[#096192] bg-[#096192] text-[#030814]"
-            : "border-white/15 text-white/70 group-hover:border-[#096192]/60 group-hover:text-[#096192]"
+            ? "border-[#0E7385] bg-[#0E7385] text-[#040A18]"
+            : "border-white/15 text-white/70 group-hover:border-[#0E7385]/60 group-hover:text-[#0E7385]"
         }`}
       >
         {selected ? <FiCheck size="1em" aria-hidden="true" /> : <FiPlus size="1em" aria-hidden="true" />}
@@ -120,7 +120,7 @@ function CategoryCard({ item, index, selected, onBrowse, onToggle }) {
   return (
     <article
       className={`relative overflow-hidden rounded-xl border bg-gradient-to-br ${toneForGenre(item, index)} bg-[#091522] transition duration-200 ease-out hover:border-white/25 ${
-        selected ? "border-[#096192]/55" : "border-white/10"
+        selected ? "border-[#0E7385]/55" : "border-white/10"
       }`}
     >
       <div className="flex items-start gap-2 px-3 py-2.5">
@@ -148,8 +148,8 @@ function CategoryCard({ item, index, selected, onBrowse, onToggle }) {
           onClick={() => onToggle(item)}
           className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs transition ${
             selected
-              ? "border-[#096192] bg-[#096192] text-[#030814]"
-              : "border-white/20 bg-black/20 text-white hover:border-[#096192] hover:text-[#096192]"
+              ? "border-[#0E7385] bg-[#0E7385] text-[#040A18]"
+              : "border-white/20 bg-black/20 text-white hover:border-[#0E7385] hover:text-[#0E7385]"
           }`}
         >
           {selected ? <FiCheck size="1em" aria-hidden="true" /> : <FiPlus size="1em" aria-hidden="true" />}
@@ -246,7 +246,7 @@ function CustomGenreDialog({
         aria-modal="true"
         aria-labelledby="custom-genre-title"
         aria-describedby="custom-genre-description"
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] border border-white/10 bg-[#0b1629] p-5 shadow-2xl sm:max-w-lg sm:rounded-[24px] sm:p-7"
+        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] border border-white/10 bg-[#0C1C38] p-5 shadow-2xl sm:max-w-lg sm:rounded-[24px] sm:p-7"
       >
         <div className="mx-auto mb-5 h-1 w-12 rounded-full bg-white/20 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4">
@@ -737,24 +737,24 @@ function AccountGenrePreferences({ scope }) {
   const saveStatus = {
     idle: { icon: null, text: "Changes save automatically", className: "text-[#748493]" },
     saving: { icon: <FiLoader size="1em" className="animate-spin" aria-hidden="true" />, text: "Saving", className: "text-[#9aa8b5]" },
-    saved: { icon: <FiCheck size="1em" aria-hidden="true" />, text: "Saved", className: "text-[#096192]" },
+    saved: { icon: <FiCheck size="1em" aria-hidden="true" />, text: "Saved", className: "text-[#0E7385]" },
     error: { icon: <FiAlertCircle size="1em" aria-hidden="true" />, text: "Not saved", className: "text-amber-300" },
   }[saveState];
 
   return (
     <section
       aria-labelledby="music-taste-title"
-      className="mb-8 overflow-hidden rounded-[22px] border border-white/10 bg-[#0b1629]/75 shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
+      className="mb-8 overflow-hidden rounded-[22px] border border-white/10 bg-[#0C1C38]/75 shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
     >
       <div className="relative overflow-hidden border-b border-white/10 p-5 sm:p-7">
         <div
-          className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[#096192]/10 blur-3xl"
+          className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[#0E7385]/10 blur-3xl"
           aria-hidden="true"
         />
         <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
           <div className="flex items-start gap-4">
             <span
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#096192]/25 bg-[#096192]/10 text-[#096192]"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#0E7385]/25 bg-[#0E7385]/10 text-[#0E7385]"
               aria-hidden="true"
             >
               <FiHeadphones size="1em" className="h-5 w-5" />
@@ -772,7 +772,7 @@ function AccountGenrePreferences({ scope }) {
           {status === "authenticated" ? (
             <div className="flex shrink-0 items-center justify-between gap-5 rounded-2xl border border-white/10 bg-black/15 px-4 py-3 sm:block sm:text-right">
               <p className="text-sm font-semibold text-white" aria-live="polite">
-                <span className="text-[#096192]">{selectedCount}</span> / {MAX_SELECTED_GENRES} selected
+                <span className="text-[#0E7385]">{selectedCount}</span> / {MAX_SELECTED_GENRES} selected
               </p>
               <p
                 role="status"
@@ -822,7 +822,7 @@ function AccountGenrePreferences({ scope }) {
                   <p className="mt-0.5 text-[11px] text-[#748493]">Choose broad genres or get specific with subgenres.</p>
                 </div>
                 {selectedCount > 0 ? (
-                  <span className="shrink-0 text-[11px] font-semibold text-[#096192]">{selectedCount} saved</span>
+                  <span className="shrink-0 text-[11px] font-semibold text-[#0E7385]">{selectedCount} saved</span>
                 ) : null}
               </div>
               {selectedItems.length > 0 ? (
@@ -834,11 +834,11 @@ function AccountGenrePreferences({ scope }) {
                         key={`${item.id}-${name}`}
                         type="button"
                         onClick={() => toggleGenre(item)}
-                        className="group inline-flex items-center gap-1.5 rounded-full border border-[#096192]/50 bg-[#096192]/10 px-3 py-2 text-xs font-medium text-[#dbeafe] transition hover:border-[#096192] hover:bg-[#096192]/15"
+                        className="group inline-flex items-center gap-1.5 rounded-full border border-[#0E7385]/50 bg-[#0E7385]/10 px-3 py-2 text-xs font-medium text-[#dbeafe] transition hover:border-[#0E7385] hover:bg-[#0E7385]/15"
                         aria-label={`Remove ${name} from your picks`}
                       >
                         {name}
-                        <FiX size="1em" className="text-[#096192]" aria-hidden="true" />
+                        <FiX size="1em" className="text-[#0E7385]" aria-hidden="true" />
                       </button>
                     );
                   })}
@@ -1047,7 +1047,7 @@ function AccountGenrePreferences({ scope }) {
                               className="min-w-0 flex-1 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.04]"
                             >
                               <span className="block truncate text-sm font-semibold text-white">{name}</span>
-                              <span className={`mt-1 block text-[11px] ${selected ? "text-[#096192]" : "text-[#748493]"}`}>
+                              <span className={`mt-1 block text-[11px] ${selected ? "text-[#0E7385]" : "text-[#748493]"}`}>
                                 {selected ? "In your picks" : "Tap to add"}
                               </span>
                             </button>

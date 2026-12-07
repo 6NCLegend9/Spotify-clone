@@ -112,7 +112,7 @@ function AccountMixCard({ mix }) {
         <Image src={logo} alt="" unoptimized className="h-6 w-6 object-contain sm:h-7 sm:w-7" />
       </span>
       <span className="home-mix-title !right-16">
-        <span className="home-mix-bar" style={{ background: palette.bar || "#096192" }} />
+        <span className="home-mix-bar" style={{ background: palette.bar || "#0E7385" }} />
         <span className="line-clamp-2">{mix.title}</span>
       </span>
       <button

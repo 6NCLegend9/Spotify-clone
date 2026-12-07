@@ -16,21 +16,21 @@ module.exports = {
     },
     extend: {
       colors: {
-        accent: "#096192",
-        "brand-deep": "#24aae2",
+        accent: "#0E7385",
+        "brand-deep": "#3CC8D8",
         secondary: "#0e8c7f",
-        muted: "#a3b4cc",
-        surface: "#0b1629",
+        muted: "#A9B8CC",
+        surface: "#0C1C38",
         teal: {
-          DEFAULT: "#1171ba",
-          mid: "#1399c6",
+          DEFAULT: "#178EA2",
+          mid: "#2FB9CB",
         },
         navy: {
-          DEFAULT: "#060d1b",
-          deep: "#030814",
-          surface: "#0b1629",
-          raised: "#101f36",
-          panel: "#162943",
+          DEFAULT: "#071328",
+          deep: "#040A18",
+          surface: "#0C1C38",
+          raised: "#122749",
+          panel: "#19325A",
         },
       },
       fontFamily: {
@@ -38,7 +38,7 @@ module.exports = {
         display: ["var(--font-righteous)", "var(--font-poppins)", "Poppins", "sans-serif"],
       },
       boxShadow: {
-        glow: "0 0 28px rgba(9,97,146, 0.16)",
+        glow: "0 0 28px rgba(14,115,133, 0.16)",
         dock: "0 -16px 48px rgba(0, 0, 0, 0.4)",
       },
       borderRadius: {

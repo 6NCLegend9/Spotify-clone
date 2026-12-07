@@ -2,30 +2,30 @@ import { MOOD_OPTIONS } from "@/utils/moods";
 import { PLAYLIST_CATEGORIES, PLAYLIST_THEMES } from "@/utils/playlistThemes";
 
 export const MIX_PALETTES = [
-  { from: "#0b1629", via: "#24aae2", to: "#1399c6", bar: "#0e8c7f" },
-  { from: "#030814", via: "#162943", to: "#1399c6", bar: "#1171ba" },
-  { from: "#101f36", via: "#24aae2", to: "#1399c6", bar: "#1171ba" },
-  { from: "#162943", via: "#24aae2", to: "#1399c6", bar: "#1171ba" },
-  { from: "#060d1b", via: "#101f36", to: "#1399c6", bar: "#1171ba" },
-  { from: "#0b1629", via: "#162943", to: "#1399c6", bar: "#1171ba" },
-  { from: "#101f36", via: "#24aae2", to: "#1399c6", bar: "#1171ba" },
-  { from: "#030814", via: "#0b1629", to: "#1399c6", bar: "#1171ba" },
+  { from: "#0C1C38", via: "#3CC8D8", to: "#2FB9CB", bar: "#0e8c7f" },
+  { from: "#040A18", via: "#19325A", to: "#2FB9CB", bar: "#178EA2" },
+  { from: "#122749", via: "#3CC8D8", to: "#2FB9CB", bar: "#178EA2" },
+  { from: "#19325A", via: "#3CC8D8", to: "#2FB9CB", bar: "#178EA2" },
+  { from: "#071328", via: "#122749", to: "#2FB9CB", bar: "#178EA2" },
+  { from: "#0C1C38", via: "#19325A", to: "#2FB9CB", bar: "#178EA2" },
+  { from: "#122749", via: "#3CC8D8", to: "#2FB9CB", bar: "#178EA2" },
+  { from: "#040A18", via: "#0C1C38", to: "#2FB9CB", bar: "#178EA2" },
 ];
 
 function paletteFromGradient(gradient, bar) {
   const hexes = String(gradient || "").match(/#(?:[0-9a-f]{3,8})/gi) || [];
   return {
-    from: hexes[0] || "#101f36",
-    via: hexes[1] || hexes[0] || "#24aae2",
-    to: hexes[2] || "#096192",
-    bar: bar || "#096192",
+    from: hexes[0] || "#122749",
+    via: hexes[1] || hexes[0] || "#3CC8D8",
+    to: hexes[2] || "#0E7385",
+    bar: bar || "#0E7385",
   };
 }
 
 export function mixBackground(palette = {}) {
-  const from = palette.from || "#101f36";
+  const from = palette.from || "#122749";
   const via = palette.via || from;
-  const to = palette.to || "#096192";
+  const to = palette.to || "#0E7385";
   return `linear-gradient(rgb(3 8 20 / 40%), rgb(3 8 20 / 40%)), linear-gradient(145deg, ${from} 0%, ${via} 52%, ${to} 100%)`;
 }
 

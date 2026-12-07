@@ -197,7 +197,7 @@ const LoginPage = () => {
         <p className="eyebrow">Welcome back</p>
         <h1 className="mt-2 text-3xl font-bold">
           <GradientText
-            colors={["#096192", "#ffffff", "#1399c6", "#096192"]}
+            colors={["#0E7385", "#ffffff", "#2FB9CB", "#0E7385"]}
             animationSpeed={4}
           >
             Log in
@@ -271,7 +271,7 @@ const LoginPage = () => {
           )}
           <p className="text-center text-sm text-[#c9d4de]">
             Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-semibold text-[#096192]">
+            <Link href="/signup" className="font-semibold text-[#0E7385]">
               Sign up
             </Link>
           </p>

@@ -94,7 +94,7 @@ function interleaveRecommendations(tracks, recommendations) {
 
 function LikedCover({ className = "" }) {
   return (
-    <div className={`grid place-items-center bg-gradient-to-br from-[#1399c6] via-[#096192] to-[#1171ba] ${className}`}>
+    <div className={`grid place-items-center bg-gradient-to-br from-[#2FB9CB] via-[#0E7385] to-[#178EA2] ${className}`}>
       <FiHeart size="1em" className="h-16 w-16 fill-white text-white sm:h-20 sm:w-20" />
     </div>
   );
@@ -103,9 +103,9 @@ function LikedCover({ className = "" }) {
 function AccessGate() {
   return (
     <main className="page text-white">
-      <section className="flex flex-col items-start gap-6 rounded-2xl border border-white/10 bg-[#162943]/85 px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">
+      <section className="flex flex-col items-start gap-6 rounded-2xl border border-white/10 bg-[#19325A]/85 px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">
         <div className="flex gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-[#096192]"><FiLock size="1em" /></span>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-[#0E7385]"><FiLock size="1em" /></span>
           <div><h1 className="text-2xl font-bold">Liked Songs are yours to keep</h1><p className="mt-2 text-sm text-gray-300">Save your favorite tracks in one place. Log in or create a free account.</p></div>
         </div>
         <div className="flex gap-2"><Link href="/login" className="btn-primary h-10 px-5 text-sm">Log in</Link><Link href="/signup" className="btn-ghost h-10 px-5 text-sm">Sign up</Link></div>
@@ -555,7 +555,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
               <label className="relative mb-5 block max-w-md">
                 <span className="sr-only">Search tracks in {title}</span>
                 <FiSearch size="1em" aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} onFocus={handleInputFocus} onBlur={handleInputBlur} placeholder="Search by title or artist" className="h-11 w-full rounded-md border border-white/10 bg-white/[0.07] pl-10 pr-10 text-sm text-white outline-none placeholder:text-gray-500 focus:border-[#096192]" />
+                <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} onFocus={handleInputFocus} onBlur={handleInputBlur} placeholder="Search by title or artist" className="h-11 w-full rounded-md border border-white/10 bg-white/[0.07] pl-10 pr-10 text-sm text-white outline-none placeholder:text-gray-500 focus:border-[#0E7385]" />
                 {search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")} className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-gray-400 hover:bg-white/10 hover:text-white"><FiX size="1em" aria-hidden="true" /></button>}
               </label>
             )}
@@ -629,7 +629,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
               onFocus={handleInputFocus}
               onBlur={handleInputBlur}
               placeholder="listener@example.com"
-              className="mt-2 h-11 w-full rounded-md border border-white/15 bg-white/[0.06] px-3 text-sm normal-case text-white outline-none focus:border-[#096192]"
+              className="mt-2 h-11 w-full rounded-md border border-white/15 bg-white/[0.06] px-3 text-sm normal-case text-white outline-none focus:border-[#0E7385]"
             />
             <button type="submit" disabled={saving} className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-black disabled:opacity-50">
               <FiCheck size="1em" aria-hidden="true" /> {saving ? "Adding..." : "Add collaborator"}

@@ -110,7 +110,7 @@ function PlaylistTrackRow({
             onClick={() => onRemove(track)}
             className="pointer-hover-action grid h-11 w-11 place-items-center rounded-full text-gray-500 hover:bg-white/10 hover:text-white"
           >
-            {liked ? <FiHeart size="1em" className="fill-current text-[#096192]" /> : <FiTrash2 size="1em" />}
+            {liked ? <FiHeart size="1em" className="fill-current text-[#0E7385]" /> : <FiTrash2 size="1em" />}
           </button>
         ) : null}
       </div>

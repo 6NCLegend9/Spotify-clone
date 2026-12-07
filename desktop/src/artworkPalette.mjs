@@ -88,7 +88,7 @@ function readableAccent(red, green, blue) {
   return next;
 }
 
-export function accentFromBitmap(bitmap, { fallback = "#096192" } = {}) {
+export function accentFromBitmap(bitmap, { fallback = "#0E7385" } = {}) {
   if (!Buffer.isBuffer(bitmap) || bitmap.length < 4) return fallback;
   const buckets = new Map();
   for (let index = 0; index + 3 < bitmap.length; index += 16) {
@@ -116,7 +116,7 @@ export function accentFromBitmap(bitmap, { fallback = "#096192" } = {}) {
 
 export function foregroundForAccent(hex) {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ""));
-  if (!match) return "#030814";
+  if (!match) return "#040A18";
   const rgb = match.slice(1).map((value) => Number.parseInt(value, 16));
-  return contrastRatio(rgb, [3, 8, 20]) >= 4.5 ? "#030814" : "#ffffff";
+  return contrastRatio(rgb, [4, 10, 24]) >= 4.5 ? "#040A18" : "#ffffff";
 }

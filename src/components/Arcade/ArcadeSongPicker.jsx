@@ -84,7 +84,7 @@ export default function ArcadeSongPicker({
               chartStatus === "analyzing"
                 ? "bg-white/10 text-[#9aa8b5]"
                 : analyzerMode === "fft" || chart?.source === "onsets"
-                  ? "bg-[#096192]/15 text-[#096192]"
+                  ? "bg-[#0E7385]/15 text-[#0E7385]"
                   : "bg-[#ffb648]/15 text-[#ffb648]"
             }`}
           >
@@ -108,7 +108,7 @@ export default function ArcadeSongPicker({
             onClick={() => setTab(id)}
             className={`min-h-11 rounded-full border px-3 text-xs font-semibold transition ${
               tab === id
-                ? "border-[#096192] bg-[#096192]/10 text-[#096192]"
+                ? "border-[#0E7385] bg-[#0E7385]/10 text-[#0E7385]"
                 : "border-white/15 text-gray-300 hover:border-white/40"
             }`}
           >
@@ -120,7 +120,7 @@ export default function ArcadeSongPicker({
       <div key={tab} className="mt-3">
       {tab === "file" ? (
         <>
-          <label className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 px-3 py-3 text-xs font-semibold text-gray-200 transition hover:border-[#096192] hover:text-[#096192]">
+          <label className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 px-3 py-3 text-xs font-semibold text-gray-200 transition hover:border-[#0E7385] hover:text-[#0E7385]">
             <FiUpload size="1em" aria-hidden="true" />
             {selectedLabel && analyzerMode === "fft" ? "Choose a different file" : "Choose an audio file"}
             <input
@@ -171,7 +171,7 @@ export default function ArcadeSongPicker({
         </>
       ) : (
         <>
-          <label className="flex min-h-11 items-center gap-2 rounded-full border border-white/15 px-3 focus-within:border-[#096192]">
+          <label className="flex min-h-11 items-center gap-2 rounded-full border border-white/15 px-3 focus-within:border-[#0E7385]">
             <FiSearch size="1em" aria-hidden="true" className="shrink-0 text-[#9aa8b5]" />
             <span className="sr-only">Search for a song</span>
             <input

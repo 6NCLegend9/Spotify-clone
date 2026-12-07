@@ -78,7 +78,7 @@ export default function AppearanceSettings() {
 
   const previewAccent = useMemo(() => {
     if (draft?.accent?.mode === "fixed") return draft.accent.fixedColor;
-    return appearance?.resolvedAccent || draft?.accent?.fixedColor || "#096192";
+    return appearance?.resolvedAccent || draft?.accent?.fixedColor || "#0E7385";
   }, [appearance?.resolvedAccent, draft?.accent]);
 
   useEffect(() => {

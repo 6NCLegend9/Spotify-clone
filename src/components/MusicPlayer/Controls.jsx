@@ -13,7 +13,7 @@ import {
 import Downloader from "./Downloader";
 import FavouriteButton from "./FavouriteButton";
 
-const iconButtonClass = "grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#096192]";
+const iconButtonClass = "grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E7385]";
 
 const Controls = ({
   isPlaying,
@@ -103,7 +103,7 @@ const Controls = ({
         }}
         className={`${iconButtonClass} ${!fullScreen ? "hidden sm:grid" : "m-3"} p-1`}
       >
-        <TbArrowsShuffle size={25} color={shuffle ? "#096192" : "white"} aria-hidden="true" />
+        <TbArrowsShuffle size={25} color={shuffle ? "#0E7385" : "white"} aria-hidden="true" />
       </button>
       {activeSong?.downloadUrl?.[4]?.url && (
         <div className=" hidden sm:block mt-1 ">
