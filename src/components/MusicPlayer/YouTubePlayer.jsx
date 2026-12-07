@@ -238,6 +238,7 @@ function YouTubePlayer() {
   const activeDeckRef = useRef("A");
   const [activeDeck, setActiveDeck] = useState("A");
   const [fadeProgress, setFadeProgress] = useState(0);
+  const crossfadeArrivalRef = useRef(null);
   const crossfadeInProgressRef = useRef(false);
   const crossfadeTimerRef = useRef(null);
   const waitForPlayRef = useRef(null);
@@ -1632,6 +1633,9 @@ function YouTubePlayer() {
     outgoingPlayer?.setVolume?.(0);
     outgoingPlayer?.pauseVideo?.();
     handledOccurrenceRef.current = queueEntryIdentity(nextVideo);
+    // The crossfade already brought this song to full volume; the start-of-song
+    // fade-in must not drop it back to silence.
+    crossfadeArrivalRef.current = queueEntryIdentity(nextVideo);
     preloadedIdRef.current = null;
     preloadingRef.current = null;
     preloadRetryAtRef.current = 0;
@@ -2821,6 +2825,10 @@ function YouTubePlayer() {
   useEffect(() => {
     endFadeOccurrenceRef.current = null;
     if (fadeEnabled === false || !video?.id) return undefined;
+    if (crossfadeArrivalRef.current && crossfadeArrivalRef.current === queueEntryIdentity(video)) {
+      crossfadeArrivalRef.current = null;
+      return undefined;
+    }
     applyPlaybackVolume(getActivePlayer(), 0);
     let cancelled = false;
     let attempts = 0;
