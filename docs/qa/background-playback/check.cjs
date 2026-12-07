@@ -65,7 +65,7 @@ function recoveryCase() {
     failureResolveRef:{current:null}, sameIdRetryRef:{current:null}, alternateAttemptRef:{current:{identity:null}},
     playbackOwner:'guest', queueMode:'radio', queueManualEnd:false, playbackContext:null,
     asyncPlaybackLifetimeRef:{current:{}}, jamRef:{current:null}, accountStorageGeneration:()=>0,
-    abortCrossfade(){}, clearActiveBufferTimers(){}, markExpectPlaying(){},
+    abortCrossfade(){}, clearActiveBufferTimers(){}, markExpectPlaying(){}, crossfadeArrivalRef:{current:null},
     setPlayerError(value){ if (value) calls.stops++; },
     playPause:value=>({type:'playPause', value}), replaceCurrentYoutubeTrack:value=>({type:'replace', value}),
     dispatch(action){
@@ -219,6 +219,12 @@ function recoveryCase() {
   startup.setPlayerState(3); startup.startFadeIn();
   startup.setPlayerState(1); startup.advance(1200);
   assert.equal(startup.outputRatio(), 1, 'An uninterrupted startup fade must still reach the selected output volume');
+  const crossfaded = recoveryCase();
+  const fullVolume = crossfaded.outputRatio();
+  crossfaded.context.crossfadeArrivalRef.current = crossfaded.context.queueEntryIdentity(crossfaded.context.video);
+  crossfaded.startFadeIn();
+  assert.equal(crossfaded.outputRatio(), fullVolume, 'A song that arrived by crossfade must not be faded in from silence again');
+  assert.equal(crossfaded.context.crossfadeArrivalRef.current, null, 'The crossfade arrival marker is used once');
   assert.equal(startup.calls.manualSkips, 0);
   const {shouldDeferYoutubeResume:defer,authenticatedPlaybackOwner:owns} = load('src/utils/youtubeResumePolicy.mjs');
   for(const provider of ['native','youtube',undefined]) for(const authenticated of [true,false]) {
