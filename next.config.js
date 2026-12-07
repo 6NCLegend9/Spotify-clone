@@ -48,7 +48,11 @@ function securityHeaders({ allowFraming = false } = {}) {
     : `${contentSecurityPolicy}; frame-ancestors 'self'`;
   return [
     { key: "X-Content-Type-Options", value: "nosniff" },
-    ...(allowFraming ? [] : [{ key: "X-Frame-Options", value: "SAMEORIGIN" }]),
+    ...(allowFraming ? [] : [
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      // Pages we open (Google sign-in, links) can't reach back into this window.
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+    ]),
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     {
       key: "Permissions-Policy",

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const serveAppFonts = require('./qa-fonts.cjs');
 const root = path.resolve(__dirname, '..');
 const ts = require(path.join(root, 'node_modules/typescript'));
 const output = path.resolve(process.env.HAYKASA_SETTINGS_PRIVACY_EVIDENCE || path.join(root, 'artifacts/settings-privacy'));
@@ -35,6 +36,7 @@ async function setup(page, kind) {
     ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>' })
     : route.request().url() === 'http://127.0.0.1:3000/icon-192x192.png'
       ? route.fulfill({ contentType: 'image/png', body: fs.readFileSync(path.join(root, 'public/icon-192x192.png')) }) : route.abort());
+  await serveAppFonts(page);
   await page.goto('http://127.0.0.1:3000/__settings-privacy-qa');
   await page.addStyleTag({ content: css + '\nbody{background:var(--navy);color:white;font-family:Arial,sans-serif}#root{height:100dvh;overflow-y:auto}#fixture{padding:16px;max-width:900px;margin:auto}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}' });
   await page.addScriptTag({ path: path.join(root, 'node_modules/react/umd/react.development.js') });

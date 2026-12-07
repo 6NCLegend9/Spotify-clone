@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const serveAppFonts = require('./qa-fonts.cjs');
 const root = path.resolve(__dirname, '..');
 const ts = require(path.join(root, 'node_modules/typescript'));
 const output = path.resolve(process.env.HAYKASA_PLAYLIST_MENU_EVIDENCE || path.join(root, 'artifacts/playlist-menu'));
@@ -40,6 +41,7 @@ let browser;
 async function setup(page, kind, mode = 'normal') {
   await page.route('**/*', route => route.request().url() === 'http://127.0.0.1:3000/__playlist-menu-qa'
     ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>' }) : route.abort());
+  await serveAppFonts(page);
   await page.goto('http://127.0.0.1:3000/__playlist-menu-qa');
   await page.addStyleTag({ content: css + '\nbody{background:var(--navy);color:white;font-family:Arial,sans-serif}#fixture{display:flex;gap:24px;align-items:center;padding:40px 16px}button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}' });
   await page.addScriptTag({ path: path.join(root, 'node_modules/react/umd/react.development.js') });
@@ -356,7 +358,7 @@ async function scenario(name, kind, mode, run, viewport = { width: 1440, height:
         assert.equal(await page.evaluate(() => qaEvents.length), 2);
       });
       for (const theme of [
-        { name: 'default', background: [9, 97, 146] },
+        { name: 'default', background: [14, 115, 133] },
         { name: 'dark-custom', accent: '#652e8f', ink: '#ffffff', background: [101, 46, 143] },
         { name: 'light-custom', accent: '#8be9fd', ink: '#030814', background: [139, 233, 253] },
         { name: 'high-contrast', accent: '#096192', ink: '#ffffff', high: true, background: [191, 219, 254] },

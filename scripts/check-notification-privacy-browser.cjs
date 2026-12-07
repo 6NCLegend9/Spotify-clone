@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const serveAppFonts = require('./qa-fonts.cjs');
 const root = path.resolve(__dirname, '..');
 const ts = require(path.join(root, 'node_modules/typescript'));
 const output = path.resolve(process.env.HAYKASA_NOTIFICATION_PRIVACY_EVIDENCE || path.join(root, 'artifacts/notification-privacy'));
@@ -34,6 +35,7 @@ async function setup(page, kind, android = false) {
   const fixtureUrl = (android ? "https://haykasa.vercel.app" : "http://127.0.0.1:3000") + "/__notification-privacy-qa";
   await page.route('**/*', route => route.request().url() === fixtureUrl
     ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' }) : route.abort());
+  await serveAppFonts(page);
   await page.goto(fixtureUrl);
   for (const file of ['react/umd/react.development.js', 'react-dom/umd/react-dom.development.js', '@reduxjs/toolkit/dist/redux-toolkit.umd.js']) await page.addScriptTag({ path: path.join(root, 'node_modules', file) });
   await page.evaluate(({ sources, entries, kind, android }) => {

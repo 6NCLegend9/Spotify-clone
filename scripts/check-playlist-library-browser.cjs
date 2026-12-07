@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const serveAppFonts = require('./qa-fonts.cjs');
 const root = path.resolve(__dirname, '..');
 const ts = require(path.join(root, 'node_modules/typescript'));
 const output = path.resolve(process.env.HAYKASA_PLAYLIST_LIBRARY_EVIDENCE || path.join(root, 'artifacts/playlist-library'));
@@ -42,6 +43,7 @@ let browser;
 async function setup(page, kind, options = {}) {
   await page.route('**/*', route => route.request().url() === 'http://127.0.0.1:3000/__playlist-library-qa'
     ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>' }) : route.abort());
+  await serveAppFonts(page);
   await page.goto('http://127.0.0.1:3000/__playlist-library-qa');
   await page.addStyleTag({ content: css + '\nbody{background:var(--navy);color:white;font-family:Arial,sans-serif}#fixture{padding:16px}button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}' });
   for (const file of ['react/umd/react.development.js', 'react-dom/umd/react-dom.development.js']) await page.addScriptTag({ path: path.join(root, 'node_modules', file) });

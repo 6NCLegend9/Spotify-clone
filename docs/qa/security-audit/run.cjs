@@ -52,7 +52,7 @@ const stubs = {
   return {user:syntheticUser,userData:syntheticData,email:syntheticUser.email};
  }},
  'next-auth/jwt': {getToken:async()=>authenticated?{id:syntheticUser._id}:null, encode:async()=> 'AUDIT_SYNTHETIC_SESSION'},
- '@/utils/youtubeApi': {hasYouTubeApiKey:()=>false,youtubeFetch:async()=>({ok:true,data:{items:[]}}), fetchYouTubeCaptionLines:async()=>[],fetchYouTubeChannel:async()=>null,fetchYouTubeMusicAlbum:async()=>null,parseIsoDuration:()=>0,hydrateYoutubeCatalogTracks:async()=>[]},
+ '@/utils/youtubeApi': {hasYouTubeApiKey:()=>false,youtubeFetch:async()=>({ok:true,data:{items:[]}}), fetchYouTubeCaptionLines:async()=>[],fetchYouTubeChannel:async()=>null,fetchYouTubeMusicAlbum:async()=>null,fetchYouTubeMix:async()=>[],parseIsoDuration:()=>0,hydrateYoutubeCatalogTracks:async()=>[]},
 };
 function load(file, extra={}, globals={}) {
  const absolute=path.resolve(root,file);
