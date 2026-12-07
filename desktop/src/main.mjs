@@ -108,6 +108,8 @@ let appearanceGeneration = 0;
 const artworkAccentCache = new Map();
 const artworkAccentPending = new Map();
 const offlineWindows = new WeakSet();
+const offlineRetries = new WeakMap();
+const offlineLoading = new WeakSet();
 
 protocol.registerSchemesAsPrivileged([
   { scheme: LOCAL_UI_SCHEME, privileges: { standard: true, secure: true } },
@@ -581,15 +583,39 @@ function installNavigationGuards(window) {
   contents.on("will-redirect", guardRendererNavigation);
 }
 
+// While the offline screen is up, retry the web app on its own (5s, 10s, 20s,
+// 40s, then every 60s) so a brief outage at launch or after an update restart
+// recovers without the user pressing Retry.
+function scheduleOfflineRetry(window) {
+  const state = offlineRetries.get(window) || { attempt: 0, timer: null };
+  if (state.timer) return;
+  const delay = Math.min(60_000, 5_000 * 2 ** state.attempt);
+  state.attempt += 1;
+  state.timer = setTimeout(() => {
+    state.timer = null;
+    if (window.isDestroyed() || quitting || !offlineWindows.has(window)) return;
+    offlineWindows.delete(window);
+    void loadApplication(window);
+  }, delay);
+  state.timer.unref?.();
+  offlineRetries.set(window, state);
+}
+
 async function showOfflineScreen(window) {
-  if (!window || window.isDestroyed() || offlineWindows.has(window)) return;
+  if (!window || window.isDestroyed()) return;
   // A failure while loading the fallback must not recursively load it again.
   // A successful remote navigation below permits recovery on a later outage.
+  if (offlineLoading.has(window)) return;
+  if (offlineWindows.has(window) && window.webContents.getURL() === localPageUrl("offline.html")) return;
   offlineWindows.add(window);
+  offlineLoading.add(window);
+  scheduleOfflineRetry(window);
   try {
     await window.loadURL(localPageUrl("offline.html"));
   } catch {
     logger?.error("offline_screen_failed");
+  } finally {
+    offlineLoading.delete(window);
   }
 }
 
@@ -650,7 +676,11 @@ async function createMainWindow() {
 
   installNavigationGuards(window);
   window.webContents.on("did-finish-load", () => {
-    if (isTrustedRendererUrl(window.webContents.getURL(), trustedOrigins)) offlineWindows.delete(window);
+    if (!isTrustedRendererUrl(window.webContents.getURL(), trustedOrigins)) return;
+    offlineWindows.delete(window);
+    const retry = offlineRetries.get(window);
+    if (retry?.timer) clearTimeout(retry.timer);
+    offlineRetries.delete(window);
   });
   // A new main-frame document no longer owns the previous track. Same-document
   // navigation does not emit this event and can keep playing uninterrupted.

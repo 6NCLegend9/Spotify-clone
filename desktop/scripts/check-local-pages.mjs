@@ -42,10 +42,13 @@ test("failed offline recovery cannot recursively navigate or race another recove
   const to = source.indexOf("async function loadApplication(", from);
   assert(from >= 0 && to > from);
   const offlineWindows = new WeakSet();
-  const context = vm.createContext({ offlineWindows, localPageUrl, logger: { error() {} } });
+  let retriesScheduled = 0;
+  const context = vm.createContext({ offlineWindows, offlineLoading: new WeakSet(), localPageUrl,
+    scheduleOfflineRetry: () => { retriesScheduled++; }, logger: { error() {} } });
   vm.runInContext(source.slice(from, to), context);
   let calls = 0;
-  const window = { isDestroyed: () => false, loadURL: async url => {
+  let currentUrl = "https://haykasa.vercel.app/";
+  const window = { isDestroyed: () => false, webContents: { getURL: () => currentUrl }, loadURL: async url => {
     assert.equal(url, localPageUrl("offline.html"));
     if (++calls > 2) throw new Error("unbounded navigation");
     await context.showOfflineScreen(window);
@@ -56,4 +59,11 @@ test("failed offline recovery cannot recursively navigate or race another recove
   offlineWindows.delete(window); // A later successful remote load resets the guard.
   await context.showOfflineScreen(window);
   assert.equal(calls, 2);
+  assert.equal(retriesScheduled, 2, "Each offline screen arms an automatic retry");
+  currentUrl = localPageUrl("offline.html");
+  await context.showOfflineScreen(window);
+  assert.equal(calls, 2, "An offline screen already on display is not reloaded");
+  currentUrl = "https://haykasa.vercel.app/"; // A manual Retry that failed must not leave a blank window.
+  await context.showOfflineScreen(window);
+  assert.equal(calls, 3);
 });
