@@ -12,7 +12,7 @@ import {
   resolveGenrePreferences,
   resolveRecommendationPlan,
 } from "@/utils/recommendationSeeds.mjs";
-import { buildOfficialMusicQuery, filterMusicPlaybackResults, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
+import { buildOfficialMusicQuery, filterDiscoveryMusicResults, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { canonicalSongIdentity } from "@/utils/songIdentity.mjs";
 import {
   ApiRouteError,
@@ -91,7 +91,7 @@ async function searchYouTube(query, reason, extra = {}, { fresh = false } = {}) 
     .filter((item) => item?.id?.videoId)
     .filter((item) => !fresh || Date.parse(item?.snippet?.publishedAt) >= Date.parse(cutoff))
     .map((item) => normalizeVideo(item));
-  const ranked = rankOfficialMusicResults(filterMusicPlaybackResults(videos, query), query);
+  const ranked = rankOfficialMusicResults(videos, query);
   if (ranked.length) cacheSearches(cacheKey, ranked);
   return ranked.map((video) => ({ ...video, reason, ...extra }));
 }
@@ -114,7 +114,7 @@ async function getPopularMusic() {
         item?.status?.privacyStatus === "public",
     )
     .map((item) => normalizeVideo(item, "Trending on YouTube"));
-  return filterMusicPlaybackResults(videos, "popular music");
+  return filterDiscoveryMusicResults(videos, "popular music");
 }
 
 async function searchPlaylists(query) {

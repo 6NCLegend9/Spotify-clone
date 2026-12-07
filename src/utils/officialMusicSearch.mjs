@@ -21,6 +21,7 @@ const NEGATIVE_PATTERNS = [
 const NON_MUSIC_TITLE_PATTERNS = [
   /\breaction(?:s|\s+video)?\b/i,
   /\breacts?\s+to\b/i,
+  /\breacting\s+to\b/i,
   /\bpress\s+conference\b/i,
   /\binterview\b/i,
   /\bpodcast\b/i,
@@ -40,7 +41,38 @@ const NON_MUSIC_TITLE_PATTERNS = [
   /\bfirst\s+listen\b/i,
   /\bstream\s+highlights?\b/i,
   /#shorts?\b/i,
+  /\bfirst\s+time\s+(?:hearing|listening|reacting)\b/i,
+  /\b(?:rapper|producer|vocal\s+coach|singer|dj|musician)s?\s+(?:hears?|listens?|analy[sz]es?|breaks?\s+down)\b/i,
+  /\blistening\s+party\b/i,
+  /\banaly[sz]is\b/i,
+  /\bunboxing\b/i,
+  /\bprank\b/i,
+  /\bhow\s+to\s+(?:make|play|sing|rap)\b/i,
 ];
+
+// Discovery (search, radio, recommendations, artist pages) is stricter than
+// playback: a track the user saved or picked keeps playing, but autoplay and
+// result lists skip long mixes, loops, compilations and short clips unless the
+// search itself asked for them.
+const NON_MUSIC_CHANNEL_PATTERN = /react/i;
+const WANTS_LONG_FORM = /\b(?:mix|mixtape|hours?|hrs?|album|compilation|playlist|megamix|non\s*stop|set|medley|extended|loop|full|best\s+of)\b/i;
+const WANTS_SHORT_CLIP = /\b(?:shorts?|clip|snippet|intro|interlude|skit)\b/i;
+const LONG_FORM_TITLE_PATTERNS = [
+  /\b\d+\s*(?:hours?|hrs?)\b/i,
+  /\b\d+hours?\b/i,
+  /\bfull\s+album\b/i,
+  /\bcompilation\b/i,
+  /\bmegamix\b/i,
+  /\bnon\s*stop\b/i,
+  /\bbest\s+(?:songs|collection|hits)\b/i,
+  /\bplaylist\b/i,
+  /\btop\s+(?:\d+\s+)?(?:hits|songs)\b/i,
+  /\b(?:19|20)\d\d\s+mix\b|\bmix\s+(?:19|20)\d\d\b/i,
+  /\b\d{3}\s*hz\b/i,
+  /\bloop(?:ed)?\b/i,
+];
+const MIN_DISCOVERY_SECONDS = 60;
+const MAX_DISCOVERY_SECONDS = 15 * 60;
 
 const DERIVATIVE_VERSION_PATTERNS = [
   [/\bcover\b/i, /\bcover\b/i],
@@ -90,6 +122,26 @@ export function isMusicPlaybackCandidate(result, query = "") {
 
 export function filterMusicPlaybackResults(results, query = "") {
   return (Array.isArray(results) ? results : []).filter((result) => isMusicPlaybackCandidate(result, query));
+}
+
+export function isDiscoveryMusicCandidate(result, query = "") {
+  if (!isMusicPlaybackCandidate(result, query)) return false;
+  const title = String(result?.title || result?.name || "");
+  const channel = String(result?.channel || result?.artist || "");
+  const requested = String(query || "");
+  if (NON_MUSIC_CHANNEL_PATTERN.test(channel)) return false;
+  const wantsLong = WANTS_LONG_FORM.test(requested);
+  if (!wantsLong && LONG_FORM_TITLE_PATTERNS.some((pattern) => pattern.test(title))) return false;
+  const seconds = Number(result?.duration);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    if (seconds < MIN_DISCOVERY_SECONDS && !WANTS_SHORT_CLIP.test(requested)) return false;
+    if (seconds > MAX_DISCOVERY_SECONDS && !wantsLong) return false;
+  }
+  return true;
+}
+
+export function filterDiscoveryMusicResults(results, query = "") {
+  return (Array.isArray(results) ? results : []).filter((result) => isDiscoveryMusicCandidate(result, query));
 }
 
 function queryCoverage(result, query) {
@@ -145,7 +197,7 @@ export function officialMusicScore(result, query) {
 }
 
 export function rankOfficialMusicResults(results, query) {
-  return filterMusicPlaybackResults(results, query)
+  return filterDiscoveryMusicResults(results, query)
     .map((result, index) => ({ result, index, coverage: queryCoverage(result, query), score: officialMusicScore(result, query) }))
     .sort((left, right) => right.coverage - left.coverage || right.score - left.score || left.index - right.index)
     .map(({ result }) => result);

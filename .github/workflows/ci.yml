@@ -43,6 +43,8 @@ jobs:
       - run: node docs/qa/vercel-media/config-check.cjs
       - run: node docs/qa/playlist-duration/check.cjs
       - run: node docs/qa/home-discovery/check.cjs
+      - name: Verify search, radio and recommendations skip non-music and long mixes
+        run: node --test scripts/check-music-discovery-filter.mjs
       - run: node docs/qa/integration-conflicts/check.cjs
       - name: Verify persistent Jam queue occurrences
         run: node --test scripts/check-jam-persistence.mjs

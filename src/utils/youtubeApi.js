@@ -4,7 +4,7 @@ import { reportProvider } from "./providerRequestContext.mjs";
 import { cachedYoutubeRead } from "./providerCache.js";
 import { Innertube, Log, UniversalCache } from "youtubei.js";
 import { cleanTitle } from "./text.js";
-import { filterMusicPlaybackResults } from "./officialMusicSearch.mjs";
+import { filterDiscoveryMusicResults } from "./officialMusicSearch.mjs";
 import { firstSuccessfulSearch } from "./youtubeSearchFallback.mjs";
 import { isYoutubeVideoId } from "./youtubeVideoId.mjs";
 import { videoIdsMentionedInText } from "./commentVideoIds.mjs";
@@ -861,7 +861,7 @@ export async function fetchYouTubeChannel(id, { name = "", maxResults = 50, page
     if (!page.ok) throw new ApiRouteError("SERVICE_UNAVAILABLE", { message: "More artist songs could not be loaded. Please try again." });
     return {
       artist: artist || { id, title: name || "Artist", description: "", thumbnail: "" },
-      tracks: await hydrateYoutubeCatalogTracks(filterMusicPlaybackResults(page.tracks, name)),
+      tracks: await hydrateYoutubeCatalogTracks(filterDiscoveryMusicResults(page.tracks, name)),
       nextPageToken: page.nextPageToken,
     };
   }
@@ -908,7 +908,7 @@ export async function fetchYouTubeChannel(id, { name = "", maxResults = 50, page
   extras.seedQuery = artist?.title || name;
   extras.genre = artist?.title || name;
 
-  const tracks = filterMusicPlaybackResults(mergeTracks([
+  const tracks = filterDiscoveryMusicResults(mergeTracks([
     mapSearchItemsToTracks(popular?.data?.items, extras),
     uploads.tracks,
     mapSearchItemsToTracks(audioSearch?.data?.items, extras),
@@ -948,7 +948,7 @@ export async function fetchLatestChannelVideos(channelId, { name = "", maxResult
     order: "date",
     maxResults: String(maxResults),
   });
-  const officialTracks = filterMusicPlaybackResults(
+  const officialTracks = filterDiscoveryMusicResults(
     mapSearchItemsToTracks(official?.data?.items, extras),
     name,
   );
@@ -957,12 +957,12 @@ export async function fetchLatestChannelVideos(channelId, { name = "", maxResult
   const uploadsId = uploadsPlaylistId(channelId);
   if (uploadsId) {
     const page = await fetchPlaylistPages(uploadsId, extras, maxResults);
-    const uploadTracks = filterMusicPlaybackResults(page.tracks, name);
+    const uploadTracks = filterDiscoveryMusicResults(page.tracks, name);
     if (uploadTracks.length) return uploadTracks.slice(0, maxResults);
   }
 
   const innertube = await channelFromInnertube(channelId, Math.max(maxResults, 8));
-  return filterMusicPlaybackResults(
+  return filterDiscoveryMusicResults(
     mapSearchItemsToTracks(innertube?.tracks, extras),
     name,
   ).slice(0, maxResults);
@@ -1196,7 +1196,7 @@ export async function fetchChannelAlsoPlayed(channelId, { name = "", seedIds = [
     }
     if (mentioned.length >= 8) break;
   }
-  return filterMusicPlaybackResults(await fetchYoutubeTracksByIds(mentioned), name);
+  return filterDiscoveryMusicResults(await fetchYoutubeTracksByIds(mentioned), name);
 }
 
 async function captionLinesFromTrack(track) {

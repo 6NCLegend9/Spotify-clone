@@ -24,7 +24,7 @@ import {
 import { getAuthenticatedAccount } from "@/utils/userAccount";
 import { youtubeFetch } from "@/utils/youtubeApi";
 import { canViewPlaylist, libraryPlaylistFilter } from "@/utils/playlistAccess.mjs";
-import { filterMusicPlaybackResults } from "@/utils/officialMusicSearch.mjs";
+import { filterDiscoveryMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { mutateDocument } from "@/utils/documentMutation.mjs";
 import { getPlaylistItems, playlistItemChanges } from "@/utils/playlistItems.mjs";
 
@@ -83,7 +83,7 @@ async function fetchGenreSongIds(category, limit) {
                 channel: item.snippet?.channelTitle || "",
                 description: item.snippet?.description || "",
             }));
-        for (const item of filterMusicPlaybackResults(candidates, category)) {
+        for (const item of filterDiscoveryMusicResults(candidates, category)) {
             if (YOUTUBE_ID_PATTERN.test(item.id)) ids.add(item.id);
         }
     }

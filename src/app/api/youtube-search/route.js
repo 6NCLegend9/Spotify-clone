@@ -7,7 +7,7 @@ import { cleanTitle } from "@/utils/text";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { normalizeYoutubeSearchPurpose, youtubeSearchLimitFor } from "@/utils/youtubeSearchPurpose.mjs";
 import { readSearchOptions } from "@/utils/searchOptions.mjs";
-import { buildOfficialMusicQuery, filterMusicPlaybackResults, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
+import { buildOfficialMusicQuery, filterDiscoveryMusicResults, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { diversifyRadioTracks } from "@/utils/radioSeed.mjs";
 import {
   apiError,
@@ -133,7 +133,7 @@ async function searchResponse(request) {
         genre: query,
       }));
 
-    const playbackResults = type === "video" ? filterMusicPlaybackResults(results, query) : results;
+    const playbackResults = type === "video" ? filterDiscoveryMusicResults(results, query) : results;
     const rankedResults = type === "video" && order === "relevance"
       ? rankOfficialMusicResults(playbackResults, query)
       : playbackResults;
