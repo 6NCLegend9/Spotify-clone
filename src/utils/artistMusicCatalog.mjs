@@ -140,18 +140,6 @@ export function normalizeMusicAlbum(albumId, page) {
   return { album, tracks: unique((page?.contents || []).map(item => track(item, album)).filter(Boolean)).slice(0, 200) };
 }
 
-// YouTube Music's automix ("radio") for a song: similar songs by other
-// artists, the way Spotify continues a playlist. The seed itself is dropped.
-export function normalizeMusicUpNext(videoId, panel) {
-  const items = Array.isArray(panel?.contents) ? panel.contents : [];
-  const tracks = unique(items
-    .map(item => item?.primary || item?.video || item)
-    .map(item => track(item))
-    .filter(item => item && item.id !== videoId))
-    .slice(0, 50);
-  return { upnext: { id: videoId, title: text(panel?.title) || "Radio" }, tracks };
-}
-
 // A deadline covers session initialization and response parsing as well as fetch.
 // Only successful reads enter the bounded cache; an upstream outage stays retryable.
 export function createMusicCatalogReader(getInnertube, { timeoutMs = 8_000, ttlMs = 15 * 60_000, maxEntries = 80 } = {}) {
@@ -201,6 +189,5 @@ export function createMusicCatalogReader(getInnertube, { timeoutMs = 8_000, ttlM
   return {
     artist: channelId => read("artist", channelId, async youtube => normalizeArtistMusicSections(channelId, await youtube.music.getArtist(channelId))),
     album: albumId => read("album", albumId, async youtube => normalizeMusicAlbum(albumId, await youtube.music.getAlbum(albumId))),
-    upNext: videoId => read("upnext", videoId, async youtube => normalizeMusicUpNext(videoId, await youtube.music.getUpNext(videoId, true))),
   };
 }

@@ -1,15 +1,36 @@
 import { NextResponse } from "next/server";
-import { fetchYouTubeMusicRadio } from "@/utils/youtubeApi";
-import { filterDiscoveryMusicResults } from "@/utils/officialMusicSearch.mjs";
+import { fetchYouTubeMix, youtubeFetch } from "@/utils/youtubeApi";
+import { filterDiscoveryMusicResults, rankOfficialMusicResults, sanitizeMusicSearchQuery } from "@/utils/officialMusicSearch.mjs";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
+import { cleanTitle } from "@/utils/text";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const TOPIC_CHANNEL = /\s-\s*topic$/i;
 
-// Similar songs for autoplay, from YouTube Music's radio for the seed track.
+// Mixes seeded from an auto-generated "- Topic" audio upload are mostly
+// filler, so first look for the song's music video and seed from that.
+async function musicVideoSeed(query) {
+  const q = sanitizeMusicSearchQuery(query);
+  if (!q) return "";
+  const { ok, data } = await youtubeFetch("search", {
+    part: "snippet", type: "video", maxResults: "10", q, videoCategoryId: "10", videoEmbeddable: "true",
+  }, { next: { revalidate: 3600 } }).catch(() => ({ ok: false }));
+  if (!ok) return "";
+  const results = (Array.isArray(data?.items) ? data.items : [])
+    .filter((item) => VIDEO_ID.test(item?.id?.videoId || ""))
+    .map((item) => ({
+      id: item.id.videoId,
+      title: cleanTitle(item.snippet?.title || ""),
+      channel: cleanTitle(item.snippet?.channelTitle || ""),
+    }));
+  return rankOfficialMusicResults(results, q).find((item) => !TOPIC_CHANNEL.test(item.channel))?.id || "";
+}
+
+// Similar songs for autoplay, from YouTube's Mix for the seed track.
 export async function GET(request) {
   try {
     const limit = await isRateLimited(getClientKey(request, "youtube-radio"), { windowMs: 60_000, max: 30 });
@@ -18,21 +39,20 @@ export async function GET(request) {
     if (!VIDEO_ID.test(id)) {
       return apiError("VALIDATION_ERROR", { message: "A valid video id is required." });
     }
-    const { tracks } = await fetchYouTubeMusicRadio(id);
-    const results = filterDiscoveryMusicResults(tracks.map((track) => ({
-      id: track.id,
-      type: "video",
-      title: track.title,
-      channel: track.channel,
-      channelId: track.channelId,
-      thumbnail: track.thumbnail,
-      duration: track.duration,
-      ...(track.artists?.[0]?.name ? { artist: track.artists[0].name } : {}),
-    })));
-    return NextResponse.json({ results, source: "youtube-music-radio" }, {
+    const videoSeed = await musicVideoSeed(request.nextUrl.searchParams.get("q") || "");
+    const seeds = [...new Set([videoSeed, id].filter(Boolean))];
+    const mixes = await Promise.all(seeds.map((seed) => fetchYouTubeMix(seed).catch(() => [])));
+    const seen = new Set(seeds);
+    const merged = [];
+    for (const track of mixes.flat()) {
+      if (seen.has(track.id)) continue;
+      seen.add(track.id);
+      merged.push(track);
+    }
+    return NextResponse.json({ results: filterDiscoveryMusicResults(merged), source: "youtube-mix", seed: seeds[0] }, {
       headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" },
     });
   } catch (error) {
-    return handleApiError(error, "YouTube music radio");
+    return handleApiError(error, "YouTube radio");
   }
 }

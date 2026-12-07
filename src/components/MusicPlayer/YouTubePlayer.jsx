@@ -2466,11 +2466,16 @@ function YouTubePlayer() {
         });
         const existingIds = new Set(list.map((item) => item?.id).filter(Boolean));
 
-        // YouTube Music's own radio gives similar songs by other artists, the
-        // way Spotify continues a playlist. Keyword searches stay as a
-        // fallback; on their own they mostly return other uploads of the seed.
-        const radioSeedIds = [...new Set([current.id, origin?.id].filter((id) => /^[A-Za-z0-9_-]{11}$/.test(String(id || ""))))];
-        const radioSearches = radioSeedIds.map((id) => requestJson(`/api/youtube-radio?id=${encodeURIComponent(id)}`, {
+        // YouTube's own Mix gives similar songs by related artists, the way
+        // Spotify continues a playlist. Keyword searches stay as a fallback;
+        // on their own they mostly return other uploads of the seed song.
+        const radioSeeds = [current, origin].filter((track, index, all) => (
+          /^[A-Za-z0-9_-]{11}$/.test(String(track?.id || "")) && all.findIndex((other) => other?.id === track.id) === index
+        ));
+        const radioSearches = radioSeeds.map((track) => requestJson(`/api/youtube-radio?${new URLSearchParams({
+          id: track.id,
+          q: `${radioArtistIdentity(track) || track.channel || ""} ${track.title || ""}`.trim().slice(0, 100),
+        })}`, {
           signal: request.controller.signal,
           fallbackTitle: "Queue search is temporarily unavailable",
           fallbackMessage: "We couldn’t find more tracks right now.",

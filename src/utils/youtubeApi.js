@@ -7,6 +7,7 @@ import { cleanTitle } from "./text.js";
 import { filterDiscoveryMusicResults } from "./officialMusicSearch.mjs";
 import { firstSuccessfulSearch } from "./youtubeSearchFallback.mjs";
 import { isYoutubeVideoId } from "./youtubeVideoId.mjs";
+import { normalizeYoutubeMix } from "./youtubeMix.mjs";
 import { videoIdsMentionedInText } from "./commentVideoIds.mjs";
 import { createMusicCatalogReader } from "./artistMusicCatalog.mjs";
 import {
@@ -89,8 +90,14 @@ export async function fetchYouTubeMusicAlbum(albumId) {
   return artistMusicReader().album(albumId);
 }
 
-export async function fetchYouTubeMusicRadio(videoId) {
-  return artistMusicReader().upNext(videoId);
+// YouTube's own Mix (playlist "RD<id>") for a video: similar songs by
+// related artists. Mixes seeded from an official music video are far better
+// than ones seeded from an auto-generated "- Topic" audio upload.
+export async function fetchYouTubeMix(videoId) {
+  if (!isYoutubeVideoId(videoId)) return [];
+  const youtube = await getInnertube();
+  const response = await youtube.actions.execute("/next", { videoId, playlistId: `RD${videoId}` });
+  return normalizeYoutubeMix(videoId, response?.data);
 }
 
 function textValue(value) {
