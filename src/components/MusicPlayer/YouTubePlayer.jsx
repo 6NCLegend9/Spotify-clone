@@ -1243,7 +1243,7 @@ function YouTubePlayer() {
     let hasUnmutedOnce = false;
     let firstPlayingHandled = false;
     const options = {
-      host: "https://www.youtube.com",
+      host: "https://www.youtube-nocookie.com", // fewer YouTube cookies before the user plays anything
       videoId,
       width: "100%",
       height: "100%",

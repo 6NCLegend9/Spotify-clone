@@ -259,6 +259,12 @@ const LoginPage = () => {
               Resend verification
             </Link>
           </div>
+          <p className="text-xs leading-5 text-[#c9d4de]">
+            By logging in, you agree to the{" "}
+            <Link href="/terms" className="text-[#3CC8D8] underline underline-offset-2">Terms of Service</Link>
+            {" "}and confirm you have read the{" "}
+            <Link href="/privacy" className="text-[#3CC8D8] underline underline-offset-2">Privacy Policy</Link>.
+          </p>
           <button type="submit" disabled={submitting || googleSubmitting} className="btn-primary w-full">
             {submitting ? "Signing in..." : "Log in"}
           </button>
