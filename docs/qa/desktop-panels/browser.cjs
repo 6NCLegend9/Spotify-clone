@@ -135,6 +135,7 @@ const results = [];
       await panel.getByRole("button", { name: "Close now playing panel", exact: true }).click();
       const reopenPanel = panel.getByRole("button", { name: "Open now playing panel", exact: true });
       await reopenPanel.waitFor();
+      await page.waitForFunction(() => Math.round(document.querySelector("#desktop-now-playing").getBoundingClientRect().width) === 56, null, { timeout: 5000 }).catch(() => {});
       assert.equal(Math.round((await panel.boundingBox()).width), 56, "Collapsed panel retains a narrow rail");
       assert.equal(await reopenPanel.getAttribute("aria-expanded"), "false");
       assert.equal(await page.locator("#kasa-now-playing-slot").isVisible(), false);
