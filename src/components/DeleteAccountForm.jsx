@@ -5,6 +5,14 @@ import { store, persistor, RESET_STORE } from "@/redux/store";
 import { requestJson } from "@/services/http";
 import { userErrorDetails } from "@/utils/userError";
 import UserMessage from "@/components/UserMessage";
+import ExportDataButton from "@/components/ExportDataButton";
+
+const DELETED_ITEMS = [
+  "Your account, sign-in and email address",
+  "Every playlist you made, including public ones other people saved",
+  "Liked songs, followed artists, listening history and searches",
+  "Your settings, recommendations and personal genres and tags",
+];
 
 async function clearLocalAccountData() {
   // Stop persistence, reset the live Redux store, then wipe all browser storage.
@@ -24,6 +32,7 @@ export default function DeleteAccountForm() {
   const [loading, setLoading] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const [acknowledged, setAcknowledged] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
 
   const initiateDelete = () => {
@@ -34,14 +43,15 @@ export default function DeleteAccountForm() {
   const cancelDelete = () => {
     setShowConfirm(false);
     setConfirmText("");
+    setAcknowledged(false);
     setStatusMessage(null);
   };
 
   const handleDelete = async () => {
-    if (confirmText !== "DELETE") {
+    if (confirmText !== "DELETE" || !acknowledged) {
       setStatusMessage({
         title: "Confirmation required",
-        message: "Type DELETE exactly to confirm account deletion.",
+        message: "Tick the box and type DELETE exactly to confirm account deletion.",
         retryable: false,
       });
       return;
@@ -56,7 +66,7 @@ export default function DeleteAccountForm() {
     try {
       const data = await requestJson("/api/deleteAccount", {
         method: "POST",
-        body: { confirm: confirmText },
+        body: { confirm: confirmText, acknowledged },
         fallbackTitle: "Couldn't delete account",
         fallbackMessage: "We couldn't delete your account. Please try again.",
       });
@@ -86,11 +96,50 @@ export default function DeleteAccountForm() {
   };
 
   if (showConfirm) {
+    const ready = acknowledged && confirmText === "DELETE";
     return (
-      <div className="flex flex-col gap-3 rounded-md border border-red-500/50 bg-red-500/10 p-4">
-        <p className="text-sm text-red-500 font-semibold">
-          This action cannot be undone. To verify, please type <strong>DELETE</strong> below:
-        </p>
+      <div className="flex flex-col gap-4 rounded-md border border-red-500/50 bg-red-500/10 p-4">
+        <div>
+          <p className="text-sm font-semibold text-red-400">This will permanently delete:</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#c9d4de]">
+            {DELETED_ITEMS.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+          <p className="mt-3 text-sm text-[#c9d4de]">
+            We can&apos;t bring it back. If you might want it later, download your data first: a new
+            account can restore playlists, liked songs, artists and settings from that file.
+          </p>
+        </div>
+        <ExportDataButton />
+        <label className="flex items-start gap-3 text-sm text-white">
+          <input
+            type="checkbox"
+            checked={acknowledged}
+            disabled={loading}
+            onChange={(e) => setAcknowledged(e.target.checked)}
+            className="mt-1 h-4 w-4 accent-red-600"
+          />
+          <span>I understand my account and data will be deleted for good and can&apos;t be recovered by HayKasa.</span>
+        </label>
+        <div>
+          <label htmlFor="delete-account-confirm" className="text-sm text-white">
+            Type <strong>DELETE</strong> to confirm
+          </label>
+          <input
+            id="delete-account-confirm"
+            type="text"
+            value={confirmText}
+            onChange={(e) => {
+              setConfirmText(e.target.value);
+              if (!loading && statusMessage) setStatusMessage(null);
+            }}
+            placeholder="DELETE"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            disabled={!acknowledged || loading}
+            className="mt-2 w-full rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-red-500 disabled:opacity-50"
+          />
+        </div>
         {statusMessage ? (
           <UserMessage
             tone={statusMessage.tone || "error"}
@@ -101,38 +150,25 @@ export default function DeleteAccountForm() {
             busy={loading}
           />
         ) : null}
-        <input
-          id="delete-account-confirm"
-          type="text"
-          value={confirmText}
-          onChange={(e) => {
-            setConfirmText(e.target.value);
-            if (!loading && statusMessage) setStatusMessage(null);
-          }}
-          placeholder="DELETE"
-          autoComplete="off"
-          aria-label="Type DELETE to confirm account deletion"
-          className="rounded-md border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-red-500"
-          autoFocus
-        />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={cancelDelete}
             disabled={loading}
+            autoFocus
             className="rounded-md bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
           >
-            Cancel
+            Keep my account
           </button>
           <button
             type="button"
             onClick={handleDelete}
-            disabled={loading || confirmText !== "DELETE"}
+            disabled={loading || !ready}
             className={`rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 ${
-              (loading || confirmText !== "DELETE") ? "cursor-not-allowed opacity-50" : ""
+              (loading || !ready) ? "cursor-not-allowed opacity-50" : ""
             }`}
           >
-            {loading ? "Deleting Data..." : "Confirm Deletion"}
+            {loading ? "Deleting…" : "Delete my account forever"}
           </button>
         </div>
       </div>

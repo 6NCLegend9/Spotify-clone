@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { mergeUnique, planAccountRestore, RESTORE_LIMITS, RestoreFileError } from "../src/utils/accountRestore.mjs";
+
+const id = (n) => `abcdefghij${n}`.slice(-11).padStart(11, "x");
+const exportFile = (profile = {}, playlists = []) => ({ formatVersion: 2, account: { email: "victim@example.com", userName: "Someone" }, profile, playlists });
+
+test("rejects files that are not HayKasa exports", () => {
+  for (const bad of [null, [], "x", {}, { formatVersion: 99 }]) {
+    assert.throws(() => planAccountRestore(bad), RestoreFileError);
+  }
+});
+
+test("keeps only valid ids and bounded, de-duplicated lists", () => {
+  const plan = planAccountRestore(exportFile({
+    favourites: ["dQw4w9WgXcQ", "dQw4w9WgXcQ", "bad id", 7, "<script>", ...Array.from({ length: 600 }, (_, n) => `v${String(n).padStart(10, "0")}`)],
+    searches: [" lo-fi ", "LO-FI", "x".repeat(500), 12],
+    notInterested: ["dQw4w9WgXcQ", "$where"],
+    language: ["English", "<b>", "Español"],
+    followedArtistsMeta: [{ name: "Artist", channelId: "UC" + "a".repeat(22), thumbnail: "javascript:alert(1)" }, { name: "Bad", channelId: "evil" }],
+  }));
+  assert.equal(plan.favourites[0], "dQw4w9WgXcQ");
+  assert.equal(plan.favourites.length, RESTORE_LIMITS.favourites);
+  assert.ok(plan.favourites.every((v) => /^[A-Za-z0-9_-]{11}$/.test(v)));
+  assert.deepEqual(plan.searches, ["lo-fi", "x".repeat(100)]);
+  assert.deepEqual(plan.notInterested, ["dQw4w9WgXcQ"]);
+  assert.deepEqual(plan.language, ["English", "Español"]);
+  assert.equal(plan.followedArtistsMeta.length, 1);
+  assert.equal(plan.followedArtistsMeta[0].thumbnail, "");
+});
+
+test("history is cleaned and future dates are not trusted", () => {
+  const plan = planAccountRestore(exportFile({
+    songHistory: [
+      { id: "dQw4w9WgXcQ", title: "t".repeat(500), playedAt: "2030-01-01", thumbnail: "https://i.ytimg.com/vi/x/a.jpg", extra: "$set" },
+      { id: "nope" },
+    ],
+  }));
+  assert.equal(plan.history.length, 1);
+  assert.equal(plan.history[0].title.length, 200);
+  assert.equal(plan.history[0].playedAt, new Date(0).toISOString());
+  assert.equal(plan.history[0].extra, undefined);
+  assert.equal(plan.history[0].thumbnail, "https://i.ytimg.com/vi/x/a.jpg");
+});
+
+test("settings keep valid values and never restore consent choices", () => {
+  const plan = planAccountRestore(exportFile({
+    settings: { crossfadeSeconds: 4, captions: "yes", masterVolume: 9, discordPresenceConsent: true, listeningInsights: true, syncedLyrics: false },
+  }));
+  assert.deepEqual(plan.settings, { crossfadeSeconds: 4, syncedLyrics: false });
+});
+
+test("playlists drop ids, owners and collaborators and keep their content", () => {
+  const plan = planAccountRestore(exportFile({}, [
+    { id: "64b000000000000000000001", user: "someone-else", collaborators: ["x"], likedBy: ["y"], name: "  Road trip  ",
+      description: "d", songs: ["dQw4w9WgXcQ", "dQw4w9WgXcQ", "bad"], visibility: "public", category: "rap",
+      coverImage: "data:image/svg+xml;base64,AAAA", pinned: "yes" },
+    { name: "\u0000" },
+    { name: "x".repeat(200), songs: [] },
+  ]));
+  assert.equal(plan.playlists.length, 2);
+  const [first, second] = plan.playlists;
+  assert.deepEqual(Object.keys(first).sort(), ["category", "coverImage", "description", "name", "pinned", "smartShuffle", "songAddedAt", "songs", "subgenre", "visibility"]);
+  assert.equal(first.name, "Road trip");
+  assert.deepEqual(first.songs, ["dQw4w9WgXcQ", "dQw4w9WgXcQ"]);
+  assert.equal(first.category, "Hip-Hop");
+  assert.equal(first.coverImage, "");
+  assert.equal(first.pinned, false);
+  assert.equal(second.name.length, 80);
+});
+
+test("liked playlists accept only object ids; account fields are ignored", () => {
+  const plan = planAccountRestore(exportFile({ likedPlaylists: ["64b000000000000000000001", { $gt: "" }, "x"] }));
+  assert.deepEqual(plan.likedPlaylistIds, ["64b000000000000000000001"]);
+  assert.equal(JSON.stringify(plan).includes("victim@example.com"), false);
+});
+
+test("merge keeps existing items first and respects the cap", () => {
+  assert.deepEqual(mergeUnique(["a", "b"], ["b", "c", "d"], 3), ["a", "b", "c"]);
+  assert.deepEqual(mergeUnique(undefined, ["A", "a"], 5, (v) => v.toLowerCase()), ["A"]);
+});
+
+test("delete needs the permanence box and DELETE on the server", () => {
+  const route = readFileSync(new URL("../src/app/api/deleteAccount/route.js", import.meta.url), "utf8");
+  assert.match(route, /body\.confirm !== "DELETE" \|\| body\.acknowledged !== true/);
+  const form = readFileSync(new URL("../src/components/DeleteAccountForm.jsx", import.meta.url), "utf8");
+  assert.match(form, /body: \{ confirm: confirmText, acknowledged \}/);
+});

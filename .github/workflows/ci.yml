@@ -47,6 +47,8 @@ jobs:
         run: node --test scripts/check-crossfade.mjs
       - name: Verify search, radio and recommendations skip non-music and long mixes
         run: node --test scripts/check-music-discovery-filter.mjs
+      - name: Verify account restore validation and delete confirmation
+        run: node --test scripts/check-account-restore.mjs
       - run: node docs/qa/integration-conflicts/check.cjs
       - name: Verify persistent Jam queue occurrences
         run: node --test scripts/check-jam-persistence.mjs

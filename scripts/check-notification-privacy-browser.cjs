@@ -9,7 +9,7 @@ const ts = require(path.join(root, 'node_modules/typescript'));
 const output = path.resolve(process.env.HAYKASA_NOTIFICATION_PRIVACY_EVIDENCE || path.join(root, 'artifacts/notification-privacy'));
 fs.mkdirSync(output, { recursive: true });
 const sources = {};
-const controlled = new Set(['react', 'react-dom', 'next-auth/react', 'next/link', 'next/dynamic', 'react-redux', 'react-hot-toast', 'lucide-react', 'react-icons/fa', '@reduxjs/toolkit', '@/services/http', '@/redux/features/playerSlice', '@/utils/signOut', '@/utils/discordPresenceStatus', '@/lib/discordPresenceClient', '@/components/DeleteAccountForm', '@/components/ExportDataButton', '@/components/GenrePreferences', '@/components/FeedbackPreferences', '@/components/SupportDiagnostics', '@/components/ListeningInsights', '@/components/AppearanceSettings']);
+const controlled = new Set(['react', 'react-dom', 'next-auth/react', 'next/link', 'next/dynamic', 'react-redux', 'react-hot-toast', 'lucide-react', 'react-icons/fa', '@reduxjs/toolkit', '@/services/http', '@/redux/features/playerSlice', '@/utils/signOut', '@/utils/discordPresenceStatus', '@/lib/discordPresenceClient', '@/components/DeleteAccountForm', '@/components/ExportDataButton', '@/components/RestoreDataButton', '@/components/GenrePreferences', '@/components/FeedbackPreferences', '@/components/SupportDiagnostics', '@/components/ListeningInsights', '@/components/AppearanceSettings']);
 function include(file) {
   const key = path.relative(root, file).replaceAll(path.sep, '/');
   if (sources[key]) return key;

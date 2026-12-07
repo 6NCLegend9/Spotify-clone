@@ -13,6 +13,7 @@ import { getDiscordPresenceStatus, subscribeDiscordPresenceStatus } from "@/util
 import { discordPresenceTransport } from "@/lib/discordPresenceClient";
 import DeleteAccountForm from "@/components/DeleteAccountForm";
 import ExportDataButton from "@/components/ExportDataButton";
+import RestoreDataButton from "@/components/RestoreDataButton";
 import UserMessage from "@/components/UserMessage";
 import { requestJson } from "@/services/http";
 import { userErrorDetails } from "@/utils/userError";
@@ -548,7 +549,11 @@ function AccountSettings({ scope }) {
         <section className="mb-8 glass-panel rounded-xl p-5 sm:p-7">
           <h2 className="mb-2 text-xl font-semibold">Your data</h2>
           <p className="mb-4 text-xs text-gray-400">Download a copy of your account, library, history, and playlists as a JSON file.</p>
-          <ExportDataButton />
+          <div className="flex flex-wrap items-start gap-3">
+            <ExportDataButton />
+            <RestoreDataButton />
+          </div>
+          <p id="restore-data-description" className="mt-3 text-xs text-gray-400">Restoring adds the playlists, liked songs, artists and settings from an export file to this account. Nothing already here is removed. Privacy choices such as listening insights and Discord status stay off until you turn them on again.</p>
         </section>
       )}
 

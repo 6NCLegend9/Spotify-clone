@@ -73,6 +73,7 @@ export async function GET(request) {
       playlists: (playlists || []).map((playlist) => ({
         id: playlist._id,
         name: playlist.name,
+        description: playlist.description,
         songs: playlist.songs,
         songAddedAt: playlist.songAddedAt,
         visibility: playlist.visibility,

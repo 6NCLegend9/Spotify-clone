@@ -200,14 +200,16 @@ export default function PrivacyPage() {
 
         <Section id="data-deletion-request-workflow" title="10. Delete your account">
           <p className={bodyClass}>
-            While signed in, use the control below and type <strong>DELETE</strong> to confirm a permanent
-            deletion request. The request deletes your account profile and password record, account data,
+            While signed in, use the control below, confirm that you understand deletion is permanent and
+            type <strong>DELETE</strong> to send a permanent deletion request. The request deletes your account profile and password record, account data,
             favorites, history, searches, preferences, and playlists you own. It also removes your account
             from other playlists&apos; collaborator and like lists, removes references to your deleted
             playlists, and deletes personal genres and tags you created.
             Account-related data cached in this browser is cleared, and you will be signed out after the
             request succeeds. Signing in later with the same Google account creates a new empty account; it
-            does not restore deleted data.
+            does not restore deleted data. If you downloaded your data first, you can add your playlists,
+            liked songs, followed artists and settings to a new account with &quot;Restore from export&quot;
+            in Settings. We do not keep a copy for you, so the file you downloaded is the only way back.
           </p>
           <div className="mt-5">
             <DeleteAccountForm />

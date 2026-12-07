@@ -20,7 +20,10 @@ export async function POST(request) {
       return apiError("UNAUTHORIZED");
     }
     const body = await readRequestJson(request);
-    if (body.confirm !== "DELETE") return apiError("VALIDATION_ERROR", { message: "Confirm account deletion." });
+    // Both the typed word and the "this is permanent" box must arrive together.
+    if (body.confirm !== "DELETE" || body.acknowledged !== true) {
+      return apiError("VALIDATION_ERROR", { message: "Confirm that you understand deletion is permanent, then type DELETE." });
+    }
     const userEmail = user.email;
 
     const rateLimit = await isRateLimited(`delete-account:${userEmail}`, {
