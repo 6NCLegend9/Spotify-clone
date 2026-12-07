@@ -1,5 +1,6 @@
 "use client";
 
+import AccessNotice from "@/components/StatusScreen/AccessNotice";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -154,11 +155,10 @@ function AccountFollowing({ status, owner }) {
       </header>
 
         {status === "unauthenticated" ? (
-        <UserMessage
-          title="Please log in"
-          message="Log in to see the artists you follow."
-          href="/login"
-          hrefLabel="Log in"
+        <AccessNotice
+          as="section"
+          title="Log in to see who you follow"
+          message="You’re not logged in. The artists you follow are saved to your account, so log in to see them and their new songs, or sign up for free."
         />
       ) : loading && artists.length === 0 ? (
         <p className="mt-8 text-sm text-[#9aa8b5]">Loading artists…</p>

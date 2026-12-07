@@ -56,6 +56,7 @@ import LikePlaylistButton from "@/components/LikePlaylistButton";
 import CoverUploader from "@/components/CoverUploader";
 import EmptyState from "@/components/EmptyState";
 import UserMessage from "@/components/UserMessage";
+import AccessNotice from "@/components/StatusScreen/AccessNotice";
 import AccessibleDialog from "@/components/AccessibleDialog";
 import { PlaylistHeroSkeleton, SongRowsSkeleton } from "@/components/Skeleton";
 import VirtualizedPlaylistTrackList from "@/components/Library/VirtualizedPlaylistTrackList";
@@ -102,15 +103,10 @@ function LikedCover({ className = "" }) {
 
 function AccessGate() {
   return (
-    <main className="page text-white">
-      <section className="flex flex-col items-start gap-6 rounded-2xl border border-white/10 bg-[#19325A]/85 px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">
-        <div className="flex gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-[#3CC8D8]"><FiLock size="1em" /></span>
-          <div><h1 className="text-2xl font-bold">Liked Songs are yours to keep</h1><p className="mt-2 text-sm text-gray-300">Save your favorite tracks in one place. Log in or create a free account.</p></div>
-        </div>
-        <div className="flex gap-2"><Link href="/login" className="btn-primary h-10 px-5 text-sm">Log in</Link><Link href="/signup" className="btn-ghost h-10 px-5 text-sm">Sign up</Link></div>
-      </section>
-    </main>
+    <AccessNotice
+      title="Liked Songs are yours to keep"
+      message="You’re not logged in. Log in to see the songs you’ve liked on any device, or sign up for free to start saving them."
+    />
   );
 }
 
@@ -462,7 +458,11 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
             <SongRowsSkeleton />
           </div>
         )}
-        {!loading && error && (
+        {!loading && error && !isLiked && ["UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND"].includes(error.code) && (
+          // Private and deleted playlists answer the same way, so nobody can probe which exists.
+          <AccessNotice as="section" reason={error.code === "UNAUTHORIZED" ? (status === "authenticated" ? "session-expired" : "signed-out") : "private-playlist"} />
+        )}
+        {!loading && error && (isLiked || !["UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND"].includes(error.code)) && (
           <section className="mt-10">
             <UserMessage
               title={error.title}

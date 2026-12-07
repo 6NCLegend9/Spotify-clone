@@ -49,6 +49,8 @@ jobs:
         run: node --test scripts/check-music-discovery-filter.mjs
       - name: Verify account restore validation and delete confirmation
         run: node --test scripts/check-account-restore.mjs
+      - name: Verify error page copy and safe return links
+        run: node --test scripts/check-status-pages.mjs
       - run: node docs/qa/integration-conflicts/check.cjs
       - name: Verify persistent Jam queue occurrences
         run: node --test scripts/check-jam-persistence.mjs

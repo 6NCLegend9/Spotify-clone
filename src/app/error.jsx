@@ -1,30 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
+import StatusScreen from "@/components/StatusScreen/StatusScreen";
+import { statusPage } from "@/utils/statusPages.mjs";
 
 export default function ErrorPage({ error, reset }) {
   useEffect(() => {
     console.error("Route render failed:", error?.digest || error?.message || "Unknown error");
   }, [error]);
 
+  const page = statusPage(500);
   return (
-    <div className="page grid min-h-full place-items-center text-center text-white">
-      <div className="animate-fade-in">
-        <p className="eyebrow">Something went wrong</p>
-        <h1 className="mt-3 text-3xl font-bold">This page couldn’t load</h1>
-        <p className="mt-2 text-sm text-[#9aa8b5]">
-          Your account and music are safe. Try loading the page again, or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button type="button" onClick={() => reset?.()} className="btn-primary">
-            Try again
-          </button>
-          <Link href="/" className="btn-ghost">
-            Back to Home
-          </Link>
-        </div>
-      </div>
-    </div>
+    <StatusScreen {...page} onRetry={() => reset?.()}>
+      {error?.digest ? <p className="status-note">If you contact support, mention reference {error.digest}.</p> : null}
+    </StatusScreen>
   );
 }

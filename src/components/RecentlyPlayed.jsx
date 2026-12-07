@@ -1,8 +1,8 @@
 "use client";
+import AccessNotice from "@/components/StatusScreen/AccessNotice";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useDispatch } from "react-redux";
-import Link from "next/link";
 import { requestJson } from "@/services/http";
 import { accountOwner, readAccountCache, writeAccountCache } from "@/utils/accountCache.mjs";
 import { HISTORY_CACHE, HISTORY_CHANGED, recentTracks, prependHistory } from "@/utils/recentActivity.mjs";
@@ -58,7 +58,7 @@ function AccountHistory({ owner, status }) {
   return <main className="page text-white">
     <header className="page-hero"><div><p className="eyebrow">Your listening history</p><h1 className="mt-2 text-3xl font-bold">Recently Played</h1><p className="mt-2 text-sm text-gray-400">Your last 100 songs, most recent first. Private sessions are not recorded.</p></div></header>
     {status === "loading" || loading ? <p role="status" className="py-8">Loading history…</p> : null}
-    {status === "unauthenticated" ? <div className="py-8"><p>Log in to save and view your listening history across devices.</p><Link href="/login?callbackUrl=%2Frecently-played" className="btn-primary mt-4 inline-flex min-h-11 px-5">Log in</Link></div> : null}
+    {status === "unauthenticated" ? <AccessNotice as="section" title="Log in to see what you played" message="You’re not logged in. Your listening history is saved to your account, so log in to see it on any device, or sign up for free to start one." /> : null}
     {error && <div role="alert" className="py-4 text-sm text-red-300">{error}<button type="button" onClick={() => setRetry((value) => value + 1)} className="ml-3 min-h-11 underline">Retry</button></div>}
     {status === "authenticated" && !loading && !error && tracks.length === 0 && <p className="py-8 text-gray-400">No listening history yet. Play a song to start your history.</p>}
     <ol className="mt-6 space-y-1" aria-label="Recently played songs">
