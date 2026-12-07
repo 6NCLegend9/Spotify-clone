@@ -41,7 +41,13 @@ export async function GET(request) {
     }
     const videoSeed = await musicVideoSeed(request.nextUrl.searchParams.get("q") || "");
     const seeds = [...new Set([videoSeed, id].filter(Boolean))];
-    const mixes = await Promise.all(seeds.map((seed) => fetchYouTubeMix(seed).catch(() => [])));
+    // The track's own Mix is only a fallback: when seeded from an audio upload
+    // it is mostly filler, so skip it once the music-video Mix is usable.
+    const mixes = [];
+    for (const seed of seeds) {
+      mixes.push(await fetchYouTubeMix(seed).catch(() => []));
+      if (mixes.flat().length >= 10) break;
+    }
     const seen = new Set(seeds);
     const merged = [];
     for (const track of mixes.flat()) {
