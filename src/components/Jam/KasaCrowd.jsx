@@ -17,7 +17,7 @@ export default function KasaCrowd({ jam }) {
     <section className="rounded-xl border border-[#0E7385]/25 bg-[#0E7385]/[0.04] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
-          <GiMusicalNotes size="1em" aria-hidden="true" className="text-[#0E7385]" /> HayKasa Crowd
+          <GiMusicalNotes size="1em" aria-hidden="true" className="text-[#3CC8D8]" /> HayKasa Crowd
         </h3>
         <span className="flex items-center gap-1 text-[11px] text-[#9aa8b5]">
           <FiUsers size="1em" aria-hidden="true" /> {crowd.members.length} sharing
@@ -39,7 +39,7 @@ export default function KasaCrowd({ jam }) {
             >
               {member.isSelf ? "You" : member.name}
               {owner?.seedCount ? (
-                <span className="ml-1 text-[#0E7385]">{owner.seedCount}</span>
+                <span className="ml-1 text-[#3CC8D8]">{owner.seedCount}</span>
               ) : null}
             </li>
           );
@@ -82,7 +82,7 @@ export default function KasaCrowd({ jam }) {
                   <p className="truncate text-xs text-gray-100">{cleanTitle(entry.title, "Untitled track")}</p>
                   <p className="truncate text-[11px] text-[#9aa8b5]">
                     {via ? (
-                      <span className="mr-1 rounded-full bg-[#0E7385]/15 px-1.5 py-0.5 text-[#0E7385]">via {via}</span>
+                      <span className="mr-1 rounded-full bg-[#0E7385]/15 px-1.5 py-0.5 text-[#3CC8D8]">via {via}</span>
                     ) : null}
                     {entry.reason || cleanTitle(entry.channel)}
                   </p>

@@ -68,7 +68,7 @@ function CollectionBadges({ item }) {
   return (
     <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2 text-[10px] font-semibold uppercase text-gray-300">
       {item.pinned && (
-        <span className="inline-flex items-center gap-1"><BsPinAngleFill size="1em" fill="currentColor" className="text-[#0E7385]" /> Pinned</span>
+        <span className="inline-flex items-center gap-1"><BsPinAngleFill size="1em" fill="currentColor" className="text-[#3CC8D8]" /> Pinned</span>
       )}
       {item.smartShuffle && (
         <span className="inline-flex items-center gap-1"><FiZap size="1em" className="text-[var(--accent)]" /> Shuffle + Discovery</span>
@@ -102,7 +102,7 @@ function GridItem({ item }) {
         <p className="home-shelf-subtitle">{item.meta}</p>
         <p className="mt-1 truncate text-xs text-gray-500">{item.updatedLabel}</p>
         {item.category && item.type === "playlist" ? (
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#0E7385]">{item.category}{item.subgenre ? ` · ${item.subgenre}` : ""}</p>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#3CC8D8]">{item.category}{item.subgenre ? ` · ${item.subgenre}` : ""}</p>
         ) : null}
         <CollectionBadges item={item} />
       </Link>
@@ -137,7 +137,7 @@ function GuestLibrary({ playlists, loading, error, onRetry }) {
     <>
       <section className="glass-panel mt-2 flex flex-col gap-5 rounded-2xl px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="flex min-w-0 items-start gap-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#0E7385]"><FiLock size="1em" /></span>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#3CC8D8]"><FiLock size="1em" /></span>
           <div>
             <h2 className="text-xl font-bold text-white">Keep every favorite within reach</h2>
             <p className="mt-2 max-w-xl text-sm text-gray-300">Save your favorite tracks in one place. Log in or create a free account.</p>
@@ -151,7 +151,7 @@ function GuestLibrary({ playlists, loading, error, onRetry }) {
 
       <section className="mt-10" aria-labelledby="featured-public-playlists">
         <div className="mb-5">
-          <p className="text-xs font-semibold uppercase text-[#0E7385]">Public playlists</p>
+          <p className="text-xs font-semibold uppercase text-[#3CC8D8]">Public playlists</p>
           <h2 id="featured-public-playlists" className="mt-2 text-2xl font-bold text-white">Featured for everyone</h2>
         </div>
         {loading && <CardGridSkeleton count={5} />}

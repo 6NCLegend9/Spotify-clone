@@ -271,7 +271,7 @@ const LoginPage = () => {
           )}
           <p className="text-center text-sm text-[#c9d4de]">
             Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-semibold text-[#0E7385]">
+            <Link href="/signup" className="font-semibold text-[#3CC8D8]">
               Sign up
             </Link>
           </p>

@@ -56,7 +56,7 @@ const FullscreenTrack = ({
             <select
               value={settings?.eqPreset || "Flat / Neutral"}
               onChange={(e) => dispatch(updateSetting({ key: "eqPreset", value: e.target.value }))}
-              className="rounded-full border border-white/15 bg-[#0C1C38] px-3 py-1 text-xs font-semibold text-[#0E7385] outline-none transition hover:border-[#0E7385]"
+              className="rounded-full border border-white/15 bg-[#0C1C38] px-3 py-1 text-xs font-semibold text-[#3CC8D8] outline-none transition hover:border-[#0E7385]"
             >
               {EQ_PRESETS.map((preset) => (
                 <option key={preset} value={preset} className="bg-[#0C1C38] text-white">

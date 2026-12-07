@@ -352,7 +352,7 @@ export default function BeatRunner3D({ analyzer, clock, chart, running, reducedM
       />
       <div className="pointer-events-none absolute left-3 top-3 text-xs font-semibold text-white">
         <p className="text-lg tabular-nums">{hud.points.toLocaleString()}</p>
-        <p className="text-[11px] text-[#0E7385]">{hud.combo > 1 ? `${hud.combo}x combo` : `${hud.caught} beats caught`}</p>
+        <p className="text-[11px] text-[#3CC8D8]">{hud.combo > 1 ? `${hud.combo}x combo` : `${hud.caught} beats caught`}</p>
       </div>
       <p aria-label={`${hud.lives} lives remaining`} className="pointer-events-none absolute right-3 top-3 flex gap-1 text-[11px] font-semibold text-[#ff4ecd]">
         {hud.lives ? Array.from({ length: hud.lives }, (_, index) => <Heart key={index} size={12} fill="currentColor" aria-hidden="true" />) : "—"}

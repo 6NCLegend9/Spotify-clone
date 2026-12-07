@@ -344,7 +344,7 @@ function AccountSettings({ scope }) {
               type="button"
               onClick={() => set("eqPreset", "Flat / Neutral")}
               disabled={audioProcessingUnavailable}
-              className="min-h-11 rounded-full border border-white/15 px-4 text-sm font-semibold text-gray-200 transition hover:border-[#0E7385] hover:text-[#0E7385] disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 rounded-full border border-white/15 px-4 text-sm font-semibold text-gray-200 transition hover:border-[#0E7385] hover:text-[#3CC8D8] disabled:cursor-not-allowed disabled:opacity-60"
             >
               Reset to flat
             </button>
@@ -380,7 +380,7 @@ function AccountSettings({ scope }) {
                   const gain = Number(eqBands[index] || 0);
                   return (
                     <div key={`eq-meta-${frequency}`} className="flex flex-col items-center text-sm text-gray-300">
-                      <span className="text-xs tabular-nums text-[#0E7385]">{gain > 0 ? `+${gain}` : gain} dB</span>
+                      <span className="text-xs tabular-nums text-[#3CC8D8]">{gain > 0 ? `+${gain}` : gain} dB</span>
                       <span className="mt-2 font-semibold text-white">{formatBandFrequency(frequency)}</span>
                       <span className="mt-1 text-[10px] text-gray-500">−{EQ_GAIN_LIMIT} dB</span>
                     </div>

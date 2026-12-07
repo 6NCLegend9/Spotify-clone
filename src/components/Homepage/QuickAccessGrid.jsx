@@ -86,7 +86,7 @@ export default function QuickAccessGrid({ items }) {
                   className="home-quick-art"
                 />
               ) : (
-                <span className="grid h-16 w-16 shrink-0 place-items-center bg-[#19325A] text-[#0E7385]">
+                <span className="grid h-16 w-16 shrink-0 place-items-center bg-[#19325A] text-[#3CC8D8]">
                   <BsPlayFill size="1em" fill="currentColor" aria-hidden="true" className="text-xl" />
                 </span>
               )}

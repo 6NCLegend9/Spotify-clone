@@ -258,6 +258,13 @@ const SignupPage = () => {
               className="field mt-2 normal-case tracking-normal"
             />
           </label>
+          <p className="text-xs leading-5 text-[#c9d4de]">
+            By signing up, you agree to the{" "}
+            <Link href="/terms" className="text-[#3CC8D8] underline underline-offset-2">Terms of Service</Link>
+            {" "}and confirm you have read the{" "}
+            <Link href="/privacy" className="text-[#3CC8D8] underline underline-offset-2">Privacy Policy</Link>.
+            You must be at least 13, or the age required where you live.
+          </p>
           <button type="submit" disabled={submitting || googleSubmitting} className="btn-primary w-full">
             {submitting ? "Creating account..." : "Sign up"}
           </button>
@@ -270,7 +277,7 @@ const SignupPage = () => {
           )}
           <p className="text-center text-sm text-[#c9d4de]">
             Already have an account?{" "}
-            <Link href="/login" className="font-semibold text-[#0E7385]">
+            <Link href="/login" className="font-semibold text-[#3CC8D8]">
               Log in
             </Link>
           </p>

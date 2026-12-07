@@ -70,7 +70,7 @@ const ForgotPasswordPage = () => {
     <div className="flex min-h-screen items-center justify-center bg-[#071328] px-4 py-12 sm:px-6 lg:px-8">
       <SpotlightCard className="w-full max-w-md space-y-8 animate-fade-in bg-[#0C1C38]">
         <div className="text-center">
-          <p className="text-sm font-semibold tracking-wide text-[#0E7385] uppercase">Account recovery</p>
+          <p className="text-sm font-semibold tracking-wide text-[#3CC8D8] uppercase">Account recovery</p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white mb-2">Forgot password</h1>
           <p className="mt-4 text-sm text-[#9aa8b5]">
             Enter your email and we will send a reset link.
@@ -113,7 +113,7 @@ const ForgotPasswordPage = () => {
             {submitting ? "Sending..." : "Send reset link"}
           </button>
           <div className="text-center mt-2">
-            <Link href="/login" className="text-sm font-semibold text-[#0E7385] hover:text-[#178EA2] transition">
+            <Link href="/login" className="text-sm font-semibold text-[#3CC8D8] hover:text-[#178EA2] transition">
               Back to login
             </Link>
           </div>

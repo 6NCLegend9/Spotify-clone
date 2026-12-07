@@ -3,9 +3,30 @@ import { ORG_CONTACT_EMAIL, SITE_NAME, SITE_URL } from "@/utils/siteConfig";
 
 export const metadata = {
   title: "Terms of Service",
-  description: `Read the terms that apply when you use or create an account on ${SITE_NAME}.`,
+  description: `The rules for using ${SITE_NAME} on the web, on Windows and on Android, written to respect consumer rights wherever you live.`,
   alternates: { canonical: `${SITE_URL}/terms` },
 };
+
+const linkClass = "text-[#3CC8D8] underline underline-offset-4";
+const bodyClass = "mt-4 text-sm leading-7 text-[#c9d4de]";
+const listClass = "mt-4 list-disc space-y-2 pl-5 text-sm leading-7 text-[#c9d4de]";
+
+function Section({ id, title, children, last = false }) {
+  return (
+    <section className={`${last ? "" : "border-b border-white/10 "}py-8`} aria-labelledby={id}>
+      <h2 id={id} className="text-2xl font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function External({ href, children }) {
+  return <a href={href} className={linkClass} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
+
+function Email() {
+  return <a href={`mailto:${ORG_CONTACT_EMAIL}`} className={linkClass}>{ORG_CONTACT_EMAIL}</a>;
+}
 
 export default function TermsPage() {
   return (
@@ -14,114 +35,133 @@ export default function TermsPage() {
         <header className="border-b border-white/10 pb-6">
           <p className="eyebrow">Legal</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Terms of Service</h1>
-          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: September 1, 2026</p>
+          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: December 7, 2026</p>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-[#c9d4de]">
-            These Terms of Service explain the agreement between you and {SITE_NAME} when you
-            browse the service, create an account, search for music, play available media, or
-            use library and personalization features.
+            These terms are the agreement between you and the operator of {SITE_NAME} for using the
+            {" "}{SITE_NAME} website, the Windows app and the Android app. They are written to work
+            for people everywhere. Nothing in them takes away rights that the consumer or privacy
+            laws where you live give you and that cannot be waived by contract.
           </p>
         </header>
 
-        <section className="border-b border-white/10 py-8" aria-labelledby="acceptance-of-terms">
-          <h2 id="acceptance-of-terms" className="text-2xl font-bold">1. Acceptance of Terms</h2>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            By accessing or using {SITE_NAME}, you agree to these Terms, our{" "}
-            <Link href="/privacy" className="text-[#0E7385] underline underline-offset-4">Privacy Policy</Link>,
-            and our <Link href="/dmca" className="text-[#0E7385] underline underline-offset-4">DMCA policy</Link>.
-            When you create an account, you confirm that the information you provide is accurate,
-            that you are legally able to enter this agreement, and that you will keep your account
-            credentials secure. If you create or use an account for someone else, you confirm you
-            have permission to do so.
-          </p>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            Your acceptance takes effect when you first use the service or submit the account
-            registration form, whichever happens first. If you do not agree with these Terms, do
-            not create an account or use the service. We may update these Terms when the service,
-            law, or security requirements change. Continued use after an updated version is posted
-            means you accept the updated Terms.
-          </p>
-        </section>
+        <Section id="acceptance" title="1. Agreeing to these terms">
+          <p className={bodyClass}>By using {SITE_NAME} or creating an account, you agree to these
+            terms, our <Link href="/privacy" className={linkClass}>Privacy Policy</Link> and our{" "}
+            <Link href="/dmca" className={linkClass}>copyright (DMCA) policy</Link>. If you do not
+            agree, please do not use the service.</p>
+          <p className={bodyClass}>You must be at least 13, or older if the law where you live
+            requires it to agree to these terms yourself. Below that age you need a parent or
+            guardian to agree for you. If you use {SITE_NAME} for someone else, you confirm you have
+            their permission.</p>
+        </Section>
 
-        <section className="border-b border-white/10 py-8" aria-labelledby="description-of-service">
-          <h2 id="description-of-service" className="text-2xl font-bold">2. Description of Service</h2>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            {SITE_NAME} is a music discovery and listening service. It provides search, playback
-            controls, artist and album pages, music recommendations, favorites, personal playlists,
-            listening-history tools, genre and language preferences, lyrics where available, and
-            related account settings. The service helps you find and organize music available from
-            third-party media sources.
-          </p>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            {SITE_NAME} does not claim ownership of third-party music, videos, artwork, or metadata,
-            and it does not upload or host those media files. Availability, metadata, embeds, and
-            playback can change when a source changes or removes content. A download control, where
-            available, does not grant you ownership or any additional rights in the underlying work;
-            you remain responsible for respecting the rights holder&apos;s terms and applicable law.
-          </p>
-        </section>
+        <Section id="service" title="2. What HayKasa is">
+          <p className={bodyClass}>{SITE_NAME} helps you search for, play and organise music from
+            third-party sources, mainly YouTube, with features such as playlists, radio, lyrics, Jam
+            sessions, crossfade and personal recommendations. {SITE_NAME} does not host or own the
+            music. Songs, artwork and lyrics belong to their rights holders and can change or
+            disappear when a source removes them. Where a source itself offers a download, it is for
+            your personal use only and does not give you ownership of the work; music from YouTube
+            cannot be downloaded through {SITE_NAME}.</p>
+          <p className={bodyClass}>{SITE_NAME} is provided free of charge. We can add, change or remove
+            features, and we will try to give notice before removing something important.</p>
+        </Section>
 
-        <section className="border-b border-white/10 py-8" aria-labelledby="user-conduct">
-          <h2 id="user-conduct" className="text-2xl font-bold">3. User Conduct</h2>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            You must not use the service for any illegal or unauthorized purpose. In particular,
-            you must not:
-          </p>
-          <ul className="mt-4 list-disc space-y-3 pl-5 text-sm leading-7 text-[#c9d4de]">
-            <li>violate any applicable law, regulation, copyright, trademark, privacy right, or third-party term;</li>
-            <li>copy, redistribute, sell, publicly perform, or make content available without the required permission;</li>
-            <li>bypass access controls, rate limits, source restrictions, security features, or content protections;</li>
-            <li>use bots, scrapers, scripts, or bulk requests to harvest data or interfere with the service;</li>
-            <li>attempt to access another person&apos;s account, impersonate someone, share credentials, or create deceptive accounts;</li>
-            <li>upload, transmit, or link to malware, harmful code, spam, or material that is unlawful or abusive; or</li>
-            <li>artificially manipulate listening activity, search results, recommendations, or other service metrics.</li>
+        <Section id="youtube" title="3. YouTube">
+          <p className={bodyClass}>{SITE_NAME} uses YouTube API Services. By using {SITE_NAME} you also
+            agree to be bound by the{" "}
+            <External href="https://www.youtube.com/t/terms">YouTube Terms of Service</External>.
+            Google&apos;s handling of data is described in the{" "}
+            <External href="https://policies.google.com/privacy">Google Privacy Policy</External>.
+            Playback uses YouTube&apos;s own player, and you must not use {SITE_NAME} to get around
+            YouTube&apos;s rules, such as by separating audio from videos to keep or redistribute it.</p>
+        </Section>
+
+        <Section id="account" title="4. Your account">
+          <p className={bodyClass}>Give accurate details, keep your password secret and tell us at{" "}
+            <Email /> if you think someone else has used your account. You are responsible for what
+            happens in your account unless it was caused by our failure or by someone you did not
+            authorise despite reasonable care. We may ask you to verify your email or pass security
+            checks to protect accounts.</p>
+        </Section>
+
+        <Section id="conduct" title="5. Using HayKasa fairly">
+          <p className={bodyClass}>You must not:</p>
+          <ul className={listClass}>
+            <li>break the law or anyone&apos;s rights, including copyright, trademark and privacy;</li>
+            <li>copy, redistribute, sell or publicly perform music or other content without permission;</li>
+            <li>get around access controls, rate limits, security features or content protections;</li>
+            <li>use bots, scrapers or bulk requests, or try to disrupt or overload the service;</li>
+            <li>access someone else&apos;s account, impersonate anyone or create deceptive accounts;</li>
+            <li>share malware, spam, or abusive, hateful or illegal material, including in playlist names,
+              descriptions, covers or Jam sessions;</li>
+            <li>fake listening activity or manipulate search, recommendations or other metrics.</li>
           </ul>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            We may limit, suspend, or end access when we reasonably believe an account or request
-            violates these Terms, creates a security risk, or harms the service, its users, or rights holders.
-          </p>
-        </section>
+        </Section>
 
-        <section className="border-b border-white/10 py-8" aria-labelledby="accounts-and-security">
-          <h2 id="accounts-and-security" className="text-2xl font-bold">4. Accounts and Security</h2>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            You are responsible for activity carried out through your account. Choose a strong password,
-            do not share it, and notify us promptly if you believe your account has been accessed without
-            permission. We may require email verification or additional security checks to protect accounts
-            and prevent misuse.
-          </p>
-        </section>
+        <Section id="your-content" title="6. Your playlists and content">
+          <p className={bodyClass}>You keep ownership of what you create, such as playlist names,
+            descriptions and cover images. You give us permission to store and display it as needed
+            to run the service, including showing public playlists to other people. You can make a
+            playlist private or delete it at any time. Only upload covers and text you have the right
+            to use.</p>
+        </Section>
 
-        <section className="border-b border-white/10 py-8" aria-labelledby="third-party-content">
-          <h2 id="third-party-content" className="text-2xl font-bold">5. Third-Party Content and Copyright</h2>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            Third-party providers and rights holders retain their rights in the material displayed or
-            played through the service. Their own terms, policies, and availability rules may apply.
-            For copyright concerns or removal requests, follow our{" "}
-            <Link href="/dmca" className="text-[#0E7385] underline underline-offset-4">DMCA policy</Link>.
-          </p>
-        </section>
+        <Section id="copyright" title="7. Copyright complaints">
+          <p className={bodyClass}>If you believe something on {SITE_NAME} infringes your rights, follow
+            our <Link href="/dmca" className={linkClass}>copyright (DMCA) policy</Link>. We act on valid
+            notices wherever the rights holder is based, and may close the accounts of repeat infringers.</p>
+        </Section>
 
-        <section className="border-b border-white/10 py-8" aria-labelledby="service-availability">
-          <h2 id="service-availability" className="text-2xl font-bold">6. Availability and Changes</h2>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            We may change, improve, pause, or discontinue features at any time. We do not guarantee that
-            every track, feature, recommendation, or third-party integration will always be available,
-            error-free, or suitable for every device. Use the service at your own discretion and keep a
-            separate copy of any information you need to retain.
-          </p>
-        </section>
+        <Section id="apps" title="8. The Windows and Android apps">
+          <p className={bodyClass}>We grant you a personal, free, non-transferable right to install
+            and use the {SITE_NAME} apps on devices you own or control. The apps update themselves to
+            newer versions to fix bugs and keep you secure; you can stop updates by uninstalling the
+            app. Some app builds are not code-signed yet, so your device may show a warning before you
+            install them; only download them from the {SITE_NAME} website. Do not reverse engineer the
+            apps except where the law allows it.</p>
+        </Section>
 
-        <section className="py-8" aria-labelledby="contact-and-account-closure">
-          <h2 id="contact-and-account-closure" className="text-2xl font-bold">7. Account Closure and Contact</h2>
-          <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            You can request permanent deletion of your account and associated account data through the
-            <Link href="/privacy" className="ml-1 text-[#0E7385] underline underline-offset-4">Privacy Policy</Link>.
-            For questions about these Terms, contact us at{" "}
-            <a href={`mailto:${ORG_CONTACT_EMAIL}`} className="text-[#0E7385] underline underline-offset-4">
-              {ORG_CONTACT_EMAIL}
-            </a>.
-          </p>
-        </section>
+        <Section id="suspension" title="9. Suspending or closing accounts">
+          <p className={bodyClass}>We may limit or suspend an account that seriously or repeatedly
+            breaks these terms, puts others at risk or is required to be closed by law. Where we can,
+            we will tell you why and give you a chance to respond or export your data first. You can
+            delete your account at any time from the{" "}
+            <Link href="/privacy#data-deletion-request-workflow" className={linkClass}>Privacy Policy</Link> page.</p>
+        </Section>
+
+        <Section id="warranty" title="10. No guarantees">
+          <p className={bodyClass}>{SITE_NAME} is a free service provided &quot;as is&quot; and
+            &quot;as available&quot;. To the extent the law allows, we do not promise that every song,
+            feature or integration will always be available, accurate or free of errors. Keep your
+            own copy of anything you cannot afford to lose; the data export in Settings can help.</p>
+        </Section>
+
+        <Section id="liability" title="11. Limits on liability">
+          <p className={bodyClass}>To the extent the law allows, we are not liable for indirect or
+            unforeseeable losses, loss of data you could have exported, or problems caused by
+            third-party services such as YouTube. These limits do not apply to liability that cannot
+            be limited by law, such as for death or personal injury caused by negligence, fraud, or
+            your mandatory consumer rights.</p>
+        </Section>
+
+        <Section id="disputes" title="12. Disputes and applicable law">
+          <p className={bodyClass}>If you have a problem, email <Email /> first and we will try to
+            solve it within 30 days. If we cannot, you may take the matter to the courts or consumer
+            bodies available to you where you live. Mandatory consumer protection laws of your
+            country of residence continue to apply, whatever these terms say.</p>
+        </Section>
+
+        <Section id="changes" title="13. Changes to these terms">
+          <p className={bodyClass}>We may update these terms when the service or the law changes. For
+            important changes we will show a notice in the app or email account holders before they
+            take effect. If you do not accept the new terms, you can stop using {SITE_NAME} and delete
+            your account; continuing to use it after the change means you accept them.</p>
+        </Section>
+
+        <Section id="contact" title="14. Contact" last>
+          <p className={bodyClass}>Questions about these terms: <Email />.</p>
+        </Section>
       </article>
     </main>
   );

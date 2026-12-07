@@ -371,7 +371,7 @@ export default function DesktopAppCard() {
             )}
           </div>
           {availableDownload?.releaseNotesUrl ? (
-            <a href={availableDownload.releaseNotesUrl} className="mt-4 inline-block text-xs font-semibold text-[#0E7385] hover:underline" rel="noopener noreferrer">
+            <a href={availableDownload.releaseNotesUrl} className="mt-4 inline-block text-xs font-semibold text-[#3CC8D8] hover:underline" rel="noopener noreferrer">
               View release notes
             </a>
           ) : null}

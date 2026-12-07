@@ -328,7 +328,7 @@ export default function MagicTiles2D({
       />
       <div className="pointer-events-none absolute left-3 top-3 text-xs font-semibold text-white">
         <p className="text-lg tabular-nums">{score.points.toLocaleString()}</p>
-        <p className="text-[11px] text-[#0E7385]">
+        <p className="text-[11px] text-[#3CC8D8]">
           {score.combo > 1 ? `${score.combo}x combo` : `${score.hits} hits`}
         </p>
       </div>

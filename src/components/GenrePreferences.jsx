@@ -104,7 +104,7 @@ function GenreChoice({ item, selected, parentName, onToggle, disabled = false })
         className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs transition ${
           selected
             ? "border-[#0E7385] bg-[#0E7385] text-[#040A18]"
-            : "border-white/15 text-white/70 group-hover:border-[#0E7385]/60 group-hover:text-[#0E7385]"
+            : "border-white/15 text-white/70 group-hover:border-[#0E7385]/60 group-hover:text-[#3CC8D8]"
         }`}
       >
         {selected ? <FiCheck size="1em" aria-hidden="true" /> : <FiPlus size="1em" aria-hidden="true" />}
@@ -149,7 +149,7 @@ function CategoryCard({ item, index, selected, onBrowse, onToggle }) {
           className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs transition ${
             selected
               ? "border-[#0E7385] bg-[#0E7385] text-[#040A18]"
-              : "border-white/20 bg-black/20 text-white hover:border-[#0E7385] hover:text-[#0E7385]"
+              : "border-white/20 bg-black/20 text-white hover:border-[#0E7385] hover:text-[#3CC8D8]"
           }`}
         >
           {selected ? <FiCheck size="1em" aria-hidden="true" /> : <FiPlus size="1em" aria-hidden="true" />}
@@ -737,7 +737,7 @@ function AccountGenrePreferences({ scope }) {
   const saveStatus = {
     idle: { icon: null, text: "Changes save automatically", className: "text-[#748493]" },
     saving: { icon: <FiLoader size="1em" className="animate-spin" aria-hidden="true" />, text: "Saving", className: "text-[#9aa8b5]" },
-    saved: { icon: <FiCheck size="1em" aria-hidden="true" />, text: "Saved", className: "text-[#0E7385]" },
+    saved: { icon: <FiCheck size="1em" aria-hidden="true" />, text: "Saved", className: "text-[#3CC8D8]" },
     error: { icon: <FiAlertCircle size="1em" aria-hidden="true" />, text: "Not saved", className: "text-amber-300" },
   }[saveState];
 
@@ -754,7 +754,7 @@ function AccountGenrePreferences({ scope }) {
         <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
           <div className="flex items-start gap-4">
             <span
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#0E7385]/25 bg-[#0E7385]/10 text-[#0E7385]"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#0E7385]/25 bg-[#0E7385]/10 text-[#3CC8D8]"
               aria-hidden="true"
             >
               <FiHeadphones size="1em" className="h-5 w-5" />
@@ -772,7 +772,7 @@ function AccountGenrePreferences({ scope }) {
           {status === "authenticated" ? (
             <div className="flex shrink-0 items-center justify-between gap-5 rounded-2xl border border-white/10 bg-black/15 px-4 py-3 sm:block sm:text-right">
               <p className="text-sm font-semibold text-white" aria-live="polite">
-                <span className="text-[#0E7385]">{selectedCount}</span> / {MAX_SELECTED_GENRES} selected
+                <span className="text-[#3CC8D8]">{selectedCount}</span> / {MAX_SELECTED_GENRES} selected
               </p>
               <p
                 role="status"
@@ -822,7 +822,7 @@ function AccountGenrePreferences({ scope }) {
                   <p className="mt-0.5 text-[11px] text-[#748493]">Choose broad genres or get specific with subgenres.</p>
                 </div>
                 {selectedCount > 0 ? (
-                  <span className="shrink-0 text-[11px] font-semibold text-[#0E7385]">{selectedCount} saved</span>
+                  <span className="shrink-0 text-[11px] font-semibold text-[#3CC8D8]">{selectedCount} saved</span>
                 ) : null}
               </div>
               {selectedItems.length > 0 ? (
@@ -838,7 +838,7 @@ function AccountGenrePreferences({ scope }) {
                         aria-label={`Remove ${name} from your picks`}
                       >
                         {name}
-                        <FiX size="1em" className="text-[#0E7385]" aria-hidden="true" />
+                        <FiX size="1em" className="text-[#3CC8D8]" aria-hidden="true" />
                       </button>
                     );
                   })}
@@ -1047,7 +1047,7 @@ function AccountGenrePreferences({ scope }) {
                               className="min-w-0 flex-1 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.04]"
                             >
                               <span className="block truncate text-sm font-semibold text-white">{name}</span>
-                              <span className={`mt-1 block text-[11px] ${selected ? "text-[#0E7385]" : "text-[#748493]"}`}>
+                              <span className={`mt-1 block text-[11px] ${selected ? "text-[#3CC8D8]" : "text-[#748493]"}`}>
                                 {selected ? "In your picks" : "Tap to add"}
                               </span>
                             </button>

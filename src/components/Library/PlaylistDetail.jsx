@@ -105,7 +105,7 @@ function AccessGate() {
     <main className="page text-white">
       <section className="flex flex-col items-start gap-6 rounded-2xl border border-white/10 bg-[#19325A]/85 px-6 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-10">
         <div className="flex gap-4">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-[#0E7385]"><FiLock size="1em" /></span>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/10 text-[#3CC8D8]"><FiLock size="1em" /></span>
           <div><h1 className="text-2xl font-bold">Liked Songs are yours to keep</h1><p className="mt-2 text-sm text-gray-300">Save your favorite tracks in one place. Log in or create a free account.</p></div>
         </div>
         <div className="flex gap-2"><Link href="/login" className="btn-primary h-10 px-5 text-sm">Log in</Link><Link href="/signup" className="btn-ghost h-10 px-5 text-sm">Sign up</Link></div>

@@ -223,7 +223,7 @@ export default function JamController() {
         fullScreen
           ? `fixed z-[80] touch-none select-none ${fabPos ? "" : "left-4 top-20"} ${dragging ? "cursor-grabbing" : "cursor-grab"}`
           : "jam-fab-docked"
-      } jam-fab ${fullScreen ? "non-phone-only-inline-flex" : "inline-flex"} min-h-11 items-center gap-2 rounded-full border border-[#0E7385]/40 bg-[#0C1C38]/95 px-3.5 py-2 text-sm font-semibold text-[#0E7385] shadow-glow backdrop-blur ${dragging ? "" : "transition hover:border-[#0E7385]"}`}
+      } jam-fab ${fullScreen ? "non-phone-only-inline-flex" : "inline-flex"} min-h-11 items-center gap-2 rounded-full border border-[#0E7385]/40 bg-[#0C1C38]/95 px-3.5 py-2 text-sm font-semibold text-[#3CC8D8] shadow-glow backdrop-blur ${dragging ? "" : "transition hover:border-[#0E7385]"}`}
     >
       <FiRadio size="1em" aria-hidden="true" />
       {inRoom && jam.code ? `Jam · ${jam.code}` : "Jam"}
@@ -245,7 +245,7 @@ export default function JamController() {
       >
         <div className="flex items-center justify-between gap-3 text-lg font-semibold text-white">
           <span className="flex items-center gap-2">
-            <FiRadio size="1em" aria-hidden="true" className="text-[#0E7385]" />
+            <FiRadio size="1em" aria-hidden="true" className="text-[#3CC8D8]" />
             HayKasa Jam
           </span>
           <button
@@ -443,7 +443,7 @@ export default function JamController() {
                   {jam.scores.slice(0, 5).map((entry, index) => (
                     <li key={`${entry.name}-${entry.at}-${index}`} className="flex items-baseline justify-between gap-3 text-sm text-gray-200">
                       <span className="truncate">{entry.name}</span>
-                      <span className="shrink-0 tabular-nums text-[#0E7385]">{Number(entry.score || 0).toLocaleString()}</span>
+                      <span className="shrink-0 tabular-nums text-[#3CC8D8]">{Number(entry.score || 0).toLocaleString()}</span>
                     </li>
                   ))}
                 </ul>

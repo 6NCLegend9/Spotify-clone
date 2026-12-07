@@ -92,7 +92,7 @@ const ResetPasswordPage = () => {
     <div className="flex min-h-screen items-center justify-center bg-[#071328] px-4 py-12 sm:px-6 lg:px-8">
       <SpotlightCard className="w-full max-w-md space-y-8 bg-[#0C1C38]">
         <div className="text-center">
-          <p className="text-sm font-semibold tracking-wide text-[#0E7385] uppercase">Account recovery</p>
+          <p className="text-sm font-semibold tracking-wide text-[#3CC8D8] uppercase">Account recovery</p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white mb-2">Reset password</h1>
           <p className="mt-4 text-sm text-[#9aa8b5]">
             Please enter your new password below.
