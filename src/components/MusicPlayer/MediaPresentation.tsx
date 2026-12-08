@@ -11,6 +11,7 @@ import { ChevronDown, ListMusic, Maximize2, Mic2, Minimize2, Music2, Pause, Play
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent } from "react";
 import type { PlayerDockProps } from "./player.types";
 import { PlayerIconButton, Transport } from "./PlayerDock";
+import SleepTimerButton from "./SleepTimerButton";
 import PlayerTimeline from "./PlayerTimeline";
 import styles from "./mediaPresentation.module.css";
 import { resolveInitialMediaVideoMode, resolveMediaVideoModeAfterCapabilityChange, shouldExposeLiveVideoViewport, shouldRenderMobileVideoPoster } from "./mediaPresentationState.mjs";
@@ -532,6 +533,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
     <div className={styles.mobileExtras}>{props.qualityControl}{props.volume}
       {canLyrics && <PlayerIconButton label={view === "lyrics" ? "Close lyrics" : "Show live lyrics"} active={view === "lyrics"} onClick={view === "lyrics" ? close : openLyrics}><Mic2 size={20} /></PlayerIconButton>}
       <PlayerIconButton label="Show queue" onClick={openQueue}><ListMusic size={20} /></PlayerIconButton>
+      <SleepTimerButton />
       {props.trackActions}
     </div>
   </div>;

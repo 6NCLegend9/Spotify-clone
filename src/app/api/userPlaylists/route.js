@@ -271,6 +271,11 @@ export async function PATCH(req){
                 return apiError("VALIDATION_ERROR", { message: "Pinned must be true or false" });
             }
             changes.pinned = value;
+        } else if (action === "folder") {
+            if (typeof value !== "string" || (value.trim() && !displayName(value, 40))) {
+                return apiError("VALIDATION_ERROR", { message: "Use a folder name of up to 40 characters" });
+            }
+            changes.folder = value.trim() ? displayName(value, 40) : "";
         } else if (action === "smartShuffle") {
             if (typeof value !== "boolean") {
                 return apiError("VALIDATION_ERROR", {

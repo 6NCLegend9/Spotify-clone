@@ -183,6 +183,8 @@ export function serializePlaylist(playlist, userId) {
     collaborators: (obj.collaborators || []).map(publicUser),
     visibility: obj.visibility || "private",
     pinned: Boolean(obj.pinned),
+    // Folders are the owner's own organisation; nobody else sees the name.
+    folder: userId && String(obj.user?._id ?? obj.user) === String(userId) ? obj.folder || "" : "",
     smartShuffle: Boolean(obj.smartShuffle),
     subgenre: obj.subgenre || "",
     coverImage: obj.coverImage || "",

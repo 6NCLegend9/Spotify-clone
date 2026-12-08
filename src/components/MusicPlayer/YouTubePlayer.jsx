@@ -77,6 +77,7 @@ import { publishMediaMetadata, publishMediaPlaybackState } from "@/utils/mediaSe
 import { shouldHoldPlaybackWakeLock } from "@/utils/wakeLockPolicy.mjs";
 import { hiddenYoutubeViewportStyle, HIDDEN_YOUTUBE_VIEWPORT } from "@/utils/youtubePresentationPolicy.mjs";
 import { effectiveCrossfadeSeconds } from "@/utils/crossfade.mjs";
+import { sleepTimerState, takeEndOfTrackSleepTimer } from "@/utils/sleepTimer.mjs";
 import { createDeckCrossfade } from "./deckCrossfade";
 const ClockedCaptionKaraoke = dynamic(() => import("./ClockedCaptionKaraoke"), { ssr: false });
 
@@ -1454,6 +1455,11 @@ function YouTubePlayer() {
               dispatch(playPause(false));
               return;
             }
+            // Sleep timer set to "end of this song": stop here instead of advancing.
+            if (takeEndOfTrackSleepTimer()) {
+              dispatch(playPause(false));
+              return;
+            }
 
             const endedToken = `${key}:${generation}:${queueEntryIdentity(videoRef.current) || ""}`;
             if (endedTransitionRef.current === endedToken) return;
@@ -2093,7 +2099,8 @@ function YouTubePlayer() {
       );
       if (remaining <= transitionLeadSeconds && remaining > 0.25) nearEndStreakRef.current += 1;
       else nearEndStreakRef.current = 0;
-      if (!nextVideo) return;
+      // No overlap into the next song when the sleep timer stops after this one.
+      if (!nextVideo || sleepTimerState().endOfTrack) return;
       const ready = isPreloadedFor(nextVideo.id);
       if (ready && nearEndStreakRef.current >= 1) {
         startCrossfade(nextVideo, Math.min(crossfadeWindow, Math.max(remaining - 0.2, 0.8)));

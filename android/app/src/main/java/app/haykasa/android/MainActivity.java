@@ -184,6 +184,13 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
+        // Share-card images and the data export arrive as data: links; save them to Downloads.
+        web.setDownloadListener((url, agent, disposition, mime, length) -> {
+            if (!MediaPolicy.isWebsite(web.getUrl())) return;
+            boolean saved = DataUrlDownload.save(this, url);
+            Toast.makeText(this, saved ? "Saved to Downloads" : Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                ? "Saving files needs Android 10 or newer" : "This file couldn't be saved", Toast.LENGTH_SHORT).show();
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 if (view == web) retireMediaAttachment();

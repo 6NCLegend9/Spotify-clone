@@ -61,7 +61,7 @@ test("playlists drop ids, owners and collaborators and keep their content", () =
   ]));
   assert.equal(plan.playlists.length, 2);
   const [first, second] = plan.playlists;
-  assert.deepEqual(Object.keys(first).sort(), ["category", "coverImage", "description", "name", "pinned", "smartShuffle", "songAddedAt", "songs", "subgenre", "visibility"]);
+  assert.deepEqual(Object.keys(first).sort(), ["category", "coverImage", "description", "folder", "name", "pinned", "smartShuffle", "songAddedAt", "songs", "subgenre", "visibility"]);
   assert.equal(first.name, "Road trip");
   assert.deepEqual(first.songs, ["dQw4w9WgXcQ", "dQw4w9WgXcQ"]);
   assert.equal(first.category, "Hip-Hop");

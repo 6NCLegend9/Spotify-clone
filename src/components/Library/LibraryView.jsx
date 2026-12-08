@@ -6,7 +6,9 @@ import PlaylistItemMenu from "@/components/PlaylistItemMenu";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
+  ArrowLeft as FiArrowLeft,
   ChevronDown as FiChevronDown,
+  Folder as FiFolder,
   LayoutGrid as FiGrid,
   Heart as FiHeart,
   List as FiList,
@@ -38,7 +40,7 @@ import { toUserError } from "@/utils/userError";
 import { readNavCache, writeNavCache } from "@/utils/navCache";
 import useAccountScope from "@/hooks/useAccountScope";
 import useLibraryPresentation from "@/hooks/useLibraryPresentation";
-import { LIBRARY_SORTS, sortLibraryItems } from "@/utils/libraryPresentation.mjs";
+import { LIBRARY_SORTS, groupLibraryFolders, libraryFolderNames, sortLibraryItems } from "@/utils/libraryPresentation.mjs";
 import { PLAYLISTS_CHANGED_EVENT, applyPlaylistChange, isCurrentPlaylistEvent } from "@/utils/playlistEvents.mjs";
 
 const SORT_OPTIONS = LIBRARY_SORTS;
@@ -81,6 +83,13 @@ function CollectionBadges({ item }) {
 }
 
 function CollectionCover({ item }) {
+  if (item.type === "folder") {
+    return (
+      <div className="grid aspect-square w-full place-items-center bg-[var(--navy-raised)]">
+        <FiFolder size="1em" aria-hidden="true" className="h-14 w-14 text-[#3CC8D8]" />
+      </div>
+    );
+  }
   if (item.type === "liked") {
     return (
       <div className="grid aspect-square w-full place-items-center bg-gradient-to-br from-[#2FB9CB] via-[#0E7385] to-[#178EA2]">
@@ -91,7 +100,16 @@ function CollectionCover({ item }) {
   return <PlaylistCover playlist={item} />;
 }
 
-function GridItem({ item }) {
+function GridItem({ item, folders, onOpenFolder }) {
+  if (item.type === "folder") {
+    return (
+      <button type="button" onClick={() => onOpenFolder(item.folder)} className="library-tile group block min-w-0 text-left">
+        <div className="overflow-hidden rounded-[4px] shadow-xl"><CollectionCover item={item} /></div>
+        <h2 className="home-shelf-title mt-3">{item.title}</h2>
+        <p className="home-shelf-subtitle">{item.meta}</p>
+      </button>
+    );
+  }
   return (
     <ContextMenuTarget className="library-tile group relative min-w-0">
       <Link href={item.href} className="block focus-visible:outline-none">
@@ -111,12 +129,23 @@ function GridItem({ item }) {
           <LikePlaylistButton playlist={item} className="bg-black/50 backdrop-blur" />
         </div>
       ) : null}
-      {item.type === "playlist" && <PlaylistItemMenu playlist={item} className="absolute bottom-2 right-2 bg-black/60" />}
+      {item.type === "playlist" && <PlaylistItemMenu playlist={item} folders={folders} className="absolute bottom-2 right-2 bg-black/60" />}
     </ContextMenuTarget>
   );
 }
 
-function ListItem({ item }) {
+function ListItem({ item, folders, onOpenFolder }) {
+  if (item.type === "folder") {
+    return (
+      <button type="button" onClick={() => onOpenFolder(item.folder)} className="grid min-h-[76px] w-full grid-cols-[56px_minmax(0,1fr)] items-center gap-3 rounded-md px-2 py-2 text-left transition duration-200 ease-out hover:bg-white/[0.07] sm:grid-cols-[64px_minmax(0,1fr)]">
+        <div className="overflow-hidden rounded-[4px]"><CollectionCover item={item} /></div>
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-semibold text-white sm:text-base">{item.title}</h2>
+          <p className="mt-1 truncate text-xs text-gray-400">{item.meta}</p>
+        </div>
+      </button>
+    );
+  }
   return (
     <ContextMenuTarget className="group grid min-h-[76px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 transition duration-200 ease-out hover:bg-white/[0.07] sm:grid-cols-[64px_minmax(0,1fr)_minmax(150px,0.6fr)_auto]">
       <Link href={item.href} className="contents">
@@ -127,7 +156,7 @@ function ListItem({ item }) {
         </div>
         <p className="hidden truncate text-xs text-gray-400 sm:block">{item.updatedLabel}</p>
       </Link>
-      {item.type === "playlist" ? <div className="flex"><LikePlaylistButton playlist={item} /><PlaylistItemMenu playlist={item} /></div> : <CollectionBadges item={item} />}
+      {item.type === "playlist" ? <div className="flex"><LikePlaylistButton playlist={item} /><PlaylistItemMenu playlist={item} folders={folders} /></div> : <CollectionBadges item={item} />}
     </ContextMenuTarget>
   );
 }
@@ -193,6 +222,7 @@ function AccountLibraryView({ session, scope }) {
   const [filter, setFilter] = useState("all");
   const { view, sort, setView, setSort } = useLibraryPresentation(owner);
   const [query, setQuery] = useState("");
+  const [openFolder, setOpenFolder] = useState("");
   const [favourites, setFavourites] = useState(() => cached?.favourites ?? null);
   const [playlists, setPlaylists] = useState(() => cached?.playlists ?? []);
   const [publicPlaylists, setPublicPlaylists] = useState(() => cached?.publicPlaylists ?? []);
@@ -352,8 +382,14 @@ function AccountLibraryView({ session, scope }) {
       return true;
     });
     const list = ["all", "playlists", "by-you", "liked"].includes(filter) ? [likedItem, ...visible] : visible;
-    return sortLibraryItems(list.filter((item) => `${item.title} ${item.creator}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), sort);
-  }, [covers, favourites, filter, playlists, session?.user?.id, sort, status, query]);
+    const matches = list.filter((item) => `${item.title} ${item.creator}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+    return sortLibraryItems(query.trim() ? matches : groupLibraryFolders(matches, openFolder), sort);
+  }, [covers, favourites, filter, playlists, session?.user?.id, sort, status, query, openFolder]);
+  const folderNames = useMemo(() => libraryFolderNames(playlists), [playlists]);
+  // Leave a folder once its last playlist has moved out.
+  useEffect(() => {
+    if (openFolder && !folderNames.includes(openFolder)) setOpenFolder("");
+  }, [folderNames, openFolder]);
 
   return (
     <main className="page text-white">
@@ -419,6 +455,12 @@ function AccountLibraryView({ session, scope }) {
             </div>
           </section>
 
+          {openFolder && !query.trim() && (
+            <div className="mt-6 flex items-center gap-3">
+              <button type="button" onClick={() => setOpenFolder("")} aria-label="Back to Your Library" title="Back to Your Library" className="icon-btn h-11 w-11"><FiArrowLeft size="1em" /></button>
+              <h2 className="flex min-w-0 items-center gap-2 text-xl font-bold"><FiFolder size="1em" aria-hidden="true" className="shrink-0 text-[#3CC8D8]" /><span className="truncate">{openFolder}</span></h2>
+            </div>
+          )}
           {loading && items.length === 0 && <div className="mt-6"><CardGridSkeleton /></div>}
           {!loading && error && (
             <div className="mt-8">
@@ -443,12 +485,12 @@ function AccountLibraryView({ session, scope }) {
           )}
           {!loading && !error && view === "grid" && (
             <section className="collection-grid mt-6" aria-label="Library collections">
-              {items.map((item) => <GridItem key={item.id} item={item} />)}
+              {items.map((item) => <GridItem key={item.id} item={item} folders={folderNames} onOpenFolder={setOpenFolder} />)}
             </section>
           )}
           {!loading && !error && view === "list" && (
             <section className="mt-6 space-y-1" aria-label="Library collections">
-              {items.map((item) => <ListItem key={item.id} item={item} />)}
+              {items.map((item) => <ListItem key={item.id} item={item} folders={folderNames} onOpenFolder={setOpenFolder} />)}
             </section>
           )}
         </>

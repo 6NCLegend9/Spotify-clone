@@ -13,6 +13,7 @@ import {
   Check as FiCheck,
   Clock as FiClock,
   Globe as FiGlobe,
+  Share2 as FiShare,
   Heart as FiHeart,
   Link as FiLink,
   Lock as FiLock,
@@ -74,6 +75,7 @@ import {
   playlistEmbedSnippet,
   playlistListenUrl,
 } from "@/utils/shareCard.mjs";
+import ShareCardDialog from "@/components/ShareCardDialog";
 
 import { playlistDurationLabel } from "@/utils/playlistDuration.mjs";
 
@@ -141,6 +143,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
   const [showSearch, setShowSearch] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [showCollaborator, setShowCollaborator] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [collaboratorEmail, setCollaboratorEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [discoveryShuffle, setSmartShuffle] = useState(false);
@@ -509,6 +512,17 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
                   >
                     <FiGlobe size="1em" /> <span className="hidden sm:inline">Copy embed</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setSharing(true)}
+                    aria-label="Share card"
+                    className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-white"
+                  >
+                    <FiShare size="1em" aria-hidden="true" /> <span className="hidden sm:inline">Share card</span>
+                  </button>
+                  <ShareCardDialog open={sharing} onClose={() => setSharing(false)} title={title}
+                    subtitle={`Playlist by ${ownerName} • ${tracks.length} ${tracks.length === 1 ? "song" : "songs"}`}
+                    image={collection?.coverImage || tracks[0]?.thumbnail} url={playlistListenUrl(playlistId)} fileName="haykasa-playlist" />
                 </>
               ) : null}
               {isOwner && !isLiked && <button type="button" onClick={() => setShowCollaborator(true)} title="Add collaborator" className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"><FiUserPlus size="1em" /> <span className="hidden sm:inline">Add collaborator</span></button>}

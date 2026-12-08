@@ -51,6 +51,13 @@ const fileSchema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    // Library folder name chosen by the owner; "" means not in a folder.
+    folder: {
+      type: String,
+      default: "",
+      maxlength: 40,
+      trim: true
+    },
     smartShuffle: {
       type: Boolean,
       default: false

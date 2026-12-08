@@ -125,6 +125,7 @@ export function planAccountRestore(file) {
       category: normalizePlaylistCategory(playlist.category),
       subgenre: text(playlist.subgenre, 48),
       pinned: playlist.pinned === true,
+      folder: displayName(playlist.folder, 40, { truncate: true }) || "",
       smartShuffle: playlist.smartShuffle === true,
       coverImage: typeof playlist.coverImage === "string" && COVER_DATA_URL.test(playlist.coverImage) ? playlist.coverImage : "",
     }];

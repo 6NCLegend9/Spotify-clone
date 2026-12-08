@@ -8,6 +8,7 @@ import ArtistNameLink from "@/components/ArtistNameLink";
 import { useNav } from "@/components/Layout/AppShell";
 import type { PlayerDockProps } from "./player.types";
 import PlayerTimeline from "./PlayerTimeline";
+import SleepTimerButton, { SleepTimerWatcher } from "./SleepTimerButton";
 import MediaPresentation from "./MediaPresentation";
 import type { MediaPresentationHandle } from "./MediaPresentation";
 import styles from "./playerDock.module.css";
@@ -79,6 +80,7 @@ export default function PlayerDock(props: PlayerDockProps) {
       <div className={styles.tools}>
         {props.onLyrics && <PlayerIconButton label="Show live lyrics" onClick={openLyrics} className={styles.lyricsToggle}><Mic2 size={18} /></PlayerIconButton>}
         <PlayerIconButton label="Queue" onClick={openQueue}><ListMusic size={19} /></PlayerIconButton>
+        <SleepTimerButton />
         <PlayerIconButton label={rightPanelCollapsed ? "Open now playing panel" : "Close now playing panel"} aria-controls="desktop-now-playing" aria-expanded={!rightPanelCollapsed} active={!rightPanelCollapsed} onClick={toggleRightPanel} className={styles.nowPlayingToggle}><PanelRight size={18} /></PlayerIconButton>
         <div className={styles.volume}>{props.qualityControl}{props.volume}</div>
       </div>
@@ -90,6 +92,7 @@ export default function PlayerDock(props: PlayerDockProps) {
         <PlayerIconButton label="Next song" disabled={props.nextDisabled ?? props.disabled} onClick={props.onNext} className={styles.mobileButton}><SkipForward size={20} /></PlayerIconButton>
       </div>
     </div>
+    <SleepTimerWatcher playing={props.playing} onPause={props.onPlayPause} />
     <MediaPresentation ref={presentationRef} {...props} onQueue={openQueue} />
     {queueOpen && <ExpandedPlayer {...props} onClose={closeQueue} />}
   </>;

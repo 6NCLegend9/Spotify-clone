@@ -14,6 +14,7 @@ import {
   CirclePlay as FiPlayCircle,
   Plus as FiPlus,
   ListPlus as BiAddToQueue,
+  Share2 as FiShare,
 } from "lucide-react";
 
 import {
@@ -31,9 +32,13 @@ import usePlaylistAddition from "@/hooks/usePlaylistAddition";
 import AddToPlaylistsDialog from "@/components/AddToPlaylistsDialog";
 import PlaylistDuplicateDialog from "@/components/PlaylistDuplicateDialog";
 import PlaylistModal from "@/components/Sidebar/PlaylistModal";
+import ShareCardDialog from "@/components/ShareCardDialog";
+import { songShareUrl } from "@/utils/shareCard.mjs";
+import { isYoutubeVideoId } from "@/utils/youtubeVideoId.mjs";
+import { cleanArtist } from "@/utils/text";
 
 const MENU_WIDTH = 224;
-const ACTIONS_HEIGHT = 156;
+const ACTIONS_HEIGHT = 200;
 const PLAYLISTS_HEIGHT = 320;
 
 export default function TrackQueueMenu(props) {
@@ -54,6 +59,7 @@ function AccountTrackQueueMenu({ track, className = "", buttonLabel = "Track opt
   const [loadingPlaylists, setLoadingPlaylists] = useState(false);
   const [playlistError, setPlaylistError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
@@ -248,6 +254,10 @@ function AccountTrackQueueMenu({ track, className = "", buttonLabel = "Track opt
           <span className="flex-1">Add to playlist</span>
           <FiChevronRight size="1em" aria-hidden="true" className="opacity-45" />
         </button>
+        {isYoutubeVideoId(track?.id) && <button type="button" role="menuitem" onClick={() => { closeMenu(); setSharing(true); }} className={actionClass}>
+          <FiShare size="1em" aria-hidden="true" className="text-[var(--accent)]" />
+          <span className="flex-1">Share song</span>
+        </button>}
       </> : <>
         <button type="button" role="menuitem" onClick={() => setView("actions")} className={actionClass}>
           <FiChevronLeft size="1em" aria-hidden="true" />
@@ -315,6 +325,8 @@ function AccountTrackQueueMenu({ track, className = "", buttonLabel = "Track opt
       <PlaylistDuplicateDialog addition={addition} />
       <AddToPlaylistsDialog open={choosingMany} onClose={() => setChoosingMany(false)}
         track={track} playlists={playlists} scope={scope} />
+      <ShareCardDialog open={sharing} onClose={() => setSharing(false)} title={track?.title || track?.name}
+        subtitle={cleanArtist(track?.channel)} image={track?.thumbnail} url={songShareUrl(track?.id)} fileName="haykasa-song" />
       <PlaylistModal show={creating} setShow={setCreating} navigateOnCreate={false}
         onCreated={playlist => {
           if (!scope.isCurrent()) return;

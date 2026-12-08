@@ -51,6 +51,8 @@ jobs:
         run: node --test scripts/check-account-restore.mjs
       - name: Verify error page copy and safe return links
         run: node --test scripts/check-status-pages.mjs
+      - name: Verify sleep timer, library folders and share cards
+        run: node --test scripts/check-quick-wins.mjs
       - run: node docs/qa/integration-conflicts/check.cjs
       - name: Verify persistent Jam queue occurrences
         run: node --test scripts/check-jam-persistence.mjs
