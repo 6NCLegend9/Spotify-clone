@@ -22,7 +22,7 @@
 
 ## What you can do
 
-| | |
+| Feature | What it does |
 | --- | --- |
 | 🔎 **Search** | Songs, artists and playlists, with suggestions and filters. |
 | 🏠 **Home made for you** | Picks from your favourite genres, artists and what you play, mixed with new things to try. |
