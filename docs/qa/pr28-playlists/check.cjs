@@ -58,6 +58,7 @@ function harness(file, extra = {}) {
   };
   mocks['./playlistAccess.mjs'] = loadUtility('src/utils/playlistAccess.mjs');
   mocks['@/utils/playlistEvents.mjs'] = loadUtility('src/utils/playlistEvents.mjs');
+  mocks['@/utils/libraryPresentation.mjs'] = loadUtility('src/utils/libraryPresentation.mjs');
   context.exports=context.module.exports;
   const source=fs.readFileSync(root+file,'utf8');
   const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
