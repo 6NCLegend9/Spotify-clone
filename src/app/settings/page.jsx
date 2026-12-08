@@ -76,10 +76,10 @@ function Toggle({ label, description, checked, disabled = false, onChange }) {
 
 function discordStatusCopy(status, transport) {
   if (transport === "desktop-unsupported") {
-    return "This HayKasa Desktop version is too old for native Discord presence. Update the desktop app first.";
+    return "This HeyKasa Desktop version is too old for native Discord presence. Update the desktop app first.";
   }
   if (transport === "unavailable") {
-    return "Discord Rich Presence is available in HayKasa Desktop for Windows.";
+    return "Discord Rich Presence is available in HeyKasa Desktop for Windows.";
   }
   if (transport === "local-development-bridge" && status.state === "idle") {
     return "Local development bridge detected. Play a song with Discord Desktop open to test Rich Presence.";
@@ -330,9 +330,9 @@ function AccountSettings({ scope }) {
           <h2 className="mb-2 text-xl font-semibold">Playback sound</h2>
           <SelectControl label="Playback level" value={settings.normalization} options={normalizationOptions} onChange={(value) => set("normalization", value)} />
           <Toggle label="Normalize track loudness" disabled={!androidAudio || !androidLoudness} checked={settings.normalizeLoudness === true} onChange={(value) => set("normalizeLoudness", value)} description={androidAudio && androidLoudness ? "Uses measured track loudness to balance supported Android audio. Peak protection can keep some tracks quieter; unmeasured tracks play unchanged. EQ and Playback level can change the final level." : "Start native audio playback in an updated Android app to check support. Your preference is kept; browser and embedded playback are unchanged."} />
-          <Toggle label="Mono audio" disabled={audioProcessingUnavailable} description={audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check mono support. Your saved preference is kept." : "Combines audio channels on supported HayKasa native and Web Audio players. YouTube embedded audio is unchanged."} checked={settings.monoAudio} onChange={(value) => set("monoAudio", value)} />
+          <Toggle label="Mono audio" disabled={audioProcessingUnavailable} description={audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check mono support. Your saved preference is kept." : "Combines audio channels on supported HeyKasa native and Web Audio players. YouTube embedded audio is unchanged."} checked={settings.monoAudio} onChange={(value) => set("monoAudio", value)} />
           <p className="mt-4 text-xs leading-5 text-[#9aa8b5]">
-            YouTube chooses stream quality automatically from the uploaded source, connection, device, and player conditions. HayKasa&apos;s Audio-focused and Data Saver options only change HayKasa presentation and visual work; they do not select a different YouTube stream.
+            YouTube chooses stream quality automatically from the uploaded source, connection, device, and player conditions. HeyKasa&apos;s Audio-focused and Data Saver options only change HeyKasa presentation and visual work; they do not select a different YouTube stream.
           </p>
         </div>
       </section>
@@ -350,7 +350,7 @@ function AccountSettings({ scope }) {
               Reset to flat
             </button>
           </div>
-          <p className="mb-4 text-xs text-gray-400">{audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check equalizer support. Your saved preset is kept." : "Presets and faders apply on supported HayKasa native and Web Audio players. Processing reserves headroom for boosts and limits sample peaks. YouTube embedded audio is unchanged."}</p>
+          <p className="mb-4 text-xs text-gray-400">{audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check equalizer support. Your saved preset is kept." : "Presets and faders apply on supported HeyKasa native and Web Audio players. Processing reserves headroom for boosts and limits sample peaks. YouTube embedded audio is unchanged."}</p>
           <SelectControl label="Preset" disabled={audioProcessingUnavailable} value={settings.eqPreset} options={eqPresetOptions} onChange={(value) => set("eqPreset", value)} />
           <div className="mt-5 overflow-x-auto pb-2" aria-label="Six-band equalizer">
             <div className="min-w-[660px] rounded-lg border border-white/10 bg-black/15 px-4 py-5">
@@ -447,20 +447,20 @@ function AccountSettings({ scope }) {
           <h2 className="mb-2 text-xl font-semibold">Playback & data</h2>
           <Toggle
             label="Data Saver mode"
-            description="Reduces HayKasa visual work and hides video surfaces. YouTube still chooses the media stream and quality."
+            description="Reduces HeyKasa visual work and hides video surfaces. YouTube still chooses the media stream and quality."
             checked={settings.dataSaver}
             onChange={(value) => set("dataSaver", value)}
           />
           <Toggle
             label="Audio-focused mode"
-            description="Hides HayKasa video surfaces while keeping YouTube playback mounted. This is not a separate audio-only YouTube stream."
+            description="Hides HeyKasa video surfaces while keeping YouTube playback mounted. This is not a separate audio-only YouTube stream."
             checked={settings.audioOnly}
             onChange={(value) => set("audioOnly", value)}
           />
           <Toggle label="Captions when available" description="Ask YouTube to show captions on the current video when the uploader provided them. Fullscreen highlights the current caption line from those same captions." checked={settings.captions !== false} onChange={(value) => set("captions", value)} />
           <Toggle label="Letter keyboard shortcuts" description="Single-letter playback shortcuts such as J, L, M, F/V, and T. Turn this off if they conflict with a screen reader, browser extension, or another keyboard layout." checked={settings.keyboardShortcuts !== false} onChange={(value) => set("keyboardShortcuts", value)} />
           <Toggle label="Live synced lyrics" checked={settings.syncedLyrics !== false} onChange={(value) => set("syncedLyrics", value)} />
-          <Toggle label="Floating player (desktop)" description="Opens HayKasa controls in a separate desktop window when the browser supports Document Picture-in-Picture. This does not place the YouTube video itself into native video PiP." checked={settings.pictureInPicture !== false} onChange={(value) => set("pictureInPicture", value)} />
+          <Toggle label="Floating player (desktop)" description="Opens HeyKasa controls in a separate desktop window when the browser supports Document Picture-in-Picture. This does not place the YouTube video itself into native video PiP." checked={settings.pictureInPicture !== false} onChange={(value) => set("pictureInPicture", value)} />
           <Toggle label="Wi-Fi-only downloads" description="When enabled, downloads are blocked unless the browser can confirm a Wi-Fi connection. Browsers that cannot expose network type must turn this off to download." checked={settings.wifiOnlyDownloads} onChange={(value) => set("wifiOnlyDownloads", value)} />
         </div>
         <div className="glass-panel rounded-xl p-5 sm:p-7">
@@ -473,7 +473,7 @@ function AccountSettings({ scope }) {
               ? "Notifications are not supported in this browser."
               : notificationPermission === "denied"
                 ? "Notifications are blocked. Allow them in your browser's site settings to enable alerts."
-                : "Alert you when artists you follow drop a new song, even if HayKasa is in another tab. Private session keeps these quiet."}
+                : "Alert you when artists you follow drop a new song, even if HeyKasa is in another tab. Private session keeps these quiet."}
             checked={browserNotificationsEnabled(settings.browserNotifications, notificationPermission)}
             disabled={notificationPermission === "unsupported" || notificationPending}
             onChange={(value) => { void changeBrowserNotifications(value); }}
@@ -483,7 +483,7 @@ function AccountSettings({ scope }) {
             label="Discord listening activity"
             description={discordPresenceAvailable
               ? "Show the current song on your Discord profile. Discord Desktop must be open on this computer."
-              : "Discord Rich Presence requires HayKasa Desktop for Windows."}
+              : "Discord Rich Presence requires HeyKasa Desktop for Windows."}
             checked={settings.discordPresence === true}
             disabled={!discordPresenceAvailable && settings.discordPresence !== true}
             onChange={(value) => {

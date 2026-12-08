@@ -144,7 +144,7 @@ export async function POST(request) {
     if (rateLimit.limited) {
       return apiError("RATE_LIMITED", {
         retryAfter: rateLimit.retryAfter,
-        message: "HayKasa Crowd is refreshing too often. Please wait a moment.",
+        message: "HeyKasa Crowd is refreshing too often. Please wait a moment.",
       });
     }
 
@@ -179,7 +179,7 @@ export async function POST(request) {
     if (tracks.length === 0) {
       const rateLimited = settled.some((entry) => entry.status === "rejected" && entry.reason?.status === 429);
       throw new ApiRouteError(rateLimited ? "RATE_LIMITED" : "BAD_GATEWAY", {
-        message: "HayKasa Crowd could not reach YouTube right now. Please try again shortly.",
+        message: "HeyKasa Crowd could not reach YouTube right now. Please try again shortly.",
       });
     }
 
@@ -197,6 +197,6 @@ export async function POST(request) {
     writeCache(key, value);
     return NextResponse.json({ ...value, cached: false }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    return handleApiError(error, "HayKasa Crowd radio");
+    return handleApiError(error, "HeyKasa Crowd radio");
   }
 }

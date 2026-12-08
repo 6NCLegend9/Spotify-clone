@@ -9,7 +9,7 @@ const LEGACY_DIGEST = "sha256:5f163cdf097b30ecc5a83e48602ed301890f8df66f04751dae
 
 export async function fetchManualDesktopDownload(fetchImpl = globalThis.fetch) {
   const response = await fetchImpl(`https://api.github.com/repos/${DESKTOP_RELEASE_REPOSITORY}/releases/tags/${LEGACY_TAG}`, {
-    headers: { accept: "application/vnd.github+json", "user-agent": "HayKasa-Desktop-Download" },
+    headers: { accept: "application/vnd.github+json", "user-agent": "HeyKasa-Desktop-Download" },
     next: { revalidate: 300 },
   });
   if (!response?.ok) return null;

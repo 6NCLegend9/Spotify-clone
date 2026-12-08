@@ -58,7 +58,7 @@ function harness(hasTrack = true) {
   const crashStart = source.indexOf('window.webContents.on("render-process-gone"');
   const crashHandler = source.slice(crashStart, source.indexOf('window.on("closed"', crashStart));
   context.window = { webContents: new EventEmitter(), isDestroyed: () => false, setTitle() {} };
-  context.PRODUCT_NAME = "HayKasa";
+  context.PRODUCT_NAME = "HeyKasa";
   const navigationStart = source.indexOf('window.webContents.on("did-finish-load"');
   const navigationEnd = source.indexOf('window.once("ready-to-show"', navigationStart);
   vm.runInContext(source.slice(navigationStart, navigationEnd), context);

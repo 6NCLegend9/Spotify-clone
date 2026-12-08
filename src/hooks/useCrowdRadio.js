@@ -19,7 +19,7 @@ function crowdChannelName(code) {
 }
 
 /**
- * HayKasa Crowd: every listener in a Jam publishes a small taste profile on a
+ * HeyKasa Crowd: every listener in a Jam publishes a small taste profile on a
  * dedicated presence channel, and the host blends them into one shared station.
  *
  * This deliberately runs on its own channel so the Jam playback sync is
@@ -159,7 +159,7 @@ export default function useCrowdRadio({ code, role, status, enabled = true }) {
       const data = await requestJson("/api/crowd-radio", {
         method: "POST",
         body: { code, profiles: members.map(member => member.envelope) },
-        fallbackTitle: "HayKasa Crowd unavailable",
+        fallbackTitle: "HeyKasa Crowd unavailable",
         fallbackMessage: "We couldn't build the room's station. Please try again.",
       });
       if (!isCurrent()) return;

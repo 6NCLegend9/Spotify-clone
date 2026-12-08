@@ -278,7 +278,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
   const isCollaborator = status === "authenticated" && !isLiked && collection?.collaborators?.some(
     user => String(user?._id || user) === String(session?.user?.id));
   const canEditTracks = isOwner || isCollaborator;
-  const ownerName = isLiked ? session?.user?.name || "You" : collection?.user?.userName || "HayKasa listener";
+  const ownerName = isLiked ? session?.user?.name || "You" : collection?.user?.userName || "HeyKasa listener";
   const ownerImage = isLiked ? session?.user?.image : collection?.user?.imageUrl;
   const title = isLiked ? "Liked Songs" : collection?.name || "Playlist";
   const typeLabel = isLiked ? "Playlist" : `${collection?.visibility === "public" ? "Public" : "Private"} playlist`;
@@ -384,7 +384,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
     void mutate(() => updatePlaylist(playlistId, "addCollaborator", collaboratorEmail), response => {
       acceptMutation(response.data?.playlist);
       setCollaboratorEmail(""); setShowCollaborator(false);
-      toast.success("If they have a HayKasa account, they now have access.");
+      toast.success("If they have a HeyKasa account, they now have access.");
     }, { title: "Collaborator not added", message: "We couldn’t add that collaborator. Please try again." });
   };
   const removeTrack = track => mutate(() => isLiked
@@ -522,7 +522,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
                   </button>
                   <ShareCardDialog open={sharing} onClose={() => setSharing(false)} title={title}
                     subtitle={`Playlist by ${ownerName} • ${tracks.length} ${tracks.length === 1 ? "song" : "songs"}`}
-                    image={collection?.coverImage || tracks[0]?.thumbnail} url={playlistListenUrl(playlistId)} fileName="haykasa-playlist" />
+                    image={collection?.coverImage || tracks[0]?.thumbnail} url={playlistListenUrl(playlistId)} fileName="heykasa-playlist" />
                 </>
               ) : null}
               {isOwner && !isLiked && <button type="button" onClick={() => setShowCollaborator(true)} title="Add collaborator" className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"><FiUserPlus size="1em" /> <span className="hidden sm:inline">Add collaborator</span></button>}

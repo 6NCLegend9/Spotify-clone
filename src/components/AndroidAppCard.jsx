@@ -29,8 +29,8 @@ export default function AndroidAppCard() {
     ? new Date(release.buildDate).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) : "";
   return (
     <section aria-labelledby="android-app-heading" data-testid="android-download-card" className="mb-8 glass-panel rounded-xl p-5 sm:p-7">
-      <h2 id="android-app-heading" className="flex items-center gap-3 text-xl font-semibold"><FiSmartphone className="settings-app-icon" aria-hidden="true" />HayKasa for Android</h2>
-      <p className="mt-2 text-sm text-[#9aa8b5]">Keep HayKasa on your phone with the Android app.</p>
+      <h2 id="android-app-heading" className="flex items-center gap-3 text-xl font-semibold"><FiSmartphone className="settings-app-icon" aria-hidden="true" />HeyKasa for Android</h2>
+      <p className="mt-2 text-sm text-[#9aa8b5]">Keep HeyKasa on your phone with the Android app.</p>
       <div className="mt-6 rounded-lg border border-white/10 bg-black/10 p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -50,7 +50,7 @@ export default function AndroidAppCard() {
         <details open={installationHelpOpen} onToggle={event => setInstallationHelpOpen(event.currentTarget.open)} className="mt-3 border-t border-white/10 pt-3 text-sm">
           <summary className="flex min-h-11 cursor-pointer items-center font-medium">Samsung installation help</summary>
           <div className="space-y-3 pt-2 leading-6 text-[#9aa8b5]">
-            <p>“Unknown app blocked” is a Samsung phone setting, shown before HayKasa can run. This preview is not installed through the Play Store or Galaxy Store. Signing an APK does not bypass Auto Blocker.</p>
+            <p>“Unknown app blocked” is a Samsung phone setting, shown before HeyKasa can run. This preview is not installed through the Play Store or Galaxy Store. Signing an APK does not bypass Auto Blocker.</p>
             <p>You can keep your current phone protections and choose <strong className="text-gray-100">Use web app</strong> instead.</p>
             <p>If you choose to install this preview manually:</p>
             <ol className="list-decimal space-y-2 pl-5">
@@ -59,7 +59,7 @@ export default function AndroidAppCard() {
               <li>Open <strong className="text-gray-100">HayKasa-Android.apk</strong> from your downloads and follow Android’s installation prompt. No ZIP extraction or GitHub sign-in is needed.</li>
               <li>After installing, restore your previous installation permissions and Auto Blocker setting.</li>
             </ol>
-            <p>HayKasa cannot change these settings or promise installation on a device that blocks unknown apps.</p>
+            <p>HeyKasa cannot change these settings or promise installation on a device that blocks unknown apps.</p>
           </div>
         </details>
       </div>

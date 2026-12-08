@@ -31,7 +31,7 @@ test("access reasons map to 401 or 403 and never to unknown keys", () => {
   assert.equal(accessReason("nope"), null);
 });
 
-test("return paths stay on HayKasa", () => {
+test("return paths stay on HeyKasa", () => {
   assert.equal(safeReturnPath("/library/playlist/abc?x=1"), "/library/playlist/abc?x=1");
   for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)", "/login?x", "/error/403", "/a\u0000b", 5]) {
     assert.equal(safeReturnPath(bad), "", String(bad));

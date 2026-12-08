@@ -136,7 +136,7 @@ export default function JamController() {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "HayKasa Jam",
+          title: "HeyKasa Jam",
           text: `Join my Jam with code ${jam.code}`,
           url: shareUrl,
         });
@@ -216,8 +216,8 @@ export default function JamController() {
       onPointerMove={updateFabDrag}
       onPointerUp={endFabDrag}
       onPointerCancel={endFabDrag}
-      aria-label="Open HayKasa Jam"
-      title={fullScreen ? "Drag to move · tap to open Jam" : "Open HayKasa Jam"}
+      aria-label="Open HeyKasa Jam"
+      title={fullScreen ? "Drag to move · tap to open Jam" : "Open HeyKasa Jam"}
       style={fullScreen && fabPos ? { left: fabPos.x, top: fabPos.y, right: "auto" } : undefined}
       className={`${
         fullScreen
@@ -239,14 +239,14 @@ export default function JamController() {
       <BottomSheet
         open={open}
         onClose={() => setOpen(false)}
-        label="HayKasa Jam"
+        label="HeyKasa Jam"
         className="jam-sheet"
         overlayClassName="jam-sheet-overlay"
       >
         <div className="flex items-center justify-between gap-3 text-lg font-semibold text-white">
           <span className="flex items-center gap-2">
             <FiRadio size="1em" aria-hidden="true" className="text-[#3CC8D8]" />
-            HayKasa Jam
+            HeyKasa Jam
           </span>
           <button
             type="button"

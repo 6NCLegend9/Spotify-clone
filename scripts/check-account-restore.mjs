@@ -6,7 +6,7 @@ import { mergeUnique, planAccountRestore, RESTORE_LIMITS, RestoreFileError } fro
 const id = (n) => `abcdefghij${n}`.slice(-11).padStart(11, "x");
 const exportFile = (profile = {}, playlists = []) => ({ formatVersion: 2, account: { email: "victim@example.com", userName: "Someone" }, profile, playlists });
 
-test("rejects files that are not HayKasa exports", () => {
+test("rejects files that are not HeyKasa exports", () => {
   for (const bad of [null, [], "x", {}, { formatVersion: 99 }]) {
     assert.throws(() => planAccountRestore(bad), RestoreFileError);
   }

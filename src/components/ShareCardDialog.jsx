@@ -98,13 +98,13 @@ async function renderCard({ title, subtitle, image, url }) {
   context.fillText("Scan to listen on", 330, HEIGHT - 90 - 150);
   context.fillStyle = TEAL;
   context.font = '700 58px "Shippori Mincho B1", serif';
-  context.fillText("HayKasa", 330, HEIGHT - 90 - 100);
+  context.fillText("HeyKasa", 330, HEIGHT - 90 - 100);
 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("No image"))), "image/png"));
 }
 
-export default function ShareCardDialog({ open, onClose, title, subtitle, image, url, fileName = "haykasa-share" }) {
-  const name = cleanTitle(title || "") || "HayKasa";
+export default function ShareCardDialog({ open, onClose, title, subtitle, image, url, fileName = "heykasa-share" }) {
+  const name = cleanTitle(title || "") || "HeyKasa";
   const [card, setCard] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -145,7 +145,7 @@ export default function ShareCardDialog({ open, onClose, title, subtitle, image,
       <button type="button" onClick={onClose} aria-label="Close" className="icon-btn h-11 w-11"><FiX size="1em" /></button>
     </div>
     <div className="overflow-hidden rounded-lg bg-[var(--navy-raised)]" style={{ aspectRatio: "4 / 5" }}>
-      {card ? <img src={card.preview} alt={`Share card for ${name}, with a code that opens it on HayKasa`} className="h-full w-full object-cover" />
+      {card ? <img src={card.preview} alt={`Share card for ${name}, with a code that opens it on HeyKasa`} className="h-full w-full object-cover" />
         : <p role="status" className="grid h-full place-items-center px-6 text-center text-sm text-[var(--muted)]">{failed ? "The card couldn’t be made. You can still copy the link." : "Making your card…"}</p>}
     </div>
     <div className="mt-5 flex flex-wrap gap-2">

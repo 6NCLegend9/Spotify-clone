@@ -468,7 +468,7 @@ function YouTubePlayer() {
     if (!player?.playVideo) return;
     try {
       // Some YouTube iframe transitions can reset the provider volume while
-      // processing unMute(). Keep the current HayKasa level on both sides of
+      // processing unMute(). Keep the current HeyKasa level on both sides of
       // that command, then re-apply once more when a tab restore is active.
       applyPlaybackVolume(player);
       player.unMute?.();
@@ -1155,7 +1155,7 @@ function YouTubePlayer() {
     const entries = safeQueue.map(track => ({
       occurrenceId: track.queueEntryId,
       videoId: track.id,
-      title: (track.title || "HayKasa").slice(0, 300),
+      title: (track.title || "HeyKasa").slice(0, 300),
     }));
     player.configureQueue({ entries, currentOccurrenceId, repeatAll: repeatModeRef.current === "queue" });
   };
@@ -2875,7 +2875,7 @@ function YouTubePlayer() {
   useEffect(() => {
     if (!("mediaSession" in navigator) || !video) return undefined;
     publishMediaMetadata(navigator.mediaSession, {
-      title: video.title || "HayKasa",
+      title: video.title || "HeyKasa",
       artist: video.channel || "",
       artwork: video.thumbnail
         ? [{ src: video.thumbnail, sizes: "480x360", type: "image/jpeg" }]
@@ -3080,7 +3080,7 @@ function YouTubePlayer() {
           className="yt-dock-feedback absolute z-20 border-t border-white/10 bg-[var(--navy-surface)] px-4 py-3 text-left">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="min-w-0 flex-1 text-sm leading-6 text-[var(--text)]">
-              Update HayKasa for Android for the latest playback fixes. Check settings for available updates.
+              Update HeyKasa for Android for the latest playback fixes. Check settings for available updates.
             </p>
             <Link href="/settings#android-app-heading"
               className="btn-primary min-h-12 max-w-full shrink-0 whitespace-normal px-4 text-center text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">

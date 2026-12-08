@@ -1,6 +1,6 @@
 export const metadata = {
   title: "Playlist unavailable",
-  description: "This legacy playlist page is no longer available on HayKasa.",
+  description: "This legacy playlist page is no longer available on HeyKasa.",
   robots: {
     index: false,
     follow: false,

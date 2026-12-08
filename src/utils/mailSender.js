@@ -55,7 +55,7 @@ const mailSender = async (email, title, body) => {
 
     try {
         return await getTransporter().sendMail({
-            from: `"HayKasa" <${sender}>`,
+            from: `"HeyKasa" <${sender}>`,
             to: recipient,
             subject: title,
             html: body,

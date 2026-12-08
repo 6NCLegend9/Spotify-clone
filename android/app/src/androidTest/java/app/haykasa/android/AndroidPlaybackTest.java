@@ -777,11 +777,11 @@ public class AndroidPlaybackTest {
             waitActivityStage(originalActivity.get(), androidx.test.runner.lifecycle.Stage.RESUMED, "Returning after root Back resumes the original activity");
             assertEquals("Returning after root Back retains the original playback fixture", "true", js(web, "window.qaReady === true && qaDeck.getPlayerState() === 1"));
             screenshot("native-back-resumed");
-            js(web, "qaDeck.loadVideoById({videoId:'synthetic02',title:'HayKasa next emulator tone',startSeconds:0})");
+            js(web, "qaDeck.loadVideoById({videoId:'synthetic02',title:'HeyKasa next emulator tone',startSeconds:0})");
             waitJs(web, "qaDeck.getVideoData().video_id === 'synthetic02' && qaDeck.getPlayerState() === 1 && qaDeck.getCurrentTime() > 1 && qaDeck.getCurrentTime() < 30");
             AtomicReference<String> notificationTitle = new AtomicReference<>();
             main(() -> notificationTitle.set(String.valueOf(service.getSessions().get(0).getPlayer().getMediaMetadata().title)));
-            assertEquals("Reusing the native deck updates Android media-session metadata", "HayKasa next emulator tone", notificationTitle.get());
+            assertEquals("Reusing the native deck updates Android media-session metadata", "HeyKasa next emulator tone", notificationTitle.get());
             // Exercise more than one replacement after lifecycle/media controls.
             // A later pass does not erase a previous failure; selected producer
             // frames in waitJs identify the origin if an unexpected Pause recurs.

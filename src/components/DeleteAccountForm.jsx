@@ -118,7 +118,7 @@ export default function DeleteAccountForm() {
             onChange={(e) => setAcknowledged(e.target.checked)}
             className="mt-1 h-4 w-4 accent-red-600"
           />
-          <span>I understand my account and data will be deleted for good and can&apos;t be recovered by HayKasa.</span>
+          <span>I understand my account and data will be deleted for good and can&apos;t be recovered by HeyKasa.</span>
         </label>
         <div>
           <label htmlFor="delete-account-confirm" className="text-sm text-white">

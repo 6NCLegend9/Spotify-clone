@@ -108,7 +108,7 @@ export async function GET(request) {
       if (result.status === 400 || result.status === 404) {
         return apiError("NOT_FOUND", {
           title: "This playlist page is unavailable",
-          message: "Search for the playlist to open its songs in HayKasa.",
+          message: "Search for the playlist to open its songs in HeyKasa.",
         });
       }
       return apiError(upstreamCode(result.status), {

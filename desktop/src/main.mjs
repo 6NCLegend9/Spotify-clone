@@ -182,7 +182,7 @@ function broadcastAppearance() {
 
 async function chooseBackgroundFile() {
   const options = {
-    title: "Choose a HayKasa background",
+    title: "Choose a HeyKasa background",
     properties: ["openFile"],
     filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }],
   };
@@ -201,7 +201,7 @@ async function chooseBackgroundFile() {
     throw new Error("Background images must be smaller than 20 MB.");
   }
   let image = nativeImage.createFromPath(source);
-  if (image.isEmpty()) throw new Error("HayKasa could not read that image.");
+  if (image.isEmpty()) throw new Error("HeyKasa could not read that image.");
   const size = image.getSize();
   if (
     size.width <= 0
@@ -222,7 +222,7 @@ async function chooseBackgroundFile() {
   }
   const encoded = image.toJPEG(90);
   if (!encoded.length || encoded.length > MAX_BACKGROUND_BYTES) {
-    throw new Error("HayKasa could not optimize that image.");
+    throw new Error("HeyKasa could not optimize that image.");
   }
 
   const id = crypto.randomUUID();
@@ -316,7 +316,7 @@ function featureDisabledMessage(feature) {
     return "Browser sign-in is unavailable in internal test builds. Use the installed release for browser sign-in.";
   }
   if (safeMode && (feature === "discord" || feature === "updater")) {
-    return "HayKasa Desktop is running in safe mode after repeated crashes. Nonessential native integrations are temporarily disabled.";
+    return "HeyKasa Desktop is running in safe mode after repeated crashes. Nonessential native integrations are temporarily disabled.";
   }
   const snapshot = policy?.snapshot();
   if (snapshot?.maintenance && snapshot.maintenanceMessage) return snapshot.maintenanceMessage;
@@ -373,7 +373,7 @@ async function startDesktopAuth() {
     authAttempt = null;
     return setAuthStatus("error", "Desktop sign-in URL is not allowed.");
   }
-  setAuthStatus("waiting", "Complete sign-in in your browser, then return to HayKasa.");
+  setAuthStatus("waiting", "Complete sign-in in your browser, then return to HeyKasa.");
   try {
     await shell.openExternal(authorizeUrl);
   } catch (error) {
@@ -742,7 +742,7 @@ function broadcastPlayback() {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setTitle(
       playbackState.hasTrack
-        ? `${[playbackState.title, playbackState.artist].filter(Boolean).join(" — ") || PRODUCT_NAME} · HayKasa`
+        ? `${[playbackState.title, playbackState.artist].filter(Boolean).join(" — ") || PRODUCT_NAME} · HeyKasa`
         : PRODUCT_NAME,
     );
   }
@@ -760,7 +760,7 @@ function broadcastPlayback() {
     miniWindow.webContents.send("heykasa:playback:state", playbackState);
   }
   // The mini player is opt-in. Starting playback must not create another
-  // always-on-top HayKasa window over the main application.
+  // always-on-top HeyKasa window over the main application.
   void refreshAppearanceAccent();
 }
 
@@ -871,7 +871,7 @@ function createMiniPlayer() {
     const requested = !miniUserHidden;
     hideMiniPlayer();
     window.destroy();
-    if (requested) dialog.showErrorBox("Mini player unavailable", "The mini player could not load. You can continue listening in the main HayKasa window. Restart HayKasa to try again.");
+    if (requested) dialog.showErrorBox("Mini player unavailable", "The mini player could not load. You can continue listening in the main HeyKasa window. Restart HeyKasa to try again.");
   };
   window.webContents.on("render-process-gone", (_event, details) => onFailure(new Error(details.reason || "renderer exited")));
   miniReadyTimer = setTimeout(() => onFailure(new Error("Controller rendering timed out")), 10000);
@@ -958,7 +958,7 @@ function updateTrayMenu() {
     },
     { type: "separator" },
     {
-      label: "Open HayKasa",
+      label: "Open HeyKasa",
       click: () => focusMainWindow(),
     },
     {
@@ -975,7 +975,7 @@ function updateTrayMenu() {
     },
     { type: "separator" },
     {
-      label: "Quit HayKasa",
+      label: "Quit HeyKasa",
       click: () => {
         quitting = true;
         app.quit();
@@ -1033,8 +1033,8 @@ function showNativeUpdateNotification(status) {
 
   try {
     const notification = new Notification({
-      title: version ? `HayKasa Desktop ${version} is ready` : "HayKasa Desktop update is ready",
-      body: "The update finished downloading. Open HayKasa to restart and install it.",
+      title: version ? `HeyKasa Desktop ${version} is ready` : "HeyKasa Desktop update is ready",
+      body: "The update finished downloading. Open HeyKasa to restart and install it.",
       icon: resourceIconPath(),
       silent: false,
     });
@@ -1366,7 +1366,7 @@ if (registerSingleInstance()) {
     });
   }).catch((error) => {
     logger?.error("desktop_start_failed", { error: error instanceof Error ? error.message : "unknown" });
-    console.error(`[HayKasa Desktop] ${error instanceof Error ? error.stack || error.message : error}`);
+    console.error(`[HeyKasa Desktop] ${error instanceof Error ? error.stack || error.message : error}`);
     app.quit();
   });
 

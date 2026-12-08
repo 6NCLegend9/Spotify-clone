@@ -23,7 +23,7 @@ const lower = (value) => String(value).toLowerCase();
 const room = (current, limit) => Math.max(limit, Array.isArray(current) ? current.length : 0);
 const playlistKey = (name, songs) => `${name.toLowerCase()}\u0000${songs.join(",")}`;
 
-// Restores the library from a HayKasa export into the signed-in account. It only
+// Restores the library from a HeyKasa export into the signed-in account. It only
 // adds: nothing already in the account is removed or replaced (settings aside),
 // so running it twice with the same file changes nothing the second time.
 export async function POST(request) {

@@ -28,7 +28,7 @@ final class DataUrlDownload {
         try { bytes = Base64.decode(url.substring((png ? PNG : JSON).length()), Base64.DEFAULT); }
         catch (IllegalArgumentException invalid) { return false; }
         if (bytes.length == 0 || bytes.length > MAX_BYTES) return false;
-        String name = png ? "HayKasa-share-" + System.currentTimeMillis() + ".png" : "haykasa-data.json";
+        String name = png ? "HeyKasa-share-" + System.currentTimeMillis() + ".png" : "heykasa-data.json";
         return write(context.getContentResolver(), name, png ? "image/png" : "application/json", bytes);
     }
 

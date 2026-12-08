@@ -67,7 +67,7 @@ export default function RestoreDataButton() {
       });
     } catch (error) {
       const known = {
-        "not-json": "That file isn't a HayKasa export. Choose the haykasa-data.json file you downloaded.",
+        "not-json": "That file isn't a HeyKasa export. Choose the heykasa-data.json or haykasa-data.json file you downloaded.",
         "too-large": "That file is too large to restore.",
       }[error?.message];
       setMessage(known

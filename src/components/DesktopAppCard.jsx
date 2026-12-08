@@ -23,7 +23,7 @@ function updateCopy(status) {
     case "available": return `Version ${status.version || ""} is available.`.trim();
     case "downloading": return `Downloading update… ${Math.round(status.progress || 0)}%`;
     case "ready": return `Version ${status.version || ""} is ready to install.`.trim();
-    case "up-to-date": return "HayKasa Desktop is up to date.";
+    case "up-to-date": return "HeyKasa Desktop is up to date.";
     case "deferred": return status.detail || "A newer version is rolling out gradually. This installation will update automatically when eligible.";
     case "error": return status.detail || "The update check failed. Your current version is still safe to use.";
     case "disabled": return status.detail || "Automatic updates are not available in this build yet.";
@@ -80,7 +80,7 @@ export default function DesktopAppCard() {
       signal: controller.signal,
       useCache: false,
       fallbackTitle: "Desktop release information unavailable",
-      fallbackMessage: "Could not load the current HayKasa Desktop release.",
+      fallbackMessage: "Could not load the current HeyKasa Desktop release.",
     }).then((value) => {
       if (controller.signal.aborted) return;
       setManifest(value);
@@ -208,13 +208,13 @@ export default function DesktopAppCard() {
     <section className="mb-8 glass-panel rounded-xl p-5 sm:p-7">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="eyebrow mb-2 flex items-center gap-2"><FiMonitor className="settings-app-icon" aria-hidden="true" /> HayKasa Desktop</p>
-          <h2 className="text-xl font-semibold">{isDesktop ? "Desktop app controls" : installedApp === null ? "HayKasa Desktop" : "Get HayKasa for Windows"}</h2>
+          <p className="eyebrow mb-2 flex items-center gap-2"><FiMonitor className="settings-app-icon" aria-hidden="true" /> HeyKasa Desktop</p>
+          <h2 className="text-xl font-semibold">{isDesktop ? "Desktop app controls" : installedApp === null ? "HeyKasa Desktop" : "Get HeyKasa for Windows"}</h2>
           <p className="mt-2 max-w-2xl text-xs leading-5 text-[#9aa8b5]">
             {isDesktop
-              ? "This window is running inside the secure HayKasa desktop shell. Native Discord, Windows startup, tray behavior, and application updates are handled outside the browser sandbox."
+              ? "This window is running inside the secure HeyKasa desktop shell. Native Discord, Windows startup, tray behavior, and application updates are handled outside the browser sandbox."
               : installedApp === null ? "Checking desktop app availability…"
-                : "Install the Windows app for native Discord Rich Presence and automatic desktop updates. The music experience still comes from the same HayKasa account and Vercel web app."}
+                : "Install the Windows app for native Discord Rich Presence and automatic desktop updates. The music experience still comes from the same HeyKasa account and Vercel web app."}
           </p>
         </div>
         {isDesktop ? (
@@ -226,26 +226,26 @@ export default function DesktopAppCard() {
 
       {desktopInfo?.safeMode ? (
         <div className="mt-5 rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-xs leading-5 text-amber-100">
-          HayKasa Desktop started in safe mode after repeated crashes. Discord and automatic desktop updates are temporarily disabled for this run; the web music experience remains available.
+          HeyKasa Desktop started in safe mode after repeated crashes. Discord and automatic desktop updates are temporarily disabled for this run; the web music experience remains available.
         </div>
       ) : null}
       {desktopInfo?.policy?.maintenance ? (
         <div className="mt-5 rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-xs leading-5 text-amber-100">
-          {desktopInfo.policy.maintenanceMessage || "Some HayKasa Desktop native features are temporarily unavailable for maintenance."}
+          {desktopInfo.policy.maintenanceMessage || "Some HeyKasa Desktop native features are temporarily unavailable for maintenance."}
         </div>
       ) : null}
 
       {installedApp === null || (isDesktop && !desktopInfo) ? (
         <p className="mt-6 text-sm text-[#9aa8b5]" role="status">
           {isDesktop && desktopInfoState === "error"
-            ? "Desktop status is unavailable. Close and reopen HayKasa to retry."
+            ? "Desktop status is unavailable. Close and reopen HeyKasa to retry."
             : "Reading desktop app status…"}
         </p>
       ) : isDesktop ? (
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
           <div className="rounded-lg border border-white/10 bg-black/10 p-4">
             <p className="text-xs uppercase tracking-[0.14em] text-[#778899]">Installed</p>
-            <p className="mt-1 text-lg font-semibold">HayKasa {desktopInfo.desktopVersion || "Desktop"}</p>
+            <p className="mt-1 text-lg font-semibold">HeyKasa {desktopInfo.desktopVersion || "Desktop"}</p>
             <p className="mt-1 text-xs text-[#9aa8b5]">
               {desktopInfo.platform || "Windows"} {desktopInfo.arch || ""} · Desktop API {desktopInfo.apiVersion || "—"}
             </p>
@@ -262,7 +262,7 @@ export default function DesktopAppCard() {
 
           {supportsStartup ? (
             <DesktopToggle
-              label="Start HayKasa with Windows"
+              label="Start HeyKasa with Windows"
               description="Launch the desktop app automatically after you sign in to Windows."
               checked={startupEnabled === true}
               disabled={startupEnabled === null || busy === "startup"}
@@ -273,7 +273,7 @@ export default function DesktopAppCard() {
           {supportsPreferences && supportsUpdater ? (
             <DesktopToggle
               label="Automatic desktop updates"
-              description="Check in the background and download eligible HayKasa Desktop updates automatically. Stable and beta releases must be code-signed before HayKasa will install them."
+              description="Check in the background and download eligible HeyKasa Desktop updates automatically. Stable and beta releases must be code-signed before HeyKasa will install them."
               checked={preferences?.autoUpdate !== false}
               disabled={!preferences || busy === "autoUpdate"}
               onChange={(value) => void setPreference("autoUpdate", value)}
@@ -282,8 +282,8 @@ export default function DesktopAppCard() {
 
           {supportsPreferences && supportsTray ? (
             <DesktopToggle
-              label="Keep HayKasa running in the system tray"
-              description="Closing the window hides HayKasa instead of stopping playback and Discord presence. Use Quit HayKasa from the tray to fully exit."
+              label="Keep HeyKasa running in the system tray"
+              description="Closing the window hides HeyKasa instead of stopping playback and Discord presence. Use Quit HeyKasa from the tray to fully exit."
               checked={preferences?.closeToTray !== false}
               disabled={!preferences || busy === "closeToTray"}
               onChange={(value) => void setPreference("closeToTray", value)}
@@ -344,15 +344,15 @@ export default function DesktopAppCard() {
                   ? manifest.portable
                     ? "Portable fallback from the last successful Windows build. Download the ZIP, extract it, then run the app executable. GitHub may ask the repository owner to sign in before downloading."
                     : manifest.source === "github-fallback"
-                      ? "Windows installer from the latest GitHub release. Open the downloaded file to install HayKasa. GitHub may ask you to sign in before downloading."
+                      ? "Windows installer from the latest GitHub release. Open the downloaded file to install HeyKasa. GitHub may ask you to sign in before downloading."
                     : manifest.signed === false
-                      ? "Windows installer. Open the downloaded file to install HayKasa, add Start Menu and desktop shortcuts, and launch it like a normal app. Windows may show a publisher warning until the production signing certificate is configured."
-                      : "Signed desktop installer. Open the downloaded file to install HayKasa. Updates are handled by the app after setup."
+                      ? "Windows installer. Open the downloaded file to install HeyKasa, add Start Menu and desktop shortcuts, and launch it like a normal app. Windows may show a publisher warning until the production signing certificate is configured."
+                      : "Signed desktop installer. Open the downloaded file to install HeyKasa. Updates are handled by the app after setup."
                   : manualDownload?.preview
-                    ? "Latest Windows build. It isn't code-signed yet, so Windows SmartScreen may say \"Windows protected your PC\" — choose More info, then Run anyway. After setup, HayKasa updates itself to newer builds automatically."
+                    ? "Latest Windows build. It isn't code-signed yet, so Windows SmartScreen may say \"Windows protected your PC\" — choose More info, then Run anyway. After setup, HeyKasa updates itself to newer builds automatically."
                   : manualDownload
                     ? "Previously published Windows installer. Automatic updates are not available for this download. Windows may show a publisher warning."
-                    : "A Windows installer is not available right now. Already-installed desktop apps can still use HayKasa."}
+                    : "A Windows installer is not available right now. Already-installed desktop apps can still use HeyKasa."}
               </p>
             </div>
             {availableDownload?.downloadUrl ? (

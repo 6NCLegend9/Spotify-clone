@@ -63,7 +63,7 @@ export class DesktopUpdater {
     autoUpdater.on("update-available", (info) => this.emit({
       state: "available",
       version: info?.version || "",
-      detail: "A newer HayKasa Desktop version is available.",
+      detail: "A newer HeyKasa Desktop version is available.",
     }));
     autoUpdater.on("download-progress", (progress) => this.emit({
       state: "downloading",
@@ -75,7 +75,7 @@ export class DesktopUpdater {
         state: "ready",
         version: info?.version || "",
         progress: 100,
-        detail: "Update downloaded. Restart HayKasa to install it.",
+        detail: "Update downloaded. Restart HeyKasa to install it.",
       });
     });
     autoUpdater.on("error", (error) => this.emit({
@@ -215,7 +215,7 @@ export class DesktopUpdater {
       const comparison = compareReleaseVersions(this.app.getVersion(), manifest.latest);
       if (comparison === null) throw new Error("The installed desktop version is invalid.");
       if (comparison >= 0) {
-        this.emit({ state: "up-to-date", version: this.app.getVersion(), progress: 0, detail: "HayKasa Desktop is up to date." });
+        this.emit({ state: "up-to-date", version: this.app.getVersion(), progress: 0, detail: "HeyKasa Desktop is up to date." });
         return this.getStatus();
       }
       if (!this.manifestRolloutAllows(manifest, { manual: options.manual === true })) {
@@ -223,7 +223,7 @@ export class DesktopUpdater {
           state: "deferred",
           version: manifest.latest || this.app.getVersion(),
           progress: 0,
-          detail: "A newer HayKasa Desktop release is rolling out gradually. This installation will update automatically when its rollout group becomes eligible.",
+          detail: "A newer HeyKasa Desktop release is rolling out gradually. This installation will update automatically when its rollout group becomes eligible.",
         });
         return this.getStatus();
       }
@@ -236,7 +236,7 @@ export class DesktopUpdater {
           state: "error",
           version: this.app.getVersion(),
           progress: 0,
-          detail: `HayKasa Desktop ${manifest.latest} is not available from the update feed yet. Try again later.`,
+          detail: `HeyKasa Desktop ${manifest.latest} is not available from the update feed yet. Try again later.`,
         });
       }
     } catch (error) {

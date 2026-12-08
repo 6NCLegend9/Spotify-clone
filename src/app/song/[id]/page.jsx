@@ -7,7 +7,7 @@ import { isYoutubeVideoId } from "@/utils/youtubeVideoId.mjs";
 export async function generateMetadata({ params }) {
   const { id } = await params;
   if (!isYoutubeVideoId(id)) return {};
-  return kasaShareMetadata({ title: "A song on HayKasa", path: `/song/${id}`, image: youtubeShareArt(id), indexable: false });
+  return kasaShareMetadata({ title: "A song on HeyKasa", path: `/song/${id}`, image: youtubeShareArt(id), indexable: false });
 }
 
 export default async function SongPage({ params }) {

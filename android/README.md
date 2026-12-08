@@ -1,4 +1,4 @@
-# HayKasa Android
+# HeyKasa Android
 
 ## QA APK updates
 
@@ -154,7 +154,7 @@ Preview distribution is separate from installed-app updates. These APKs are debu
 
 ### Samsung: “Unknown app blocked”
 
-This dialog comes from Samsung Auto Blocker before HayKasa is installed. The downloadable preview is an APK from outside the Play Store or Galaxy Store. Auto Blocker can reject such installations even when an APK is correctly signed; changing the app's name or signature cannot override this phone policy. HayKasa has no published store listing in this repository's distribution configuration.
+This dialog comes from Samsung Auto Blocker before HeyKasa is installed. The downloadable preview is an APK from outside the Play Store or Galaxy Store. Auto Blocker can reject such installations even when an APK is correctly signed; changing the app's name or signature cannot override this phone policy. HeyKasa has no published store listing in this repository's distribution configuration.
 
 Choose **Use web app** in Settings to continue in the browser without installing an APK or changing installation controls. This uses existing browser playback support and does not enable embedded YouTube background playback.
 
@@ -165,13 +165,13 @@ If you choose to install the preview manually:
 3. Open `HayKasa-Android.apk` in Downloads and follow Android's installation prompt.
 4. Restore your previous installation permissions and Auto Blocker setting after installation.
 
-HayKasa cannot detect this dialog from the website, alter the phone's security settings, or guarantee installation on a restricted device. Store distribution requires a maintained release/upload key, a store developer account, and an approved listing. A Play Store or Galaxy Store download button must only be added after a real listing exists. The public preview can be older than the current source branch; these instructions do not replace its APK or add newer native fixes to it.
+HeyKasa cannot detect this dialog from the website, alter the phone's security settings, or guarantee installation on a restricted device. Store distribution requires a maintained release/upload key, a store developer account, and an approved listing. A Play Store or Galaxy Store download button must only be added after a real listing exists. The public preview can be older than the current source branch; these instructions do not replace its APK or add newer native fixes to it.
 
 ## Native screen layout and updates
 
 Version 1.0.2 (version code 3) sizes the WebView inside a native safe-area container. The status bar, camera cutout, navigation buttons and keyboard reduce the actual CSS viewport; they no longer overlap fixed top controls or bottom tabs. Both the main interface and native connection/retry screen use this container. Rotating a native phone retains its bottom navigation and compact player even when WebView reports a fine pointer. Desktop and tablet layouts retain their existing workspace. Portrait/landscape navigation targets and combined cutout/keyboard inset checks run with the Android instrumentation suite.
 
-For a nondebug build installed through Google Play, the native app checks for available updates when it enters the foreground. An eligible flexible update opens Google's consent flow and downloads through Play. Once downloaded, HayKasa offers **Restart** or **Later**; installation/restart only follows the user's Restart choice. Play unavailability or an update-check failure leaves the current app usable. The same version is not repeatedly prompted during one process session.
+For a nondebug build installed through Google Play, the native app checks for available updates when it enters the foreground. An eligible flexible update opens Google's consent flow and downloads through Play. Once downloaded, HeyKasa offers **Restart** or **Later**; installation/restart only follows the user's Restart choice. Play unavailability or an update-check failure leaves the current app usable. The same version is not repeatedly prompted during one process session.
 
 This needs an actual Play listing/test track, an eligible signed build installed from Play, and a newer version code published to that user's track. The repository prepares the bundle but does not create a developer account, upload to Play or approve a listing. Verify the real flow using two consecutive internal-test releases before production rollout. Existing debug/sideloaded previews skip Play update checks; merging this PR cannot replace their installed APK or signing key. Website deployments continue to supply web interface changes when loaded, while native changes require a new installed app version.
 

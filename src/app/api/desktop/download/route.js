@@ -40,7 +40,7 @@ export async function GET() {
 
   return Response.json({
     title: "Installer unavailable",
-    message: "No HayKasa Windows installer is available. Please try again later.",
+    message: "No HeyKasa Windows installer is available. Please try again later.",
   }, {
     status: 404,
     headers: {

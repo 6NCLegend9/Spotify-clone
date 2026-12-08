@@ -164,7 +164,7 @@ assert.equal(feed.url, "https://haykasa.vercel.app/api/desktop/update/stable");
 assert.deepEqual(statuses, ["checking", "available", "downloading", "ready"]);
 assert.equal(engine.autoDownload, true); assert.equal(engine.autoInstallOnAppQuit, true);
 assert.equal(updater.getStatus().version, automatic.version);
-assert.match(updater.getStatus().detail, /Restart HayKasa/);
+assert.match(updater.getStatus().detail, /Restart HeyKasa/);
 assert.equal(installs, 0, "Downloading never forces an immediate restart");
 assert.equal(notices.length, 1, "Downloaded update triggers the Windows notification");
 assert(notices[0].title.includes(automatic.version));

@@ -127,7 +127,7 @@ const toastRestart = page => page.getByRole('button', { name: 'Restart', exact: 
     });
     await scenario('card-status-does-not-wait-for-startup-ipc', 'card', { hold: ['startup'], status: ready }, async page => {
       assert.equal(await cardRestart(page).count(), 1);
-      assert.equal(await page.getByRole('checkbox', { name: /Start HayKasa/ }).isDisabled(), true);
+      assert.equal(await page.getByRole('checkbox', { name: /Start HeyKasa/ }).isDisabled(), true);
     });
     await scenario('card-check-response-cannot-overwrite-newer-ready-event', 'card', { hold: ['check'] }, async page => {
       await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
@@ -136,7 +136,7 @@ const toastRestart = page => page.getByRole('button', { name: 'Restart', exact: 
     });
     await scenario('card-current-check-result-is-shown', 'card', {}, async page => {
       await page.getByRole('button', { name: 'Check for updates', exact: true }).click(); await frame(page);
-      assert.match(await page.locator('#root').innerText(), /HayKasa Desktop is up to date/);
+      assert.match(await page.locator('#root').innerText(), /HeyKasa Desktop is up to date/);
     });
     await scenario('card-stale-check-error-does-not-obscure-newer-ready-state', 'card', { hold: ['check'] }, async page => {
       await page.getByRole('button', { name: 'Check for updates', exact: true }).click();

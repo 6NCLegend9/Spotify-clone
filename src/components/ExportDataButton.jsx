@@ -13,7 +13,7 @@ export default function ExportDataButton() {
       const response = await fetch("/api/account/export");
       if (!response.ok) throw new Error("Export failed");
       // The server sends JSON; keep that type so the Android app saves it as .json.
-      await saveFile(new Blob([await response.text()], { type: "application/json" }), "haykasa-data.json");
+      await saveFile(new Blob([await response.text()], { type: "application/json" }), "heykasa-data.json");
       setStatus("idle");
     } catch {
       setStatus("error");

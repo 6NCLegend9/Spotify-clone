@@ -160,7 +160,7 @@ function AccountUpdatesBell({ scope }) {
           if (settings.browserNotifications === true && document.visibilityState !== "visible") {
             showDesktopAlert({
               id: "release-batch",
-              title: "New music on HayKasa",
+              title: "New music on HeyKasa",
               body: `${fresh.length} new songs from artists you follow.`,
               image: fresh[0].image,
             });

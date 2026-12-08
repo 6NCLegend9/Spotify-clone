@@ -326,7 +326,7 @@ function AccountTrackQueueMenu({ track, className = "", buttonLabel = "Track opt
       <AddToPlaylistsDialog open={choosingMany} onClose={() => setChoosingMany(false)}
         track={track} playlists={playlists} scope={scope} />
       <ShareCardDialog open={sharing} onClose={() => setSharing(false)} title={track?.title || track?.name}
-        subtitle={cleanArtist(track?.channel)} image={track?.thumbnail} url={songShareUrl(track?.id)} fileName="haykasa-song" />
+        subtitle={cleanArtist(track?.channel)} image={track?.thumbnail} url={songShareUrl(track?.id)} fileName="heykasa-song" />
       <PlaylistModal show={creating} setShow={setCreating} navigateOnCreate={false}
         onCreated={playlist => {
           if (!scope.isCurrent()) return;

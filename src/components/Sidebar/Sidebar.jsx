@@ -63,7 +63,7 @@ const Sidebar = () => {
       </nav>}
       <div id="sidebar-library-content" className="kasa-library-scroll">
         <Playlists compact={collapsed} />
-        {!collapsed && <details className="kasa-sidebar-extra phone-only-block"><summary>More from HayKasa</summary>
+        {!collapsed && <details className="kasa-sidebar-extra phone-only-block"><summary>More from HeyKasa</summary>
           <nav aria-label="Library and account">
             {links.filter(([, href]) => href !== "/").map(([label, href, Icon]) => (
               <Link key={href} href={href} onClick={go} aria-current={isActive(href) ? "page" : undefined} className={`nav-link ${isActive(href) ? "is-active" : ""}`}><Icon aria-hidden="true" className="text-lg shrink-0" /><span>{label}</span></Link>

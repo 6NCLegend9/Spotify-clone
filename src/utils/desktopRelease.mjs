@@ -112,7 +112,7 @@ export async function fetchDesktopGithubRelease(channelValue, fetchImpl = global
   const response = await fetchImpl(DESKTOP_RELEASES_API_URL, {
     headers: {
       accept: "application/vnd.github+json",
-      "user-agent": "HayKasa-Desktop-Updater",
+      "user-agent": "HeyKasa-Desktop-Updater",
     },
     next: { revalidate: 300 },
   });

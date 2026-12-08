@@ -24,11 +24,11 @@ async function deliverThumbnailClick(testWindow, index) {
   // Electron 44 starts its thumbnail button IDs at 40001.
   const notification = (0x1800 << 16) | (40001 + index);
   const command = `
-Add-Type -Namespace HayKasaTest -Name Native -MemberDefinition @'
+Add-Type -Namespace HeyKasaTest -Name Native -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError=true)]
 public static extern bool PostMessage(System.IntPtr window, uint message, System.UIntPtr wParam, System.IntPtr lParam);
 '@
-if (-not [HayKasaTest.Native]::PostMessage([IntPtr]::new([long]${hwnd}), 0x0111, [UIntPtr]::new([uint32]${notification}), [IntPtr]::Zero)) {
+if (-not [HeyKasaTest.Native]::PostMessage([IntPtr]::new([long]${hwnd}), 0x0111, [UIntPtr]::new([uint32]${notification}), [IntPtr]::Zero)) {
     throw 'Could not post the thumbnail click to the test window.'
 }
 `;
@@ -83,9 +83,9 @@ try {
   const legacySvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="white" d="M5 3.5v9l8-4.5-8-4.5Z"/></svg>';
   report.legacySvgEmpty = nativeImage.createFromDataURL(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(legacySvg)}`).isEmpty();
 
-  window = new BrowserWindow({ width: 640, height: 360, title: "HayKasa taskbar controls QA", show: false,
+  window = new BrowserWindow({ width: 640, height: 360, title: "HeyKasa taskbar controls QA", show: false,
     webPreferences: { preload: path.join(directory, "preload.cjs"), sandbox: true, nodeIntegration: false, contextIsolation: true } });
-  await window.loadURL("data:text/html,<title>HayKasa taskbar controls QA</title><p>Native thumbnail-toolbar verification</p>");
+  await window.loadURL("data:text/html,<title>HeyKasa taskbar controls QA</title><p>Native thumbnail-toolbar verification</p>");
   await window.webContents.executeJavaScript(`
     window.receivedCommands = [];
     window.heykasaDesktop.playback.onCommand(command => window.receivedCommands.push(command));

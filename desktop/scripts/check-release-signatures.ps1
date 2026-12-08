@@ -17,16 +17,16 @@ function Signature($status, $subject) {
     return [pscustomobject]@{ Status = $status; SignerCertificate = [pscustomobject]@{ Subject = $subject } }
 }
 $cases = @(
-    @{ Name='both trusted, same publisher'; Installer='Valid'; Application='Valid'; Subject='CN=HayKasa'; Exists=$true; Pass=$true },
-    @{ Name='unsigned runtime rejected'; Installer='Valid'; Application='NotSigned'; Subject='CN=HayKasa'; Exists=$true; Pass=$false },
-    @{ Name='unsigned installer rejected'; Installer='NotSigned'; Application='Valid'; Subject='CN=HayKasa'; Exists=$true; Pass=$false },
+    @{ Name='both trusted, same publisher'; Installer='Valid'; Application='Valid'; Subject='CN=HeyKasa'; Exists=$true; Pass=$true },
+    @{ Name='unsigned runtime rejected'; Installer='Valid'; Application='NotSigned'; Subject='CN=HeyKasa'; Exists=$true; Pass=$false },
+    @{ Name='unsigned installer rejected'; Installer='NotSigned'; Application='Valid'; Subject='CN=HeyKasa'; Exists=$true; Pass=$false },
     @{ Name='different runtime publisher rejected'; Installer='Valid'; Application='Valid'; Subject='CN=Other'; Exists=$true; Pass=$false },
-    @{ Name='missing runtime rejected'; Installer='Valid'; Application='Valid'; Subject='CN=HayKasa'; Exists=$false; Pass=$false },
+    @{ Name='missing runtime rejected'; Installer='Valid'; Application='Valid'; Subject='CN=HeyKasa'; Exists=$false; Pass=$false },
     @{ Name='missing runtime identity rejected'; Installer='Valid'; Application='Valid'; Subject=''; Exists=$true; Pass=$false }
 )
 foreach ($case in $cases) {
     $script:applicationExists = $case.Exists
-    $script:installerSignature = Signature $case.Installer 'CN=HayKasa'
+    $script:installerSignature = Signature $case.Installer 'CN=HeyKasa'
     $script:applicationSignature = Signature $case.Application $case.Subject
     $passed = $true
     try { & $gate | Out-Null } catch { $passed = $false }

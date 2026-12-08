@@ -333,7 +333,7 @@ export async function PATCH(req){
         return NextResponse.json({
             success: true,
             message: action === "addCollaborator"
-                ? "If that email has a HayKasa account, they now have access."
+                ? "If that email has a HeyKasa account, they now have access."
                 : "Playlist updated",
             data: { playlist: serializePlaylist(playlist, user._id) }
         });

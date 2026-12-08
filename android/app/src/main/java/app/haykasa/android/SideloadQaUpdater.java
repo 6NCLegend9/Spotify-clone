@@ -78,7 +78,7 @@ final class SideloadQaUpdater {
 
     private void install(File apk) {
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(activity).setMessage("Allow HayKasa to install this update, then choose Check update again.")
+            new AlertDialog.Builder(activity).setMessage("Allow HeyKasa to install this update, then choose Check update again.")
                 .setPositiveButton("Open settings", (d, w) -> activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + activity.getPackageName())))).setNegativeButton("Cancel", null).show();
             return;

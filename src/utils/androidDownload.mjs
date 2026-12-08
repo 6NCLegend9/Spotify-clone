@@ -44,7 +44,7 @@ export function androidDownloadFromRelease(release) {
 }
 
 export async function fetchAndroidDownload(fetchImpl = globalThis.fetch) {
-  const options = { headers: { accept: "application/vnd.github+json", "user-agent": "HayKasa-Android-Download" },
+  const options = { headers: { accept: "application/vnd.github+json", "user-agent": "HeyKasa-Android-Download" },
     next: { revalidate: 300 }, signal: AbortSignal.timeout(8000), redirect: "error" };
   // Bound API work and accept only canonical repository URLs from validated releases.
   const response = await fetchImpl(`https://api.github.com/repos/${ANDROID_RELEASE_REPOSITORY}/releases?per_page=100&page=1`, options);

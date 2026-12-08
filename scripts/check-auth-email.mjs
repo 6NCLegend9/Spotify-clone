@@ -39,11 +39,11 @@ for (const kind of ["verify", "reset"]) {
     const { send, calls } = sender();
     const recipient = normalizeEmail("  Qa+music@Example.Invalid  ");
     assert.equal(validateEmail(recipient), null);
-    const result = await send(recipient, kind === "verify" ? "Verify your HayKasa email" : "Reset your HayKasa password", html);
+    const result = await send(recipient, kind === "verify" ? "Verify your HeyKasa email" : "Reset your HeyKasa password", html);
     assert.deepEqual(result.envelope.to, ["qa+music@example.invalid"]);
     assert.equal(result.envelope.from, "sender@example.invalid");
     const message = result.message.toString("utf8");
-    assert.match(message, /From: HayKasa <sender@example\.invalid>/);
+    assert.match(message, /From: HeyKasa <sender@example\.invalid>/);
     assert.match(message, /multipart\/alternative/);
     assert.match(message, /text\/plain/);
     assert.match(message, /text\/html/);

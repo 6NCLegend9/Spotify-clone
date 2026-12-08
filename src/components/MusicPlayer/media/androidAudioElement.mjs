@@ -104,7 +104,7 @@ export function createAndroidAudioElement(title = "") {
       onLegacy: () => {
         if (disposed || ordered !== own) return { play: () => Promise.reject(new DOMException("Source retired", "AbortError")), pause() {} };
         ordered = null;
-        post("load", { url: source, title: String(media.title || "HayKasa").slice(0, 300) });
+        post("load", { url: source, title: String(media.title || "HeyKasa").slice(0, 300) });
         return { play: () => media.play(), pause: () => media.pause() };
       },
       onCapability: ({ version, audioProcessing: capability, measuredLoudness }) => {
@@ -174,12 +174,12 @@ export function createAndroidAudioElement(title = "") {
     if (own) {
       if (audioSettings) own.configureAudio(audioSettings);
       own.repeatOne(repeatOne);
-      own.start(source, String(media.title || "HayKasa").slice(0, 300));
+      own.start(source, String(media.title || "HeyKasa").slice(0, 300));
     }
     else {
       transportVersion = 0;
       emit("transportcapability");
-      post("load", { url: source, title: String(media.title || "HayKasa").slice(0, 300) });
+      post("load", { url: source, title: String(media.title || "HeyKasa").slice(0, 300) });
     }
   };
   Object.defineProperties(media, {

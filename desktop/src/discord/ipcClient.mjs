@@ -180,7 +180,7 @@ export class DiscordIpcClient {
         await this.connectPipe(ipcPath, generation);
         this.assertCurrent(generation);
         this.everConnected = true;
-        console.info(`[HayKasa Desktop] Discord IPC connected: ${ipcPath}`);
+        console.info(`[HeyKasa Desktop] Discord IPC connected: ${ipcPath}`);
         return;
       } catch (error) {
         this.assertCurrent(generation);

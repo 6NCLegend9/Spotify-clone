@@ -8,7 +8,7 @@ const getMongoUrl = () =>
 
 function unavailable() {
   return new ApiRouteError("SERVICE_UNAVAILABLE", {
-    message: "HayKasa data is temporarily unavailable. Please try again later.",
+    message: "HeyKasa data is temporarily unavailable. Please try again later.",
     headers: { "Retry-After": "30" },
   });
 }

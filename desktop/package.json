@@ -3,8 +3,8 @@
   "version": "1.1.0",
   "license": "MIT",
   "private": true,
-  "description": "Secure Windows desktop shell for HayKasa",
-  "author": "HayKasa",
+  "description": "Secure Windows desktop shell for HeyKasa",
+  "author": "HeyKasa",
   "type": "module",
   "main": "src/main.mjs",
   "scripts": {
@@ -43,7 +43,7 @@
     "electronUpdaterCompatibility": ">=2.16",
     "protocols": [
       {
-        "name": "HayKasa",
+        "name": "HeyKasa",
         "schemes": [
           "heykasa"
         ]
@@ -87,7 +87,8 @@
       "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "HayKasa",
+      "shortcutName": "HeyKasa",
+      "uninstallDisplayName": "HeyKasa",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
     },

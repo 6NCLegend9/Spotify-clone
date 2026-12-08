@@ -3,7 +3,7 @@ import { allowlistedMediaUrl } from "./mediaUrl.mjs";
 import { normalizePlaylistCategory } from "./playlistThemes.js";
 import { validatedSettings } from "./userSettingsValidation.mjs";
 
-// Turns a HayKasa export file into data that is safe to merge into the
+// Turns a HeyKasa export file into data that is safe to merge into the
 // signed-in account. Everything is re-validated with the limits the app uses
 // elsewhere; ids, owners, emails and unknown fields in the file are ignored, so
 // a tampered export can only add ordinary library items to the importer's own
@@ -73,7 +73,7 @@ export class RestoreFileError extends Error {}
 
 export function planAccountRestore(file) {
   if (!file || typeof file !== "object" || Array.isArray(file) || ![1, 2].includes(file.formatVersion)) {
-    throw new RestoreFileError("This isn't a HayKasa export file.");
+    throw new RestoreFileError("This isn't a HeyKasa export file.");
   }
   const profile = file.profile && typeof file.profile === "object" && !Array.isArray(file.profile) ? file.profile : {};
 

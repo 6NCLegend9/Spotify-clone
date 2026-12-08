@@ -246,7 +246,7 @@ jobs:
         shell: bash
         run: |
           echo "tag=desktop-internal-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-          echo "name=HayKasa Desktop Internal ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+          echo "name=HeyKasa Desktop Internal ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
@@ -315,7 +315,7 @@ jobs:
           if ($package.version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw "Invalid desktop version" }
           if ($package.build.appId -ne 'com.heykasa.desktop') { throw "Desktop appId changed unexpectedly" }
           if (-not ($package.build.protocols.schemes -contains 'heykasa')) { throw "heykasa:// protocol is not registered" }
-          Write-Host "Preparing HayKasa Desktop $($package.version) on $env:HEYKASA_DESKTOP_RELEASE_CHANNEL"
+          Write-Host "Preparing HeyKasa Desktop $($package.version) on $env:HEYKASA_DESKTOP_RELEASE_CHANNEL"
       - name: Build signed Windows installer
         run: npm run dist
       - name: Verify Authenticode signature
@@ -377,10 +377,10 @@ jobs:
         run: |
           if [ "${{ needs.prepare.outputs.channel }}" = "stable" ]; then
             echo "tag=desktop-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-            echo "name=HayKasa Desktop ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "name=HeyKasa Desktop ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
           else
             echo "tag=desktop-beta-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-            echo "name=HayKasa Desktop Beta ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "name=HeyKasa Desktop Beta ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
           fi
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
@@ -416,7 +416,7 @@ jobs:
         run: |
           installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.meta.outputs.tag }}"
-          echo "### HayKasa Desktop signed release" >> "$GITHUB_STEP_SUMMARY"
+          echo "### HeyKasa Desktop signed release" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: ${{ needs.prepare.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Channel: ${{ needs.prepare.outputs.channel }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Source ref: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"

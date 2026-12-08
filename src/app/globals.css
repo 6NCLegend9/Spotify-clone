@@ -55,7 +55,7 @@
 }
 
 :root {
-  /* HayKasa type: Japanese print serif for titles, gothic sans for everything else.
+  /* HeyKasa type: Japanese print serif for titles, gothic sans for everything else.
      Self-hosted subsets (Latin + kana); kanji and other scripts fall back. */
   --font-poppins: "Zen Kaku Gothic New", system-ui, "Segoe UI", Arial, sans-serif;
   --font-righteous: "Shippori Mincho B1", "Yu Mincho", "Hiragino Mincho ProN", Georgia, serif;
@@ -1030,7 +1030,7 @@ select:-webkit-autofill {
     margin-bottom: 1.25rem;
   }
 
-  /* Seigaiha wave scales from the HayKasa logo, fading out under the greeting. */
+  /* Seigaiha wave scales from the HeyKasa logo, fading out under the greeting. */
   .home-header::before {
     content: "";
     position: absolute;
@@ -3170,7 +3170,7 @@ details > summary {
   }
 }
 
-/* HayKasa Premium UI — cohesive shell, hierarchy and interaction language. */
+/* HeyKasa Premium UI — cohesive shell, hierarchy and interaction language. */
 :root {
   --premium-border: rgba(180, 191, 205, 0.18);
   --premium-border-hover: rgba(180, 191, 205, 0.36);
@@ -3800,7 +3800,7 @@ body {
   .app-shell[data-native-phone="true"] .phone-landscape-hidden { display: none !important; }
 }
 
-/* Seigaiha wave scales from the HayKasa logo, shared by the home header and status seals. */
+/* Seigaiha wave scales from the HeyKasa logo, shared by the home header and status seals. */
 :root {
   --seigaiha: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='40'%20height='20'%20viewBox='0%200%2040%2020'%3E%3Ccircle%20cx='20'%20cy='-10'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='-10'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='-10'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='0'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='0'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='10'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='0'%20cy='20'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='40'%20cy='20'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='20'%20fill='rgb(7,19,40)'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='14'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3Ccircle%20cx='20'%20cy='30'%20r='8'%20fill='none'%20stroke='rgb(60,200,216)'%20stroke-width='1.2'/%3E%3C/svg%3E");
 }

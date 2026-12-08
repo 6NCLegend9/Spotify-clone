@@ -55,7 +55,7 @@ export default function TermsPage() {
             their permission.</p>
         </Section>
 
-        <Section id="service" title="2. What HayKasa is">
+        <Section id="service" title="2. What HeyKasa is">
           <p className={bodyClass}>{SITE_NAME} helps you search for, play and organise music from
             third-party sources, mainly YouTube, with features such as playlists, radio, lyrics, Jam
             sessions, crossfade and personal recommendations. {SITE_NAME} does not host or own the
@@ -85,7 +85,7 @@ export default function TermsPage() {
             checks to protect accounts.</p>
         </Section>
 
-        <Section id="conduct" title="5. Using HayKasa fairly">
+        <Section id="conduct" title="5. Using HeyKasa fairly">
           <p className={bodyClass}>You must not:</p>
           <ul className={listClass}>
             <li>break the law or anyone&apos;s rights, including copyright, trademark and privacy;</li>

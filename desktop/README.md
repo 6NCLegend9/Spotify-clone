@@ -1,11 +1,11 @@
-# HayKasa Desktop
+# HeyKasa Desktop
 
-HayKasa Desktop is the hardened Windows/Electron shell for the production HayKasa web application. The music product remains a Next.js application deployed on Vercel; Electron adds a deliberately narrow native boundary for updates, Discord presence, startup/tray behavior, authentication handoff, appearance settings, and local diagnostics.
+HeyKasa Desktop is the hardened Windows/Electron shell for the production HeyKasa web application. The music product remains a Next.js application deployed on Vercel; Electron adds a deliberately narrow native boundary for updates, Discord presence, startup/tray behavior, authentication handoff, appearance settings, and local diagnostics.
 
 ## Runtime architecture
 
 ```text
-HayKasa Desktop.exe
+HeyKasa Desktop.exe
   ├─ Electron main process
   │   ├─ signed auto-updater
   │   ├─ Discord Desktop IPC
@@ -18,7 +18,7 @@ HayKasa Desktop.exe
   ├─ context-isolated preload API
   │
   └─ https://haykasa.vercel.app
-      └─ normal HayKasa Next.js application
+      └─ normal HeyKasa Next.js application
 ```
 
 The desktop bundle does not contain database credentials, GitHub credentials, Windows signing credentials, NextAuth secrets, Google client secrets, or other server-only material.
@@ -36,7 +36,7 @@ Electron enforces:
 - permission requests denied by default
 - IPC sender-origin verification for privileged requests
 - an explicit preload capability surface under `window.heykasaDesktop`
-- main-frame navigation restricted to the trusted HayKasa origin
+- main-frame navigation restricted to the trusted HeyKasa origin
 - external HTTPS pages opened in the system browser
 - production devtools disabled
 - production Electron fuses that disable `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, and CLI inspector flags
@@ -66,11 +66,11 @@ Google authentication runs in the system browser rather than an embedded login w
 
 1. Electron creates a random state and PKCE verifier/challenge.
 2. Electron opens `/api/desktop/auth/authorize` in the user's browser.
-3. The browser completes normal HayKasa authentication.
+3. The browser completes normal HeyKasa authentication.
 4. The server returns a short-lived one-time `heykasa://auth` grant.
 5. Electron verifies state and expiry, then exchanges the code and PKCE verifier over HTTPS.
 6. The server atomically consumes the grant and returns the NextAuth session token to the Electron main process.
-7. Electron writes the HTTP-only session cookie into the isolated desktop partition and reloads HayKasa.
+7. Electron writes the HTTP-only session cookie into the isolated desktop partition and reloads HeyKasa.
 
 The session token does not pass through renderer JavaScript.
 
@@ -87,7 +87,7 @@ UI, search, queue, playback, and other web changes deploy through Vercel. The de
 Native Electron changes use a compatibility API backed by public GitHub Releases:
 
 ```text
-Installed HayKasa Desktop
+Installed HeyKasa Desktop
         |
         +--> https://haykasa.vercel.app/api/desktop/manifest
         |
@@ -181,7 +181,7 @@ npm run desktop:install
 npm run desktop:dev
 ```
 
-`desktop:dev` starts the root HayKasa app on port 3003, waits for it to become ready, launches Electron against that same renderer, and cleans up the paired development processes when the Desktop process exits.
+`desktop:dev` starts the root HeyKasa app on port 3003, waits for it to become ready, launches Electron against that same renderer, and cleans up the paired development processes when the Desktop process exits.
 
 Run these commands from the repository root with Node 22:
 
@@ -208,7 +208,7 @@ $env:HEYKASA_DESKTOP_URL="http://localhost:3003"
 npm start
 ```
 
-Local renderer overrides are allowed only in unpackaged development builds and only for `localhost` / `127.0.0.1`. Packaged production builds ignore arbitrary renderer overrides and always use the trusted HayKasa production origin.
+Local renderer overrides are allowed only in unpackaged development builds and only for `localhost` / `127.0.0.1`. Packaged production builds ignore arbitrary renderer overrides and always use the trusted HeyKasa production origin.
 
 Create an unsigned package for development/CI:
 
@@ -254,7 +254,7 @@ Once the required signing inputs are present (or an internal release is requeste
 7. reject an already-existing versioned tag or release before publication;
 8. publish that bundle as an immutable public GitHub Release;
 9. fetch every required public release asset to verify publication;
-10. verify the live HayKasa manifest, updater metadata route, and stable installer redirect against the published signed manifest.
+10. verify the live HeyKasa manifest, updater metadata route, and stable installer redirect against the published signed manifest.
 
 Stable publication additionally requires an HTTPS release-notes URL. Release-workflow third-party Actions are pinned to reviewed immutable commit SHAs rather than mutable major tags.
 

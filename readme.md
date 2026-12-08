@@ -1,4 +1,4 @@
-# HayKasa
+# HeyKasa
 
 **Music discovery, personal libraries, and queue-based playback across web, Windows, and Android.**
 
@@ -8,15 +8,15 @@
 [![Android Preview](https://img.shields.io/badge/Android-Preview-3DDC84?logo=android&logoColor=white)](./android/README.md)
 [![CI](https://github.com/6NCLegend9/Spotify-clone/actions/workflows/ci.yml/badge.svg)](https://github.com/6NCLegend9/Spotify-clone/actions/workflows/ci.yml)
 
-[Open HayKasa](https://haykasa.vercel.app) · [Downloads and releases](https://github.com/6NCLegend9/Spotify-clone/releases) · [Quick start](#quick-start) · [Architecture](#architecture) · [Documentation](#documentation) · [Contributing](#contributing)
+[Open HeyKasa](https://haykasa.vercel.app) · [Downloads and releases](https://github.com/6NCLegend9/Spotify-clone/releases) · [Quick start](#quick-start) · [Architecture](#architecture) · [Documentation](#documentation) · [Contributing](#contributing)
 
-![HayKasa banner](./public/brand/haykasa-banner.png)
+![HeyKasa banner](./public/brand/haykasa-banner.png)
 
 ## Purpose and vision
 
-HayKasa helps listeners organize music and discover something new from one shared application. It combines search, saved libraries, familiar recommendations, exploration, and listening together through Jam sessions.
+HeyKasa helps listeners organize music and discover something new from one shared application. It combines search, saved libraries, familiar recommendations, exploration, and listening together through Jam sessions.
 
-The project is for listeners using browsers or installed apps, and developers contributing to a shared web product with native integrations. Its approach keeps accounts and libraries in the same backend while Windows and Android add operating-system controls. The repository is named `Spotify-clone`; the application is branded **HayKasa**.
+The project is for listeners using browsers or installed apps, and developers contributing to a shared web product with native integrations. Its approach keeps accounts and libraries in the same backend while Windows and Android add operating-system controls. The repository is named `Spotify-clone`; the application is branded **HeyKasa**.
 
 ## Key features
 
@@ -78,7 +78,7 @@ MAIL_PORT=465
 MAIL_SECURE=true
 MAIL_USER=YOUR_SMTP_USER
 MAIL_PASS=YOUR_SMTP_PASSWORD
-MAIL_FROM="HayKasa <YOUR_VERIFIED_SENDER_EMAIL>"
+MAIL_FROM="HeyKasa <YOUR_VERIFIED_SENDER_EMAIL>"
 ```
 
 Replace every `YOUR_*` placeholder. Generate a random secret with this command, run it again for an independent rate-limit secret, and store the results only in your local configuration:
@@ -359,17 +359,17 @@ These files separate agreed contracts and implemented slices from pending or blo
 - [2026-09-26 — PR19 Playlist, Performance, and Domain Cleanup Implementation Plan](./docs/superpowers/plans/2026-09-26-pr19-playlist-performance-cleanup.md)
 - [2026-09-26 — PR19 Search and Radio Rate-Limit Implementation Plan](./docs/superpowers/plans/2026-09-26-pr19-search-radio-rate-limits.md)
 - [2026-09-26 — PR19 System Hardening Execution Index](./docs/superpowers/plans/2026-09-26-pr19-system-hardening-index.md)
-- [2026-10-06 — HayKasa Responsive UI Redesign Implementation Plan](./docs/superpowers/plans/2026-10-06-pr23-responsive-ui-redesign.md)
-- [2026-10-10 — HayKasa yt-dlp Playback Implementation Plan](./docs/superpowers/plans/2026-10-10-ytdlp-playback.md)
+- [2026-10-06 — HeyKasa Responsive UI Redesign Implementation Plan](./docs/superpowers/plans/2026-10-06-pr23-responsive-ui-redesign.md)
+- [2026-10-10 — HeyKasa yt-dlp Playback Implementation Plan](./docs/superpowers/plans/2026-10-10-ytdlp-playback.md)
 
 ### Historical design specifications
 
-- [2026-09-23 — HayKasa Desktop Updates + README Refresh — Design](./docs/superpowers/specs/2026-09-23-desktop-updater-github-releases-readme-design.md)
+- [2026-09-23 — HeyKasa Desktop Updates + README Refresh — Design](./docs/superpowers/specs/2026-09-23-desktop-updater-github-releases-readme-design.md)
 - [2026-09-24 — PR #18 Roadmap Design: Capability Truthfulness, Audio Visualizer, and Playback Diagnostics](./docs/superpowers/specs/2026-09-24-pr18-roadmap-design.md)
-- [2026-09-24 — PR #19 Design — One HayKasa Product Codebase Across Web and Desktop](./docs/superpowers/specs/2026-09-24-pr19-unified-web-desktop-performance-design.md)
+- [2026-09-24 — PR #19 Design — One HeyKasa Product Codebase Across Web and Desktop](./docs/superpowers/specs/2026-09-24-pr19-unified-web-desktop-performance-design.md)
 - [2026-09-26 — PR #19 System Hardening Design](./docs/superpowers/specs/2026-09-26-pr19-system-hardening-design.md)
-- [2026-10-06 — PR23: HayKasa responsive interface redesign](./docs/superpowers/specs/2026-10-06-pr23-responsive-ui-redesign-design.md)
-- [2026-10-10 — HayKasa yt-dlp playback design](./docs/superpowers/specs/2026-10-10-ytdlp-playback-design.md)
+- [2026-10-06 — PR23: HeyKasa responsive interface redesign](./docs/superpowers/specs/2026-10-06-pr23-responsive-ui-redesign-design.md)
+- [2026-10-10 — HeyKasa yt-dlp playback design](./docs/superpowers/specs/2026-10-10-ytdlp-playback-design.md)
 
 ### Historical source-playback verification
 
@@ -379,13 +379,13 @@ These files separate agreed contracts and implemented slices from pending or blo
 
 These files include older palette and component references. The implemented styles and components determine the current interface.
 
-- [HayKasa interface system](./.superdesign/design-system.md)
+- [HeyKasa interface system](./.superdesign/design-system.md)
 - [Shared UI primitives](./.superdesign/init/components.md)
 - [Extractable Superdesign DraftComponents](./.superdesign/init/extractable-components.md)
 - [Shared layout components](./.superdesign/init/layouts.md)
 - [Key page dependency trees](./.superdesign/init/pages.md)
-- [HayKasa routes](./.superdesign/init/routes.md)
-- [HayKasa theme tokens](./.superdesign/init/theme.md)
+- [HeyKasa routes](./.superdesign/init/routes.md)
+- [HeyKasa theme tokens](./.superdesign/init/theme.md)
 
 ### Executable QA and screenshot collections
 
@@ -412,8 +412,8 @@ Preserve session revocation, account/playlist authorization, signed Jam events, 
 
 ## License
 
-HayKasa is released under the [MIT License](./LICENSE), copyright © 2026 **6NCLegend9 and contributors**. Include the license when redistributing the software. Third-party dependencies and media retain their own licenses; see [home background attribution](./docs/HOME_BACKGROUND_LICENSES.md) for bundled image sources.
+HeyKasa is released under the [MIT License](./LICENSE), copyright © 2026 **6NCLegend9 and contributors**. Include the license when redistributing the software. Third-party dependencies and media retain their own licenses; see [home background attribution](./docs/HOME_BACKGROUND_LICENSES.md) for bundled image sources.
 
 ---
 
-**HayKasa — music lives here.**
+**HeyKasa — music lives here.**

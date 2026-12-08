@@ -1,4 +1,4 @@
-# HayKasa media service
+# HeyKasa media service
 
 The service prepares public YouTube source streams through yt-dlp and delivers complete, seekable files to signed-in web, desktop and Android players when native playback is activated. Guests use the embedded provider. Song lookup and selected video IDs remain unchanged.
 

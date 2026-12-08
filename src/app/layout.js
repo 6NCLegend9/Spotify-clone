@@ -131,7 +131,7 @@ const jsonLd = {
       "@id": `${SITE_URL}/#website`,
       url: SITE_URL,
       name: SITE_NAME,
-      alternateName: ["HayKasa Music", "HayKasa App"],
+      alternateName: ["HeyKasa Music", "HeyKasa App"],
       description: DEFAULT_DESCRIPTION,
       inLanguage: "en-US",
       publisher: { "@id": `${SITE_URL}/#organization` },
@@ -150,7 +150,7 @@ const jsonLd = {
       "@type": "Organization",
       "@id": `${SITE_URL}/#organization`,
       name: SITE_NAME,
-      legalName: "HayKasa Music",
+      legalName: "HeyKasa Music",
       url: SITE_URL,
       logo: {
         "@type": "ImageObject",
@@ -169,7 +169,7 @@ const jsonLd = {
       "@type": "WebApplication",
       "@id": `${SITE_URL}/#webapp`,
       name: SITE_NAME,
-      alternateName: "HayKasa Music",
+      alternateName: "HeyKasa Music",
       description: DEFAULT_DESCRIPTION,
       url: SITE_URL,
       applicationCategory: "MusicApplication",
@@ -203,26 +203,26 @@ const jsonLd = {
       mainEntity: [
         {
           "@type": "Question",
-          name: "Is HayKasa free to use?",
+          name: "Is HeyKasa free to use?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Yes. HayKasa is completely free. You can stream and download music, build playlists, and follow artists without paying anything.",
+            text: "Yes. HeyKasa is completely free. You can stream and download music, build playlists, and follow artists without paying anything.",
           },
         },
         {
           "@type": "Question",
-          name: "Do I need to sign up to listen on HayKasa?",
+          name: "Do I need to sign up to listen on HeyKasa?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "You can stream music on HayKasa without an account. Sign up to save favorites, follow artists, and Jam with friends.",
+            text: "You can stream music on HeyKasa without an account. Sign up to save favorites, follow artists, and Jam with friends.",
           },
         },
         {
           "@type": "Question",
-          name: "What music is available on HayKasa?",
+          name: "What music is available on HeyKasa?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "HayKasa offers English music, including popular and indie tracks.",
+            text: "HeyKasa offers English music, including popular and indie tracks.",
           },
         },
       ],

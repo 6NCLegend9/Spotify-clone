@@ -17,7 +17,7 @@ if ($HistoricalBaseline -and (Get-FileHash -LiteralPath $BeforeInstaller -Algori
 $output = Join-Path $env:GITHUB_WORKSPACE 'artifacts/installed-upgrade'
 $scratch = Join-Path $env:RUNNER_TEMP ('haykasa-upgrade-' + [guid]::NewGuid().ToString('N'))
 # The per-user one-click installer uses the package name for its folder.
-$install = if ($FreshInstall) { Join-Path $env:LOCALAPPDATA 'Programs/heykasa-desktop' } else { Join-Path $scratch 'Installed HayKasa' }
+$install = if ($FreshInstall) { Join-Path $env:LOCALAPPDATA 'Programs/heykasa-desktop' } else { Join-Path $scratch 'Installed HeyKasa' }
 $profile = Join-Path $scratch 'Test Profile'
 $executable = Join-Path $install 'HayKasa.exe'
 New-Item -ItemType Directory -Force -Path $output, $profile | Out-Null
@@ -48,7 +48,7 @@ function Install-TestBuild([string]$installer) {
 
 function Get-ShortcutPaths {
     foreach ($folder in @('DesktopDirectory', 'Programs')) {
-        Join-Path ([Environment]::GetFolderPath($folder)) 'HayKasa.lnk'
+        Join-Path ([Environment]::GetFolderPath($folder)) 'HeyKasa.lnk'
     }
 }
 

@@ -28,7 +28,7 @@ export async function getHeyKasaDesktopInfo() {
     const info = await api.getInfo();
     if (!info || typeof info !== "object") return null;
     return {
-      productName: typeof info.productName === "string" ? info.productName : "HayKasa",
+      productName: typeof info.productName === "string" ? info.productName : "HeyKasa",
       desktopVersion: typeof info.desktopVersion === "string" ? info.desktopVersion : "",
       buildChannel: ["stable", "beta", "internal"].includes(info.buildChannel)
         ? info.buildChannel
