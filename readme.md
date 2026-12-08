@@ -10,7 +10,7 @@
 
 [Open HayKasa](https://haykasa.vercel.app) · [Downloads and releases](https://github.com/6NCLegend9/Spotify-clone/releases) · [Quick start](#quick-start) · [Architecture](#architecture) · [Documentation](#documentation) · [Contributing](#contributing)
 
-![HayKasa banner](./src/assets/HayKasa-banner-removebg.png)
+![HayKasa banner](./public/brand/haykasa-banner.png)
 
 ## Purpose and vision
 
