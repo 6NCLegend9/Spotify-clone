@@ -44,3 +44,32 @@ test("Your Year follows the listening insights switch", () => {
   assert.match(read("src/app/api/settings/route.js"), /listeningInsights === false \? \{ listeningEvents: \[\], yearStats: \[\] \}/);
   assert.match(read("src/app/api/your-year/route.js"), /yearSummary\(enabled \? userData\.yearStats : \[\], year\)/);
 });
+
+const { buildKasaMix, mixArtistChoices } = await import("../src/utils/kasaMix.mjs");
+const { validatedSettings } = await import("../src/utils/userSettingsValidation.mjs");
+const song = (id, channel) => ({ id, title: `Song ${id}`, channel });
+
+test("Kasa Mix follows the blend, length, leave-out list and has no repeats", () => {
+  const familiar = Array.from({ length: 40 }, (_, index) => song(`k${index}`, `Known ${index % 4}`));
+  const fresh = Array.from({ length: 40 }, (_, index) => song(`n${index}`, `New ${index % 5}`));
+  for (const [blend, share] of [["familiar", 0.25], ["balanced", 0.5], ["new", 0.75]]) {
+    const mix = buildKasaMix({ familiar, fresh, blend, length: 20, seed: "x" });
+    assert.equal(mix.length, 20);
+    assert.equal(mix.filter((track) => track.mixReason === "new").length, Math.round(20 * share), blend);
+  }
+  const mix = buildKasaMix({ familiar: [...familiar, familiar[0]], fresh: [...fresh, familiar[1]], length: 100, skipArtists: ["known 0"], seed: "y" });
+  assert.equal(new Set(mix.map((track) => track.id)).size, mix.length, "no song twice");
+  assert.equal(mix.some((track) => track.channel === "Known 0"), false, "left-out artist is gone (any letter case)");
+  assert.deepEqual(buildKasaMix({ familiar, fresh, seed: "same" }).map((track) => track.id), buildKasaMix({ familiar, fresh, seed: "same" }).map((track) => track.id), "same seed, same mix");
+  assert.equal(buildKasaMix({ familiar: [], fresh: [], seed: "z" }).length, 0);
+  assert.deepEqual(mixArtistChoices([song("a", "B"), song("b", "A"), song("c", "B")]), ["B", "A"]);
+});
+
+test("Kasa Mix settings are validated", () => {
+  const fail = (message) => { throw new Error(message); };
+  assert.deepEqual(validatedSettings({ kasaMixBlend: "new", kasaMixLength: 100, kasaMixSkipArtists: [" Nova ", "Nova"] }, fail),
+    { kasaMixBlend: "new", kasaMixLength: 100, kasaMixSkipArtists: ["Nova"] });
+  for (const bad of [{ kasaMixBlend: "loud" }, { kasaMixLength: 30 }, { kasaMixSkipArtists: "Nova" }, { kasaMixSkipArtists: Array(21).fill("x") }, { kasaMixSkipArtists: [""] }]) {
+    assert.throws(() => validatedSettings(bad, fail), Error, JSON.stringify(bad));
+  }
+});

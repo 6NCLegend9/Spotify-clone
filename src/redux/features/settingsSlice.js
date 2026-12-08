@@ -32,6 +32,9 @@ const initialState = {
   discordPresence: false,
   discordPresenceConsent: false,
   browserNotifications: false,
+  kasaMixBlend: "balanced",
+  kasaMixLength: 50,
+  kasaMixSkipArtists: [],
   // Local-only monotonic token. It changes only after an explicit user action,
   // so a failed localhost/native connection stays quiet until the user retries.
   discordPresenceConnectRequest: 0,

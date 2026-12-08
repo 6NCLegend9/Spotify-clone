@@ -21,6 +21,9 @@ export const SUPPORTED_USER_SETTING_KEYS = Object.freeze([
   "discordPresence",
   "discordPresenceConsent",
   "browserNotifications",
+  "kasaMixBlend",
+  "kasaMixLength",
+  "kasaMixSkipArtists",
 ]);
 
 const INTERNAL_PERSISTED_SETTING_KEYS = Object.freeze([

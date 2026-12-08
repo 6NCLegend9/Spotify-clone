@@ -12,6 +12,7 @@ const booleanKeys = new Set([
 ]);
 const enumValues = {
   normalization: new Set(["quiet", "normal", "loud"]),
+  kasaMixBlend: new Set(["familiar", "balanced", "new"]),
 };
 const eqPresets = new Set([...Object.keys(EQ_PRESET_BANDS), "Custom"]);
 
@@ -56,6 +57,15 @@ export function validatedSettings(value, invalidSetting) {
       && (!Number.isFinite(setting) || setting < 0 || setting > 12)
     ) {
       invalidSetting("fadeSeconds must be a number between 0 and 12.");
+    } else if (key === "kasaMixLength") {
+      if (![25, 50, 100].includes(setting)) invalidSetting("kasaMixLength must be 25, 50 or 100.");
+    } else if (key === "kasaMixSkipArtists") {
+      if (!Array.isArray(setting) || setting.length > 20
+        || setting.some((name) => typeof name !== "string" || !name.trim() || name.length > 120)) {
+        invalidSetting("kasaMixSkipArtists must be up to 20 artist names.");
+      }
+      settings[key] = [...new Set(setting.map((name) => name.trim()))];
+      continue;
     } else if (
       key === "crossfadeSeconds"
       && (!Number.isFinite(setting) || setting < 0 || setting > 6)

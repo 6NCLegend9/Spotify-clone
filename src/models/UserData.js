@@ -140,6 +140,9 @@ const fileSchema = new mongoose.Schema(
             discordPresence: { type: Boolean, default: false },
             discordPresenceConsent: { type: Boolean, default: false },
             browserNotifications: { type: Boolean, default: false },
+            kasaMixBlend: { type: String, enum: ["familiar", "balanced", "new"], default: "balanced" },
+            kasaMixLength: { type: Number, enum: [25, 50, 100], default: 50 },
+            kasaMixSkipArtists: { type: [String], default: [], validate: (values) => values.length <= 20 },
         },
     },
     { timestamps: true, toJSON: { flattenMaps: true } }
