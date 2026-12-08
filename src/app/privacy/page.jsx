@@ -78,7 +78,7 @@ export default function PrivacyPage() {
             While insights are on we also keep yearly totals for Your Year: minutes listened, minutes per month, and
             your most-played songs.</p>
           <p className={bodyClass}><strong>Friends.</strong> If you add friends with a friend link, we store the
-            link between your accounts so you appear in each other's Friends list with your display name and picture.
+            link between your accounts so you appear in each other&rsquo;s Friends list with your display name and picture.
             Only if you turn on &ldquo;Show what I&rsquo;m playing to friends&rdquo; do your friends also see your latest
             song. Removing a friend or deleting your account removes the link for both of you.</p>
           <p className={bodyClass}><strong>Remote.</strong> While HeyKasa is open and you&rsquo;re signed in, each of
