@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="HayKasa"><ellipse cx="21" cy="48" rx="9.5" ry="7" transform="rotate(-22 21 48)" fill="#3CC8D8"/>
+<path d="M28.2 46V11.5" stroke="#3CC8D8" stroke-width="5.6" stroke-linecap="round" fill="none"/>
+<path d="M28.2 11.5C40 7.5 52 12.5 52.8 24" stroke="#3CC8D8" stroke-width="7.2" stroke-linecap="round" fill="none"/>
+<path d="M52.8 24C53.4 31.5 46.5 35 42.6 31.6C39.6 29 41.4 24.4 45.6 25.6" stroke="#3CC8D8" stroke-width="4.4" stroke-linecap="round" fill="none"/>
+<circle cx="58" cy="14" r="1.6" fill="#3CC8D8"/><circle cx="60" cy="19.2" r="1.3" fill="#3CC8D8"/><circle cx="55" cy="9.6" r="1.2" fill="#3CC8D8"/></svg>
