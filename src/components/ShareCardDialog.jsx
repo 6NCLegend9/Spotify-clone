@@ -70,7 +70,7 @@ async function renderCard({ title, subtitle, image, url }) {
   glow.addColorStop(0, "#0E7385"); glow.addColorStop(1, INK);
   context.fillStyle = glow; context.fillRect(0, 0, WIDTH, HEIGHT);
 
-  const size = 720, x = (WIDTH - size) / 2, y = 120;
+  const size = 640, x = (WIDTH - size) / 2, y = 110;
   context.save();
   roundedRect(context, x, y, size, 28); context.clip();
   if (cover) {
@@ -87,10 +87,10 @@ async function renderCard({ title, subtitle, image, url }) {
   context.fillStyle = PAPER;
   context.font = '700 64px "Shippori Mincho B1", serif';
   const titleLines = wrap(context, title, WIDTH - 180, 2);
-  titleLines.forEach((line, index) => context.fillText(line, 90, 900 + index * 78));
+  titleLines.forEach((line, index) => context.fillText(line, 90, 800 + index * 76));
   context.fillStyle = MUTED;
   context.font = '500 36px "Zen Kaku Gothic New", sans-serif';
-  if (subtitle) context.fillText(wrap(context, subtitle, WIDTH - 180, 1)[0] || "", 90, 900 + titleLines.length * 78 + 14);
+  if (subtitle) context.fillText(wrap(context, subtitle, WIDTH - 180, 1)[0] || "", 90, 800 + titleLines.length * 76 + 16);
 
   if (qr) context.drawImage(qr, 90, HEIGHT - 90 - 200, 200, 200);
   context.fillStyle = PAPER;
