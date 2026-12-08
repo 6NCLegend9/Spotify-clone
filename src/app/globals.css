@@ -347,6 +347,15 @@ select:-webkit-autofill {
   bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
   z-index: 25;
 }
+/* The docked Jam button is a round icon so it covers less of the page; wide screens have room for its label. */
+.jam-fab-docked { justify-content: center; min-width: 2.75rem; padding-inline: 0 !important; width: 2.75rem; height: 2.75rem; }
+.jam-fab-docked .jam-fab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.jam-fab-live { position: absolute; top: 0.3rem; right: 0.3rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #3CC8D8; }
+@media (min-width: 1536px) {
+  .jam-fab-docked { width: auto; padding-inline: 0.875rem !important; }
+  .jam-fab-docked .jam-fab-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .jam-fab-docked .jam-fab-live { display: none; }
+}
 
 @media (min-width: 640px) and (max-width: 767px) {
   .phone-wide-only-flex { display: flex !important; }

@@ -216,7 +216,7 @@ export default function JamController() {
       onPointerMove={updateFabDrag}
       onPointerUp={endFabDrag}
       onPointerCancel={endFabDrag}
-      aria-label="Open HeyKasa Jam"
+      aria-label={inRoom && jam.code ? `Open HeyKasa Jam, in room ${jam.code}` : "Open HeyKasa Jam"}
       title={fullScreen ? "Drag to move · tap to open Jam" : "Open HeyKasa Jam"}
       style={fullScreen && fabPos ? { left: fabPos.x, top: fabPos.y, right: "auto" } : undefined}
       className={`${
@@ -226,7 +226,8 @@ export default function JamController() {
       } jam-fab ${fullScreen ? "non-phone-only-inline-flex" : "inline-flex"} min-h-11 items-center gap-2 rounded-full border border-[#0E7385]/40 bg-[#0C1C38]/95 px-3.5 py-2 text-sm font-semibold text-[#3CC8D8] shadow-glow backdrop-blur ${dragging ? "" : "transition hover:border-[#0E7385]"}`}
     >
       <FiRadio size="1em" aria-hidden="true" />
-      {inRoom && jam.code ? `Jam · ${jam.code}` : "Jam"}
+      <span className="jam-fab-label">{inRoom && jam.code ? `Jam · ${jam.code}` : "Jam"}</span>
+      {inRoom && <span className="jam-fab-live" aria-hidden="true" />}
     </button>
   );
 
