@@ -3,11 +3,11 @@ package app.haykasa.android;
 import java.net.URI;
 
 final class MediaPolicy {
-    static final String ORIGIN = "https://haykasa.vercel.app";
+    static final String ORIGIN = "https://heykasa.vercel.app";
     static boolean isWebsite(String value) {
         try {
             URI u = new URI(value);
-            return "https".equals(u.getScheme()) && "haykasa.vercel.app".equals(u.getHost())
+            return "https".equals(u.getScheme()) && "heykasa.vercel.app".equals(u.getHost())
                 && u.getPort() == -1 && u.getUserInfo() == null;
         } catch (Exception ignored) { return false; }
     }

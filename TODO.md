@@ -1,6 +1,6 @@
 # HayKasa — QA Audit & Refactor Log
 
-Audited: 2026-09-05. Live: haykasa.vercel.app. Stack: Next.js 15 (App Router), JS, Redux, Tailwind.
+Audited: 2026-09-05. Live: heykasa.vercel.app. Stack: Next.js 15 (App Router), JS, Redux, Tailwind.
 Playback is YouTube IFrame based (see notes). Viewports checked: 1440, 768, 375.
 
 > SAFETY: The **"Permanently Delete My Data"** handler is never triggered during testing —

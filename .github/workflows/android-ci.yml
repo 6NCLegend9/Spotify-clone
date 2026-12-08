@@ -307,7 +307,7 @@ jobs:
         run: npm run build
         env:
           DISABLE_PWA: "1"
-          NEXTAUTH_URL: https://haykasa.vercel.app
+          NEXTAUTH_URL: https://heykasa.vercel.app
           NEXTAUTH_SECRET: isolated-emulator-guest-session
           JWT_SECRET: isolated-emulator-guest-session
       - name: Enable emulator hardware acceleration

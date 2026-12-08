@@ -31,7 +31,7 @@ if (compareReleaseVersions(minimum, requested) > 0) {
 }
 
 const manifestBase = String(
-  process.env.HEYKASA_DESKTOP_CURRENT_MANIFEST_URL || "https://haykasa.vercel.app/api/desktop/manifest",
+  process.env.HEYKASA_DESKTOP_CURRENT_MANIFEST_URL || "https://heykasa.vercel.app/api/desktop/manifest",
 ).trim();
 const manifestUrl = new URL(manifestBase);
 manifestUrl.searchParams.set("channel", channel);

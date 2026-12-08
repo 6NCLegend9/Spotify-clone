@@ -91,14 +91,14 @@ android {
             versionNameSuffix '-debug'
             buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'true'
             buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
-            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://haykasa.vercel.app/"'
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://heykasa.vercel.app/"'
             if (qaKeystorePath) signingConfig signingConfigs.qa
         }
         release {
             minifyEnabled false
             buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'false'
             buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'false'
-            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://haykasa.vercel.app/"'
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://heykasa.vercel.app/"'
             if (configureReleaseSigning) signingConfig signingConfigs.release
         }
         qaRelease {
@@ -108,7 +108,7 @@ android {
             versionNameSuffix '-qa'
             buildConfigField 'boolean', 'QA_UPDATE_CHANNEL', 'true'
             buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
-            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://haykasa.vercel.app/"'
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://heykasa.vercel.app/"'
             if (qaKeystorePath) signingConfig signingConfigs.qa
         }
         sideloadRelease {
@@ -116,7 +116,7 @@ android {
             matchingFallbacks = ['release']
             signingConfig null
             buildConfigField 'boolean', 'SIDELOAD_UPDATES', 'true'
-            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://haykasa.vercel.app/"'
+            buildConfigField 'String', 'UPDATE_BASE_URL', '"https://heykasa.vercel.app/"'
             if (websiteKeystorePath) signingConfig signingConfigs.website
         }
         websiteQaRelease {

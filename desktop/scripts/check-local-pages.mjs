@@ -47,7 +47,7 @@ test("failed offline recovery cannot recursively navigate or race another recove
     scheduleOfflineRetry: () => { retriesScheduled++; }, logger: { error() {} } });
   vm.runInContext(source.slice(from, to), context);
   let calls = 0;
-  let currentUrl = "https://haykasa.vercel.app/";
+  let currentUrl = "https://heykasa.vercel.app/";
   const window = { isDestroyed: () => false, webContents: { getURL: () => currentUrl }, loadURL: async url => {
     assert.equal(url, localPageUrl("offline.html"));
     if (++calls > 2) throw new Error("unbounded navigation");
@@ -63,7 +63,7 @@ test("failed offline recovery cannot recursively navigate or race another recove
   currentUrl = localPageUrl("offline.html");
   await context.showOfflineScreen(window);
   assert.equal(calls, 2, "An offline screen already on display is not reloaded");
-  currentUrl = "https://haykasa.vercel.app/"; // A manual Retry that failed must not leave a blank window.
+  currentUrl = "https://heykasa.vercel.app/"; // A manual Retry that failed must not leave a blank window.
   await context.showOfflineScreen(window);
   assert.equal(calls, 3);
 });

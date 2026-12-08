@@ -17,7 +17,7 @@ HeyKasa Desktop.exe
   │
   ├─ context-isolated preload API
   │
-  └─ https://haykasa.vercel.app
+  └─ https://heykasa.vercel.app
       └─ normal HeyKasa Next.js application
 ```
 
@@ -25,7 +25,7 @@ The desktop bundle does not contain database credentials, GitHub credentials, Wi
 
 ## Security boundary
 
-Production renderer: `https://haykasa.vercel.app`
+Production renderer: `https://heykasa.vercel.app`
 
 Electron enforces:
 
@@ -89,9 +89,9 @@ Native Electron changes use a compatibility API backed by public GitHub Releases
 ```text
 Installed HeyKasa Desktop
         |
-        +--> https://haykasa.vercel.app/api/desktop/manifest
+        +--> https://heykasa.vercel.app/api/desktop/manifest
         |
-        +--> https://haykasa.vercel.app/api/desktop/update/<channel>/latest.yml
+        +--> https://heykasa.vercel.app/api/desktop/update/<channel>/latest.yml
         |          |
         |          +--> validated public GitHub Release asset
         |

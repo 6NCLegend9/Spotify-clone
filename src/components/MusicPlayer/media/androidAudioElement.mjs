@@ -20,7 +20,7 @@ function setProcessingSupport(id, supported, measured = false) {
     if (previous !== getAndroidAudioProcessingSupport() || previousLoudness !== getAndroidMeasuredLoudnessSupport()) for (const callback of processingSubscribers) callback();
 }
 export function hasAndroidAudioBridge() {
-  return globalThis.location?.origin === "https://haykasa.vercel.app"
+  return ["https://heykasa.vercel.app", "https://haykasa.vercel.app"].includes(globalThis.location?.origin)
     && typeof globalThis.window?.HayKasaAndroidMedia?.postMessage === "function";
 }
 export function createAndroidAudioElement(title = "") {

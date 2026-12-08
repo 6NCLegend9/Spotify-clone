@@ -32,7 +32,7 @@ const entries = Object.fromEntries(Object.entries({ bell: 'components/UpdatesBel
 const results = [];
 let browser;
 async function setup(page, kind, android = false) {
-  const fixtureUrl = (android ? "https://haykasa.vercel.app" : "http://127.0.0.1:3000") + "/__notification-privacy-qa";
+  const fixtureUrl = (android ? "https://heykasa.vercel.app" : "http://127.0.0.1:3000") + "/__notification-privacy-qa";
   await page.route('**/*', route => route.request().url() === fixtureUrl
     ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' }) : route.abort());
   await serveAppFonts(page);
@@ -113,7 +113,7 @@ async function setup(page, kind, android = false) {
         }
       };
       const audio = require(entries.androidAudio).createAndroidAudioElement('Synthetic settings capability');
-      audio.src = 'https://haykasa.vercel.app/v1/assets/00000000000000000000000000000000';
+      audio.src = 'https://heykasa.vercel.app/v1/assets/00000000000000000000000000000000';
       audio.load();
       window.qaNativeAudio = audio;
     };

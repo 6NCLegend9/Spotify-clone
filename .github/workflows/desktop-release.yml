@@ -409,7 +409,7 @@ jobs:
         env:
           HEYKASA_DESKTOP_RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
           HEYKASA_DESKTOP_RELEASE_MANIFEST: release/release-manifest.json
-          HEYKASA_DESKTOP_PRODUCTION_URL: https://haykasa.vercel.app
+          HEYKASA_DESKTOP_PRODUCTION_URL: https://heykasa.vercel.app
         run: node scripts/verify-desktop-production-release.mjs
       - name: Release summary
         shell: bash

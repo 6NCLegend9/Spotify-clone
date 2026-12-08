@@ -51,7 +51,7 @@ HTTPS trust and the public website origin.
 Remove
 the ADB reverse mapping and stop the server after the test.
 
-Android 6.0+ app containing the production mobile interface and a native Media3 audio service. The website supplies accounts, playlists, search, and the authenticated media resolver. The Android service owns successfully resolved source audio, audio focus, headphone disconnection, media notifications and lock-screen play/pause/seek. The bridge only accepts messages from the main frame of `https://haykasa.vercel.app`, and the service accepts only that origin's signed `/v1/assets/<id>` source URLs. Cookies and signed source URLs are not logged or written to app preferences. Android backs up neither app data nor sessions.
+Android 6.0+ app containing the production mobile interface and a native Media3 audio service. The website supplies accounts, playlists, search, and the authenticated media resolver. The Android service owns successfully resolved source audio, audio focus, headphone disconnection, media notifications and lock-screen play/pause/seek. The bridge only accepts messages from the main frame of `https://heykasa.vercel.app`, and the service accepts only that origin's signed `/v1/assets/<id>` source URLs. Cookies and signed source URLs are not logged or written to app preferences. Android backs up neither app data nor sessions.
 
 ## Background playback dependency
 
@@ -132,7 +132,7 @@ Native cue changes release the prior asset and ignore stale preparation/renewal 
 
 Version 1.0.1 also prevents a startup fade from cancelling a manual Skip, permits the trusted WebView's asynchronous track playback, and stops repeated recovery attempts when YouTube rejects player verification. A renderer exit releases abandoned native players and offers a native Retry action that creates a new WebView. Route Back uses the web router when available so returning Home keeps the active playback document connected.
 
-Downloading the standard APK from a localhost website does not point the installed app at localhost: its trusted website and media origin remain `https://haykasa.vercel.app`. Both deployed web changes and the new APK are needed to exercise all these fixes. Eligible signed-in source queues support native notification Next/Previous; other queues still use the in-app controls.
+Downloading the standard APK from a localhost website does not point the installed app at localhost: its trusted website and media origin remain `https://heykasa.vercel.app`. Both deployed web changes and the new APK are needed to exercise all these fixes. Eligible signed-in source queues support native notification Next/Previous; other queues still use the in-app controls.
 
 ## PR35 follow-up repairs
 

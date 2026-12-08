@@ -8,7 +8,7 @@
 [![Android Preview](https://img.shields.io/badge/Android-Preview-3DDC84?logo=android&logoColor=white)](./android/README.md)
 [![CI](https://github.com/6NCLegend9/Spotify-clone/actions/workflows/ci.yml/badge.svg)](https://github.com/6NCLegend9/Spotify-clone/actions/workflows/ci.yml)
 
-[Open HeyKasa](https://haykasa.vercel.app) · [Downloads and releases](https://github.com/6NCLegend9/Spotify-clone/releases) · [Quick start](#quick-start) · [Architecture](#architecture) · [Documentation](#documentation) · [Contributing](#contributing)
+[Open HeyKasa](https://heykasa.vercel.app) · [Downloads and releases](https://github.com/6NCLegend9/Spotify-clone/releases) · [Quick start](#quick-start) · [Architecture](#architecture) · [Documentation](#documentation) · [Contributing](#contributing)
 
 ![HeyKasa banner](./public/brand/haykasa-banner.png)
 
@@ -174,7 +174,7 @@ flowchart LR
 - **UI and state:** App Router pages and React components consume APIs; Redux holds player/queue state, with local snapshots for recovery. MongoDB holds account-owned libraries and activity.
 - **Playback:** the shared controller selects the embedded provider or resolves a source asset through `/api/media/resolve`. The media service prepares complete files and issues signed delivery URLs. Current completed-file delivery is not streaming during extraction.
 - **Android boundary:** trusted-origin WebView messages reach `MainActivity`, the ordered bridge, and `PlaybackService`. The service separates play intent, command acknowledgements, and observed playback. Older APKs retain a legacy path; they do not gain native capabilities through a website update.
-- **Desktop boundary:** a sandboxed renderer uses a restricted preload API for native controls. Packaged builds load `https://haykasa.vercel.app`; development overrides are restricted to loopback origins.
+- **Desktop boundary:** a sandboxed renderer uses a restricted preload API for native controls. Packaged builds load `https://heykasa.vercel.app`; development overrides are restricted to loopback origins.
 - **Trust and storage:** APIs validate sessions, origins, and ownership. Job/receipt secrets remain server-side; expiring delivery URLs are private bearer capabilities. Jam publishes authorized signed events.
 
 The source-access feasibility gate must pass before source playback is activated or the working fallback is removed. The [migration map](./docs/qa/ytdlp-migration/README.md) traces affected catalog, player, native, API, persistence, and security components.

@@ -1,5 +1,6 @@
 import {
   LOCAL_APP_ORIGINS,
+  PREVIOUS_SITE_URL,
   PRODUCTION_SITE_URL,
   isLocalAppOrigin,
   normalizeAppOrigin,
@@ -13,7 +14,7 @@ function configuredLocalOrigins(env) {
 
 export function trustedAppOrigins(env = process.env) {
   if (env.NODE_ENV === "production") {
-    return new Set([PRODUCTION_SITE_URL]);
+    return new Set([PRODUCTION_SITE_URL, PREVIOUS_SITE_URL]);
   }
 
   return new Set([

@@ -17,6 +17,7 @@ const IPC_TIMEOUT_MS = 5000;
 const MAX_FRAME_BYTES = 1024 * 1024;
 const MAX_WS_MESSAGE_BYTES = 128 * 1024;
 const WEB_ORIGINS = new Set([
+  "https://heykasa.vercel.app",
   "https://haykasa.vercel.app",
   "http://localhost:3000",
   "http://localhost:3001",

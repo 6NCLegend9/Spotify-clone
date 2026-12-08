@@ -111,8 +111,8 @@ let updaterCode = fs.readFileSync(new URL("../src/updater.mjs", import.meta.url)
   .replace("export class DesktopUpdater", "globalThis.DesktopUpdater = class DesktopUpdater");
 const sandbox = {
   updaterPackage: { autoUpdater: engine }, DESKTOP_API_VERSION: 1, DESKTOP_BUILD_CHANNEL: "stable",
-  UPDATE_FEED_BASE_URL: "https://haykasa.vercel.app/api/desktop/update",
-  UPDATE_MANIFEST_URL: "https://haykasa.vercel.app/api/desktop/manifest", UPDATE_PREFLIGHT_TIMEOUT_MS: 1000,
+  UPDATE_FEED_BASE_URL: "https://heykasa.vercel.app/api/desktop/update",
+  UPDATE_MANIFEST_URL: "https://heykasa.vercel.app/api/desktop/manifest", UPDATE_PREFLIGHT_TIMEOUT_MS: 1000,
   UPDATE_CHECK_INTERVAL_MS: 1000, UPDATE_INITIAL_DELAY_JITTER_MS: 0, UPDATE_INITIAL_DELAY_MIN_MS: 0,
   effectiveUpdateChannel: () => "stable", installationEligibleForRollout,
   compareReleaseVersions, versionOlderThan, URL, AbortSignal, process: { env: {} },
@@ -160,7 +160,7 @@ const updater = new sandbox.DesktopUpdater({
 native.updater = updater;
 await updater.checkNow();
 assert.equal(checkCount, 1);
-assert.equal(feed.url, "https://haykasa.vercel.app/api/desktop/update/stable");
+assert.equal(feed.url, "https://heykasa.vercel.app/api/desktop/update/stable");
 assert.deepEqual(statuses, ["checking", "available", "downloading", "ready"]);
 assert.equal(engine.autoDownload, true); assert.equal(engine.autoInstallOnAppQuit, true);
 assert.equal(updater.getStatus().version, automatic.version);

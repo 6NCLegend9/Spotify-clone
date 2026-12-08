@@ -7,7 +7,7 @@ This bridge is a development-only migration aid for testing the web app on local
 1. Install Node.js 20 or newer if it is not already installed.
 2. Open Discord Desktop and sign in.
 3. Double-click `start-windows.bat` and leave the window running.
-4. Open `https://haykasa.vercel.app`, enable **Discord listening activity**, and play a song.
+4. Open `https://heykasa.vercel.app`, enable **Discord listening activity**, and play a song.
 
 The website connects only to `ws://127.0.0.1:64650`. The bridge then connects to Discord's native `discord-ipc-0` through `discord-ipc-9` pipe and sends `SET_ACTIVITY`.
 

@@ -14,7 +14,7 @@ function browserLaunchHarness() {
   const context = vm.createContext({
     ...auth, Error, authAttempt: null, authStatus: { state: "idle" },
     runtimeFeature: () => true, app: { isPackaged: true },
-    appUrl: "https://haykasa.vercel.app", isSafeDesktopOpenUrl: () => true,
+    appUrl: "https://heykasa.vercel.app", isSafeDesktopOpenUrl: () => true,
     setAuthStatus: (state, detail) => (context.authStatus = { state, detail }),
     shell: { openExternal: () => new Promise((resolve, reject) => launches.push({ resolve, reject })) },
   });
@@ -58,7 +58,7 @@ function harness({ navigationFails = false, exchangeFails = false, exchangeHangs
   const context = vm.createContext({
     ...auth, URL, Error,
     authAttempt: attempt, runtimeFeature: () => true,
-    appUrl: "https://haykasa.vercel.app", logger: { error() {}, warn() {} },
+    appUrl: "https://heykasa.vercel.app", logger: { error() {}, warn() {} },
     AbortSignal: { timeout: milliseconds => { deadline = milliseconds; return controller.signal; } },
     setAuthStatus: state => states.push(state), focusMainWindow() {},
     mainWindow: { isDestroyed: () => false, loadURL: async () => { if (navigationFails) throw new Error("network unavailable"); } },

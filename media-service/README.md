@@ -15,7 +15,7 @@ Build with `docker build -t haykasa-media media-service`. Run one instance with 
 - `MEDIA_API_KEY`: a random secret of at least 32 characters, shared with Next.js `MEDIA_SERVICE_API_KEY`.
 - `MEDIA_LEASE_SECRET`: a separate random signing secret of at least 32 characters.
 - `MEDIA_PUBLIC_ORIGIN`: the public HTTPS service origin; HTTP loopback is allowed for local development.
-- `MEDIA_ALLOWED_ORIGINS`: comma-separated renderer origins, including `https://haykasa.vercel.app` and any explicitly permitted preview origin.
+- `MEDIA_ALLOWED_ORIGINS`: comma-separated renderer origins, including `https://heykasa.vercel.app` and any explicitly permitted preview origin.
 - `MEDIA_JS_RUNTIME`: defaults to `node:/usr/local/bin/node`.
 
 Set `MEDIA_SERVICE_URL` to the public origin in Next.js and configure its API credential and `MEDIA_RECEIPT_SECRET`. Rebuild Next.js when changing the service origin so CSP includes it. Keep service credentials out of public environment variables, images, logs, and Git. Inherit an operator-configured HTTP proxy and trusted CA if required; do not disable TLS checks. Disable proxy/access-log recording of query strings: asset URLs contain expiring bearer leases.

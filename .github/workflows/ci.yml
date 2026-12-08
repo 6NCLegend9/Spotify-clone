@@ -53,6 +53,8 @@ jobs:
         run: node --test scripts/check-status-pages.mjs
       - name: Verify sleep timer, library folders and share cards
         run: node --test scripts/check-quick-wins.mjs
+      - name: Rename redirect
+        run: node --test scripts/check-rename-redirect.mjs
       - run: node docs/qa/integration-conflicts/check.cjs
       - name: Verify persistent Jam queue occurrences
         run: node --test scripts/check-jam-persistence.mjs

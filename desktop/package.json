@@ -95,7 +95,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://haykasa.vercel.app/api/desktop/update/stable"
+        "url": "https://heykasa.vercel.app/api/desktop/update/stable"
       }
     ],
     "electronFuses": {

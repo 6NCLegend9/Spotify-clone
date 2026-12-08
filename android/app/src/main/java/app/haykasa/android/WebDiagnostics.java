@@ -10,7 +10,7 @@ final class WebDiagnostics {
             String host = new URI(source).getHost();
             if (host == null) return "other";
             host = host.toLowerCase(Locale.ROOT);
-            if (host.equals("haykasa.vercel.app")) return "app";
+            if (host.equals("heykasa.vercel.app")) return "app";
             if (host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtube-nocookie.com") || host.endsWith(".youtube-nocookie.com")) return "youtube";
             if (host.equals("googlevideo.com") || host.endsWith(".googlevideo.com")) return "media_delivery";
             if (host.equals("ytimg.com") || host.endsWith(".ytimg.com") || host.equals("gstatic.com") || host.endsWith(".gstatic.com")) return "provider_static";
