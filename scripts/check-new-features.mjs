@@ -138,3 +138,14 @@ test("search shows one card per artist, not Topic and VEVO copies", async () => 
   assert.deepEqual(kept.map((item) => item.id), ["a", "d"]);
   assert.deepEqual(withoutDuplicateArtistChannels([{ id: "b", title: "Adele - Topic" }, { id: "c", title: "AdeleVEVO" }]).map((item) => item.id), ["c"]);
 });
+
+test("suggestions skip TV clips, but a picked song with Scenes in the title still plays", async () => {
+  const { isTvClip, isMusicPlaybackCandidate } = await import("../src/utils/officialMusicSearch.mjs");
+  for (const title of ["Stop The Wedding | House M.D.", "Dr. House’s Most Savage Moments (Hugh Laurie Scenes)", "House Diagnosing the Impossible in Season 2"]) {
+    assert.equal(isTvClip({ title }), true, title);
+  }
+  for (const title of ["House Music Sunset Mix in the Desert", "Flux Pavilion - I Can't Stop", "Drake - Scenery (Official Audio)"]) {
+    assert.equal(isTvClip({ title }), false, title);
+  }
+  assert.equal(isMusicPlaybackCandidate({ title: "Billy Joel - Scenes from an Italian Restaurant" }), true);
+});

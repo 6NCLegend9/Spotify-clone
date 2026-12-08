@@ -50,6 +50,16 @@ const NON_MUSIC_TITLE_PATTERNS = [
   /\bhow\s+to\s+(?:make|play|sing|rap)\b/i,
 ];
 
+// TV and film clips. The backup search has no music-only filter, so a genre like
+// "house" can return House M.D. scenes. Only suggestions skip these; a song the
+// listener picked (say "Scenes from an Italian Restaurant") still plays.
+const TV_CLIP_PATTERNS = [
+  /\b(?:scenes|episodes?|full\s+movie)\b/i,
+  /\bseason\s+\d+\b/i,
+  /\bM\.\s?D\.(?=\s|$|\))/,
+];
+export const isTvClip = (result) => TV_CLIP_PATTERNS.some((pattern) => pattern.test(String(result?.title || result?.name || "")));
+
 // Discovery (search, radio, recommendations, artist pages) is stricter than
 // playback: a track the user saved or picked keeps playing, but autoplay and
 // result lists skip long mixes, loops, compilations and short clips unless the
@@ -130,6 +140,7 @@ export function isDiscoveryMusicCandidate(result, query = "") {
   const channel = String(result?.channel || result?.artist || "");
   const requested = String(query || "");
   if (NON_MUSIC_CHANNEL_PATTERN.test(channel)) return false;
+  if (isTvClip(result)) return false;
   const wantsLong = WANTS_LONG_FORM.test(requested);
   if (!wantsLong && LONG_FORM_TITLE_PATTERNS.some((pattern) => pattern.test(title))) return false;
   const seconds = Number(result?.duration);
