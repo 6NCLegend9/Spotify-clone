@@ -10,7 +10,7 @@ const ts = require(path.join(root, 'node_modules/typescript'));
 const output = path.resolve(process.env.HAYKASA_PLAYLIST_DETAIL_EVIDENCE || path.join(root, 'artifacts/playlist-detail'));
 fs.mkdirSync(output, { recursive: true });
 const sources = {}, styles = [];
-const external = new Set(['react', 'react-dom', 'next-auth/react', 'next/link', 'next/image', '@/assets/HayKasa-logo-removebg.png', 'next/navigation', 'react-redux', '@reduxjs/toolkit', 'lucide-react', 'react-hot-toast', '@/services/http', '@/services/dataAPI', '../Layout/AppShell']);
+const external = new Set(['react', 'react-dom', 'next-auth/react', 'next/link', 'next/image', '@/assets/HayKasa-logo-removebg.png', 'next/navigation', 'react-redux', '@reduxjs/toolkit', 'lucide-react', 'react-hot-toast', 'qrcode', '@/services/http', '@/services/dataAPI', '../Layout/AppShell']);
 function include(file) {
   const key = path.relative(root, file).replaceAll(path.sep, '/');
   if (sources[key]) return key;
@@ -116,6 +116,7 @@ async function setup(page, options = {}) {
       if (name === '../Layout/AppShell') return { useNav: () => ({ setShowNav: () => {} }) };
       if (name === 'lucide-react') return new Proxy({}, { get: () => props => React.createElement('svg', { ...props, width: '1em', height: '1em' }) });
       if (name === 'react-hot-toast') return { __esModule: true, default: toast, toast };
+      if (name === 'qrcode') return { toDataURL: async () => 'data:image/png;base64,' };
       if (name === '@/services/http') return { requestJson };
       if (name === '@/services/dataAPI') return { getFavourite: async () => copy(qaFavouriteIds), addFavourite: async body => {
         qaCalls.push({ url: '/api/favourite', method: 'POST', body: copy(body), owner: qaSession.data?.user?.id || 'guest' });
