@@ -48,7 +48,7 @@ export default function AndroidAppCard() {
         {status !== "loading" && !available ? <button type="button" onClick={() => setRetry(value => value + 1)} className="btn-ghost mt-3 min-h-11 px-4">Try again</button> : null}
         <Link href="/" className="btn-ghost mt-3 min-h-11 px-4">Use web app</Link>
         <details open={installationHelpOpen} onToggle={event => setInstallationHelpOpen(event.currentTarget.open)} className="mt-3 border-t border-white/10 pt-3 text-sm">
-          <summary className="flex min-h-11 cursor-pointer items-center font-medium">Samsung installation help</summary>
+          <summary className="disclosure flex min-h-11 cursor-pointer items-center font-medium">Samsung installation help</summary>
           <div className="space-y-3 pt-2 leading-6 text-[#9aa8b5]">
             <p>“Unknown app blocked” is a Samsung phone setting, shown before HeyKasa can run. This preview is not installed through the Play Store or Galaxy Store. Signing an APK does not bypass Auto Blocker.</p>
             <p>You can keep your current phone protections and choose <strong className="text-gray-100">Use web app</strong> instead.</p>

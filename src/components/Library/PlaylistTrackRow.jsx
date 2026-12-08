@@ -90,8 +90,7 @@ function PlaylistTrackRow({
           {unavailable && cleanTitle(track.unavailableReason) && <span className="mt-1 block truncate text-xs text-gray-400">{cleanTitle(track.unavailableReason)}</span>}
         </div>
       </div>
-      <span className="hidden truncate text-xs text-gray-400 md:block">-</span>
-      <span className="hidden text-xs text-gray-400 lg:block">{formatAddedDate(track.addedAt)}</span>
+      <span className="text-xs text-gray-400">{formatAddedDate(track.addedAt)}</span>
       <span data-track-duration title={Number(track.duration) > 0 ? "Song duration" : "Duration unavailable"} className="text-right text-xs tabular-nums text-gray-400">{formatDuration(track.duration)}</span>
       <div className="flex items-center justify-end gap-1">
         <AddToQueueButton

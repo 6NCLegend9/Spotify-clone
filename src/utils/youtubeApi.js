@@ -464,6 +464,8 @@ function mapLockupView(view, type) {
   const channel = cleanTitle(rows?.[0]?.metadataParts?.[0]?.text?.content || "", "YouTube");
   const image =
     view?.contentImage?.thumbnailViewModel?.image?.sources ||
+    // Playlists show a stack of covers; the front one is the playlist's picture.
+    view?.contentImage?.collectionThumbnailViewModel?.primaryThumbnail?.thumbnailViewModel?.image?.sources ||
     view?.contentImage?.image?.sources;
   const mapped = {
     snippet: {

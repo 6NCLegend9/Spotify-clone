@@ -4,7 +4,9 @@ import { useState } from "react";
 import HomeHeader from "./HomeHeader";
 import QuickAccessGrid from "./QuickAccessGrid";
 import { MixRail, TrackRail } from "./HomeRail";
+import Link from "next/link";
 import EmptyState from "@/components/EmptyState";
+import FeatureIcon from "@/components/FeatureIcon";
 import UserMessage from "@/components/UserMessage";
 import { HomeFeedSkeleton } from "@/components/Skeleton";
 import useHomeFeed from "@/hooks/useHomeFeed";
@@ -56,6 +58,15 @@ export default function Home() {
               <p className="mb-5 max-w-3xl text-sm text-[var(--teal)]">
                 {basis === "taste" ? "Songs and playlists inspired by your genres and favorite artists." : basis === "activity" ? "Inspired by your recent searches and listening." : "Popular songs and playlists to get you started."}
               </p>
+              {status === "authenticated" && (
+                <Link href="/kasa-mix" className="mb-6 flex max-w-xl items-center gap-4 rounded-xl bg-white/[0.06] p-3 pr-5 transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
+                  <span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-[#071328] text-[#3CC8D8]"><FeatureIcon name="kasa-mix" size={34} /></span>
+                  <span className="min-w-0">
+                    <span className="block font-bold text-white">Your Kasa Mix</span>
+                    <span className="block text-sm text-[var(--muted)]">Songs you love and new ones, picked for you today.</span>
+                  </span>
+                </Link>
+              )}
               <ThisDayOnKasa videos={content.anniversary} />
               <TrackRail title={personalized ? "Songs for your taste" : "Songs to start with"} videos={content.forYou.mainTracks} />
               {!songsOnly && <MixRail title={personalized ? "Playlists for your taste" : "Popular playlists"} mixes={playlistMixes(content.forYou.playlists)} />}

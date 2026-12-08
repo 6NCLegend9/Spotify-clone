@@ -44,7 +44,7 @@ function AccountFeedbackPreferences({ scope }) {
   }, [kind, open, revision, isCurrent]);
 
   return <details className="border-y border-[var(--hairline)] py-5" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary className="min-h-12 cursor-pointer py-3 text-base font-semibold">Hidden and snoozed tracks</summary>
+    <summary className="disclosure min-h-12 cursor-pointer py-3 text-base font-semibold">Hidden and snoozed tracks</summary>
     <div role="tablist" aria-label="Recommendation preferences" className="flex flex-wrap gap-2 py-3">
       {[["notInterested", "Hidden"], ["snoozedTracks", "Snoozed"]].map(([value, label]) =>
         <button key={value} id={`feedback-${value}`} type="button" role="tab" aria-selected={kind === value} aria-controls="feedback-tracks"

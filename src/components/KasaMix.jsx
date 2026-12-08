@@ -11,6 +11,7 @@ import useAccountScope from "@/hooks/useAccountScope";
 import { updateSetting } from "@/redux/features/settingsSlice";
 import { requestJson } from "@/services/http";
 import { getFavouriteLibrary, hydrateYouTubeTracks } from "@/services/libraryApi";
+import { MAX_DISCOVERY_SEEN } from "@/utils/homeDiscovery.mjs";
 import { buildKasaMix, mixArtistChoices } from "@/utils/kasaMix.mjs";
 import { playHomeTracks } from "@/utils/playHome";
 import { cleanArtist, cleanTitle } from "@/utils/text";
@@ -28,6 +29,22 @@ function readFreshPicks(owner) {
 }
 function saveFreshPicks(owner, tracks, seed) {
   try { localStorage.setItem(FRESH_KEY, JSON.stringify({ owner, day: today(), seed, tracks: tracks.slice(0, 200) })); } catch { /* storage full or blocked: the mix still works, it just isn't kept */ }
+}
+
+// One recommendations reply holds about 24 new songs, fewer than "More new music" or a
+// 100-song mix needs, so ask again (skipping the ones already picked) up to twice.
+const FRESH_TARGET = 75;
+async function loadFreshPicks() {
+  const picks = new Map();
+  for (let round = 0; round < 3 && picks.size < FRESH_TARGET; round += 1) {
+    const seen = [...picks.keys()].slice(-MAX_DISCOVERY_SEEN).join(",");
+    const reply = await requestJson(`/api/recommendations${seen ? `?seen=${encodeURIComponent(seen)}` : ""}`);
+    const sections = reply?.sections || {};
+    const before = picks.size;
+    for (const track of [...(sections.forYou?.tracks || []), ...(sections.explore?.tracks || [])]) if (track?.id && !picks.has(track.id)) picks.set(track.id, track);
+    if (picks.size === before) break;
+  }
+  return [...picks.values()];
 }
 
 const BLENDS = [["familiar", "More of what you know"], ["balanced", "Balanced"], ["new", "More new music"]];
@@ -57,15 +74,13 @@ function AccountMix({ scope }) {
     void (async () => {
       try {
         const saved = refresh ? null : readFreshPicks(scope.owner);
-        const [library, history, recommended] = await Promise.all([
+        const [library, history, fresh] = await Promise.all([
           getFavouriteLibrary().catch(() => ({ favourites: [] })),
           requestJson("/api/history").catch(() => ({ data: [] })),
-          saved ? null : requestJson("/api/recommendations"),
+          saved ? saved.tracks : loadFreshPicks(),
         ]);
         const liked = await hydrateYouTubeTracks(library.favourites.slice(-150)).catch(() => []);
         if (!active || !scope.isCurrent()) return;
-        const sections = recommended?.sections || {};
-        const fresh = saved?.tracks || [...(sections.forYou?.tracks || []), ...(sections.explore?.tracks || [])];
         const seed = saved?.seed || `${today()}:${refresh ? Date.now() : 0}`;
         if (!saved) saveFreshPicks(scope.owner, fresh, seed);
         setSources({

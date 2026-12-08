@@ -60,6 +60,7 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [alsoPlay, setAlsoPlay] = useState([]);
   const [sections, setSections] = useState(null);
+  const [durationTracks, setDurationTracks] = useState([]);
   const [sectionsLoading, setSectionsLoading] = useState(true);
   const [sectionsError, setSectionsError] = useState(null);
   const [sectionsRetryKey, setSectionsRetryKey] = useState(0);
@@ -222,9 +223,23 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
 
   const title = artist.title || initialName || "Artist";
   const displayTitle = cleanTitle(title, "Artist");
+
+  // Music shelves often omit song lengths; look up only the missing ones (one cheap request).
+  useEffect(() => {
+    const missing = (Array.isArray(sections?.popularTracks) ? sections.popularTracks : [])
+      .filter(track => track?.id && !(Number(track.duration) > 0)).map(track => track.id);
+    if (!missing.length) return undefined;
+    let active = true;
+    hydrateYouTubeTracks(missing).then(found => { if (active) setDurationTracks(found); }).catch(() => {});
+    return () => { active = false; };
+  }, [sections]);
+
+  useEffect(() => {
+    if (displayTitle && displayTitle !== "Artist") document.title = `${displayTitle} | HeyKasa`;
+  }, [displayTitle]);
   const playbackContext = { type: "artist", id: String(artist.id || artistId), name: title };
   const alsoPlayVisible = alsoPlay.filter((video) => video?.id && !tracks.some((track) => track.id === video.id));
-  const popularTracks = withKnownDurations(Array.isArray(sections?.popularTracks) ? sections.popularTracks : [], tracks);
+  const popularTracks = withKnownDurations(Array.isArray(sections?.popularTracks) ? sections.popularTracks : [], [...tracks, ...durationTracks]);
   const releases = (Array.isArray(sections?.releases) ? sections.releases : []).filter(release => musicReleaseHref(release?.id));
   const playlists = Array.isArray(sections?.playlists) ? sections.playlists : [];
   const musicVideos = withKnownDurations(Array.isArray(sections?.musicVideos) ? sections.musicVideos : [], [...tracks, ...popularTracks]);

@@ -87,6 +87,20 @@ function artistIdentity(value) {
     .replace(/\s+/g, "");
 }
 
+// Search often returns one artist three times: "Drake", "Drake - Topic" and "DrakeVEVO".
+// Keep one card per artist, preferring the plain channel, then VEVO, then Topic.
+export function withoutDuplicateArtistChannels(results) {
+  const rank = (item) => /[-–—]\s*Topic\s*$/i.test(item?.title || "") ? 1 : /vevo$/i.test(item?.title || "") ? 2 : 3;
+  const best = new Map();
+  for (const item of Array.isArray(results) ? results : []) {
+    const key = artistIdentity(item?.title || "") || item?.id;
+    const current = best.get(key);
+    if (!current || rank(item) > rank(current)) best.set(key, item);
+  }
+  const kept = new Set(best.values());
+  return (Array.isArray(results) ? results : []).filter((item) => kept.has(item));
+}
+
 export function preferredArtistChannel(results, name) {
   const choices = artistChannelChoices(results, "");
   const identity = artistIdentity(name);

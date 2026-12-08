@@ -105,6 +105,8 @@ function discordStatusCopy(status, transport) {
 function DiscordPresenceHint({ transport }) {
   const [status, setStatus] = useState(getDiscordPresenceStatus);
   useEffect(() => subscribeDiscordPresenceStatus(setStatus), []);
+  // The toggle above already says Discord needs the Windows app; don't say it twice.
+  if (transport === "unavailable") return null;
   return (
     <p className="mt-3 text-xs leading-5 text-[#9aa8b5]">
       {transport === "checking" ? "Checking Discord connection…" : discordStatusCopy(status, transport)}
@@ -414,7 +416,8 @@ function AccountSettings({ scope }) {
             disabled={settings.fadeEnabled === false}
             aria-valuetext={`${Number(settings.fadeSeconds ?? 0.8).toFixed(1)} seconds`}
             onChange={(event) => set("fadeSeconds", Number(event.target.value))}
-            className="mt-3 h-8 w-full accent-[#0E7385] disabled:opacity-40"
+            style={{ "--fill": `${((Number(settings.fadeSeconds ?? 0.8) - 0.2) / 11.8) * 100}%` }}
+            className="kasa-range mt-3 h-8 w-full accent-[#0E7385] disabled:opacity-40"
           />
         </label>
         <div className="mt-6 border-t border-white/10 pt-5">

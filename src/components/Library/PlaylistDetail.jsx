@@ -173,8 +173,9 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
     const initialTracks = isLiked
       ? validYouTubeIds(next.favourites).reverse().map(id => ({
         ...(metadata.find(track => track.id === id && !track.metadataPending) || {
-          title: "Song details unavailable", channel: "", thumbnail: "",
-          unavailable: true, metadataPending: true, unavailableReason: "Retry loading song details",
+          // Shown only while details load; a failed load relabels these rows below.
+          title: "Loading song…", channel: "", thumbnail: "",
+          unavailable: true, metadataPending: true, unavailableReason: "Loading details",
         }), id, duration: metadata.find(track => track.id === id)?.duration || next.favouriteDurations?.[id] || 0,
         addedAt: valueFromDateMap(next.favouriteAddedAt, id),
       }))
@@ -201,6 +202,10 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
       writeNavCache(cacheKey, { collection: next, tracks: items });
     }).catch(failure => {
       if (!scope.isCurrentView() || token !== syncVersion.current) return;
+      const failed = tracksRef.current.map(track => track.metadataPending
+        ? { ...track, title: "Song details unavailable", unavailableReason: "Retry loading song details" } : track);
+      tracksRef.current = failed;
+      setTracks(failed);
       setMetadataError(toUserError(failure, { title: "Song details unavailable", message: "Your saved songs are still here. Retry to load their details and playback controls." }));
     }).finally(() => {
       if (scope.isCurrentView() && token === syncVersion.current) setMetadataLoading(false);
@@ -577,7 +582,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
             {!isLiked && canEditTracks && tracks.length > 1 && <p className="mb-3 text-xs text-[var(--muted)]">{canReorder ? "Drag songs or use Move up / Move down in a song’s menu to change the order." : "Choose Custom order and clear search to move songs."}</p>}
             <section className="collection-tracks" aria-label={`${title} tracks`} aria-busy={saving}>
               {tracks.length > 0 && <div className="playlist-track-heading grid items-center gap-2 border-b border-white/10 px-2 pb-2 text-xs uppercase text-gray-400">
-                <span className="text-center">#</span><span>Title &amp; artist</span><span className="hidden md:block">Album</span><span className="hidden lg:block">Date added</span><span className="mx-auto hidden md:inline"><FiClock size="1em" aria-hidden="true" className="inline" /><span className="sr-only">Duration</span></span><span />
+                <span className="text-center">#</span><span>Title &amp; artist</span><span>Date added</span><span className="mx-auto"><FiClock size="1em" aria-hidden="true" className="inline" /><span className="sr-only">Duration</span></span><span />
               </div>}
               <VirtualizedPlaylistTrackList
                 tracks={filteredTracks}

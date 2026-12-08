@@ -10,7 +10,7 @@ import { Play as BsPlayFill } from "lucide-react";
 import MediaImage from "@/components/MediaImage";
 import AddToQueueButton from "@/components/AddToQueueButton";
 import FavouriteTrackButton from "@/components/FavouriteTrackButton";
-import { preferredArtistChannel, artistPageHref } from "@/utils/artistNavigation.mjs";
+import { preferredArtistChannel, artistPageHref, withoutDuplicateArtistChannels } from "@/utils/artistNavigation.mjs";
 import ArtistNameLink from "@/components/ArtistNameLink";
 import { CardGridSkeleton } from "@/components/Skeleton";
 import Link from "next/link";
@@ -212,7 +212,7 @@ function AccountSearchResults({ query }) {
         setSearchSource(data?.source || "");
         if (resultType === "video") setResults(list);
         else if (resultType === "channel") {
-          setArtists(list);
+          setArtists(withoutDuplicateArtistChannels(list));
         }
         else setAlbums(list);
         setNextPageToken(data?.nextPageToken || "");
@@ -265,7 +265,7 @@ function AccountSearchResults({ query }) {
       if (controller.signal.aborted) return;
       const append = (current) => uniqueSearchResults([...current, ...uniqueSearchResults(response.results)]);
       if (resultType === "video") setResults(append);
-      else if (resultType === "channel") setArtists(append);
+      else if (resultType === "channel") setArtists((current) => withoutDuplicateArtistChannels(append(current)));
       else setAlbums(append);
       setNextPageToken(response.nextPageToken || "");
     } catch (error) { if (!controller.signal.aborted) setPageError(toUserError(error)); }
@@ -297,9 +297,7 @@ function AccountSearchResults({ query }) {
       if (requestId !== extrasRequestId.current) return;
 
       if (channelResult.status === "fulfilled") {
-        setArtists(
-          uniqueSearchResults(channelResult.value?.results),
-        );
+        setArtists(withoutDuplicateArtistChannels(uniqueSearchResults(channelResult.value?.results)));
       } else {
         setArtists([]);
       }

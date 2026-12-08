@@ -57,7 +57,7 @@ function AccountListeningInsights({ scope }) {
     finally { if (isCurrent()) setPending(false); }
   };
   return <details className="border-y border-[var(--hairline)] py-5" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary className="min-h-12 cursor-pointer py-3 text-base font-semibold">Listening insights</summary>
+    <summary className="disclosure min-h-12 cursor-pointer py-3 text-base font-semibold">Listening insights</summary>
     {error && <UserMessage title={error.title} message={error.message} onRetry={() => setRevision((value) => value + 1)} />}
     {!report && !error && <p role="status" className="py-4 text-sm">Loading insights...</p>}
     {report && <>

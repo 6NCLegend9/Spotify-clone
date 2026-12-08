@@ -139,7 +139,7 @@ function AccountPlaylistModal({ show, setShow, onCreated, navigateOnCreate = tru
           <CoverUploader value={coverImage} onChange={setCoverImage} disabled={loading} />
         </div>
         <details className="mt-5 rounded-lg bg-white/[0.04] p-3">
-        <summary className="cursor-pointer text-sm font-semibold text-gray-300">Genre and song suggestions (optional)</summary>
+        <summary className="disclosure cursor-pointer text-sm font-semibold text-gray-300">Genre and song suggestions (optional)</summary>
         <p id="playlist-type-label" className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-[#9aa8b5]">Type</p>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="playlist-type-label">
           {PLAYLIST_CATEGORIES.map((item) => (

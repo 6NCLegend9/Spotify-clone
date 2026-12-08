@@ -131,3 +131,10 @@ test("Remote messages are signed per account and per device", () => {
   assert.match(client, /const data = await verify\(payload, "command"\);/, "commands are verified before use");
   assert.match(client, /data\?\.payload\?\.target === selfDeviceId\(\)/, "a device only obeys commands sent to it");
 });
+
+test("search shows one card per artist, not Topic and VEVO copies", async () => {
+  const { withoutDuplicateArtistChannels } = await import("../src/utils/artistNavigation.mjs");
+  const kept = withoutDuplicateArtistChannels([{ id: "a", title: "Drake" }, { id: "b", title: "Drake - Topic" }, { id: "c", title: "DrakeVEVO" }, { id: "d", title: "Comic Drake" }]);
+  assert.deepEqual(kept.map((item) => item.id), ["a", "d"]);
+  assert.deepEqual(withoutDuplicateArtistChannels([{ id: "b", title: "Adele - Topic" }, { id: "c", title: "AdeleVEVO" }]).map((item) => item.id), ["c"]);
+});

@@ -50,7 +50,7 @@ export default function SupportDiagnostics() {
     <DesktopAppCard />
     <AndroidAppCard />
     <details className="border-y border-[var(--hairline)] py-5" onToggle={(event) => { if (event.currentTarget.open) void refresh(); }}>
-      <summary className="min-h-12 cursor-pointer py-3 text-base font-semibold">Support diagnostics</summary>
+      <summary className="disclosure min-h-12 cursor-pointer py-3 text-base font-semibold">Support diagnostics</summary>
       {report && <>
         <pre aria-label="Diagnostic report preview" className="my-4 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded border border-[var(--hairline)] p-3 text-xs text-[var(--muted)]">{JSON.stringify(report, null, 2)}</pre>
         <div className="flex flex-wrap gap-3">

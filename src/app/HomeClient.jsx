@@ -25,8 +25,10 @@ export default function HomeClient() {
   return (
     <div className="relative">
       {showtip && !tutorialComplete && (
-        <div className="fixed bottom-32 left-4 z-40 max-w-xs sm:left-8 md:left-[284px]">
-          <div className="rounded-2xl border border-white/10 bg-[#0C1C38] p-4 shadow-dock">
+        <div role="note" className="fixed bottom-32 left-4 z-40 max-w-xs sm:left-8 md:bottom-auto md:left-[calc(var(--sidebar-live-w,280px)+20px)] md:top-[64px]">
+          {/* Points at the library's create button, which the tip is about. */}
+          <span aria-hidden="true" className="absolute -left-1.5 top-6 hidden h-3 w-3 rotate-45 border-b border-l border-white/10 bg-[#0C1C38] md:block" />
+          <div className="relative rounded-2xl border border-white/10 bg-[#0C1C38] p-4 shadow-dock">
             <p className="text-sm text-gray-300">
               Create your own <span className="text-[#3CC8D8]">Playlists</span>{" "}
               and add songs to <span className="text-[#3CC8D8]">Liked Songs</span>.
