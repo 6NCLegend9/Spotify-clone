@@ -9,7 +9,7 @@ const ts = require(path.join(root, 'node_modules/typescript'));
 const output = path.resolve(process.env.HAYKASA_PLAYLIST_MENU_EVIDENCE || path.join(root, 'artifacts/playlist-menu'));
 fs.mkdirSync(output, { recursive: true });
 const sources = {};
-const stubs = new Set(['react', 'react-dom', 'next/navigation', 'next-auth/react', 'next/link', 'react-redux', 'react-hot-toast', 'lucide-react', '@/services/playlistApi', '@/redux/features/playerSlice', '@/redux/features/loadingBarSlice', '../Layout/AppShell']);
+const stubs = new Set(['react', 'react-dom', 'next/navigation', 'next-auth/react', 'next/link', 'react-redux', 'react-hot-toast', 'qrcode', 'lucide-react', '@/services/playlistApi', '@/redux/features/playerSlice', '@/redux/features/loadingBarSlice', '../Layout/AppShell']);
 function include(file) {
   const key = path.relative(root, file).replaceAll(path.sep, '/');
   if (sources[key]) return key;
@@ -63,6 +63,7 @@ async function setup(page, kind, mode = 'normal') {
       if (name === 'next/link') return { __esModule: true, default: ({ href, ...props }) => React.createElement('a', { ...props, href }) };
       if (name === 'react-redux') return { useDispatch: () => () => {}, useSelector: pick => pick({ player: { youtubeVideo: { id: 'abcdefghijk' } } }) };
       if (name === 'react-hot-toast') return { toast };
+      if (name === 'qrcode') return { toDataURL: async () => 'data:image/png;base64,' };
       if (name === 'lucide-react') return new Proxy({}, { get: () => props => React.createElement('svg', { ...props, width: '1em', height: '1em' }) });
       if (name === '../Layout/AppShell') return { useNav: () => ({ setShowNav() {} }) };
       if (name === '@/redux/features/loadingBarSlice') return { setIsTyping: value => value };
