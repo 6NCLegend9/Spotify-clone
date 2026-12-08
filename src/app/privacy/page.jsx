@@ -81,6 +81,10 @@ export default function PrivacyPage() {
             link between your accounts so you appear in each other's Friends list with your display name and picture.
             Only if you turn on &ldquo;Show what I&rsquo;m playing to friends&rdquo; do your friends also see your latest
             song. Removing a friend or deleting your account removes the link for both of you.</p>
+          <p className={bodyClass}><strong>Remote.</strong> While HeyKasa is open and you&rsquo;re signed in, each of
+            your devices tells your other devices its type (for example &ldquo;Windows app&rdquo;), what it&rsquo;s
+            playing and whether it&rsquo;s paused, so you can control it from another device. These messages go only
+            to your own account&rsquo;s devices through our realtime provider and aren&rsquo;t stored.</p>
           <p className={bodyClass}><strong>Technical data.</strong> Our hosting providers process
             standard request information, such as IP address, browser and device type, request
             timing and error or security logs, to deliver and protect the service. Our own error
@@ -147,7 +151,7 @@ export default function PrivacyPage() {
               <External href="https://myaccount.google.com/connections">Google account connections</External>.</li>
             <li><strong>Vercel</strong> hosts the website and its servers.</li>
             <li><strong>Our database host</strong> stores your account and library.</li>
-            <li><strong>Supabase</strong> relays live Jam and shared-radio sessions.</li>
+            <li><strong>Supabase</strong> relays live Jam and shared-radio sessions, and Remote messages between your own devices.</li>
             <li><strong>LRCLIB</strong> provides lyrics; we send it the track title and artist,
               not your identity.</li>
             <li><strong>Discord</strong>, only if you connect it in the Windows app.</li>

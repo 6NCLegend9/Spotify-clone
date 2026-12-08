@@ -9,6 +9,7 @@ import { useNav } from "@/components/Layout/AppShell";
 import type { PlayerDockProps } from "./player.types";
 import PlayerTimeline from "./PlayerTimeline";
 import SleepTimerButton, { SleepTimerWatcher } from "./SleepTimerButton";
+import RemoteButton, { RemoteWatcher } from "./RemoteButton";
 import MediaPresentation from "./MediaPresentation";
 import type { MediaPresentationHandle } from "./MediaPresentation";
 import styles from "./playerDock.module.css";
@@ -81,6 +82,7 @@ export default function PlayerDock(props: PlayerDockProps) {
         {props.onLyrics && <PlayerIconButton label="Show live lyrics" onClick={openLyrics} className={styles.lyricsToggle}><Mic2 size={18} /></PlayerIconButton>}
         <PlayerIconButton label="Queue" onClick={openQueue}><ListMusic size={19} /></PlayerIconButton>
         <SleepTimerButton />
+        <RemoteButton />
         <PlayerIconButton label={rightPanelCollapsed ? "Open now playing panel" : "Close now playing panel"} aria-controls="desktop-now-playing" aria-expanded={!rightPanelCollapsed} active={!rightPanelCollapsed} onClick={toggleRightPanel} className={styles.nowPlayingToggle}><PanelRight size={18} /></PlayerIconButton>
         <div className={styles.volume}>{props.qualityControl}{props.volume}</div>
       </div>
@@ -93,6 +95,7 @@ export default function PlayerDock(props: PlayerDockProps) {
       </div>
     </div>
     <SleepTimerWatcher playing={props.playing} onPause={props.onPlayPause} />
+    <RemoteWatcher playing={props.playing} track={props.track} onPlayPause={props.onPlayPause} onNext={props.onNext} onPrevious={props.onPrevious} />
     <MediaPresentation ref={presentationRef} {...props} onQueue={openQueue} />
     {queueOpen && <ExpandedPlayer {...props} onClose={closeQueue} />}
   </>;

@@ -100,3 +100,34 @@ test("friend links are private, mutual and cleaned up on account deletion", () =
   assert.match(read("src/app/api/deleteAccount/route.js"), /UserData\.updateMany\(\{ friends: user\._id \}, \{ \$pull: \{ friends: user\._id \}/);
   assert.match(read("src/utils/accountRestore.mjs"), /"shareListening"\]\);/, "sharing consent is never restored from a file");
 });
+
+const { REMOTE_STALE_MS, deviceName, liveDevices, remoteCommand, remotePresence } = await import("../src/utils/remote.mjs");
+
+test("Remote only passes clean, small messages", () => {
+  const device = "11111111-2222-3333-4444-555555555555";
+  assert.deepEqual(remotePresence({ deviceId: device, name: " Kitchen ", playing: true, track: { title: "Song", channel: "Nova", thumbnail: "https://evil.example/x.png", extra: 1 }, email: "x" }),
+    { deviceId: device, name: "Kitchen", playing: true, track: { title: "Song", channel: "Nova", thumbnail: "" } });
+  assert.equal(remotePresence({ deviceId: "bad id!" }), null);
+  assert.equal(remotePresence({ deviceId: device, track: { title: "" } }).track, null);
+  assert.deepEqual(remoteCommand({ deviceId: device, target: "abcdefgh-1234", action: "next", url: "x" }), { deviceId: device, target: "abcdefgh-1234", action: "next" });
+  for (const bad of [{ deviceId: device, target: device, action: "play" }, { deviceId: device, target: "abcdefgh-1234", action: "seek" }, { target: "abcdefgh-1234", action: "play" }]) {
+    assert.equal(remoteCommand(bad), null, JSON.stringify(bad));
+  }
+  const now = 1_000_000;
+  const devices = new Map([["me", { deviceId: "me", seenAt: now }], ["old", { deviceId: "old", seenAt: now - REMOTE_STALE_MS - 1 }], ["a", { deviceId: "a", seenAt: now - 10 }], ["b", { deviceId: "b", seenAt: now - 5 }]]);
+  assert.deepEqual(liveDevices(devices, "me", now).map((item) => item.deviceId), ["b", "a"]);
+  assert.equal(deviceName("Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile HayKasaAndroid/1.2.0"), "Android app");
+  assert.equal(deviceName("Mozilla/5.0 (Windows NT 10.0) HayKasa/1.1.0 Chrome/138 Electron/44.12.1"), "Windows app");
+  assert.equal(deviceName("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605"), "Browser on Mac");
+});
+
+test("Remote messages are signed per account and per device", () => {
+  const route = read("src/app/api/remote/route.js");
+  assert.match(route, /if \(!isTrustedRequestOrigin\(request\)\) return apiError\("FORBIDDEN"\)/);
+  assert.match(route, /isRateLimited\(`remote:\$\{user\._id\}`/);
+  assert.match(route, /createHmac\("sha256", secret\)\.update\(`heykasa:remote:v1:\$\{userId\}`\)/, "channel name can't be guessed from the account id");
+  assert.match(route, /senderId: `\$\{userId\}:\$\{payload\.deviceId\}`/, "each device has its own replay stream");
+  const client = read("src/utils/remoteClient.mjs");
+  assert.match(client, /const data = await verify\(payload, "command"\);/, "commands are verified before use");
+  assert.match(client, /data\?\.payload\?\.target === selfDeviceId\(\)/, "a device only obeys commands sent to it");
+});
