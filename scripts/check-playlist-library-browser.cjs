@@ -54,7 +54,7 @@ async function setup(page, kind, options = {}) {
     window.qaSession = options.loading ? { data: null, status: 'loading' } : options.guest ? { data: null, status: 'unauthenticated' } : { data: { user: { id: 'A' } }, status: 'authenticated' };
     window.qaCalls = []; window.qaEvents = []; window.qaToasts = []; window.qaRoutes = []; window.qaCallbacks = []; window.qaPending = [];
     window.qaModes = { lists: options.holdLists ? 'hold' : 'normal' };
-    window.qaDatabase = { A: [owned('A'), copy(saved)], B: [owned('B')] };
+    window.qaDatabase = { A: options.folders ? [{ ...owned('A'), folder: 'Gym' }, { ...owned('A'), _id: 'A-two', name: 'Second gym list', folder: 'Gym' }, copy(saved)] : [owned('A'), copy(saved)], B: [owned('B')] };
     window.qaPlaylist = options.public ? copy(saved) : owned('A');
     window.qaShown = !['create', 'edit'].includes(kind); window.qaMounted = true; window.qaConfirm = true;
     window.confirm = () => qaConfirm;
@@ -310,6 +310,19 @@ async function dialogFits(page, buttonName) {
       await settle(page); assert.equal(await page.evaluate(() => qaCalls.length), count);
       assert.equal(await page.getByText('Old generation', { exact: true }).count(), 0);
     }, { holdLists: true }, { width: 1440, height: 1000 });
+    await scenario('collections-sidebar-folders-open-and-close', 'collections', async page => {
+      const sidebar = page.getByRole('complementary', { name: 'Test sidebar' });
+      const folder = sidebar.getByRole('button', { name: /^Gym Folder • 2 playlists$/ });
+      await folder.waitFor();
+      assert.equal(await sidebar.getByRole('link', { name: /^Second gym list/ }).count(), 0, 'playlists in a folder stay hidden');
+      await sidebar.getByRole('link', { name: /^Saved public playlist/ }).waitFor();
+      await folder.click();
+      await sidebar.getByRole('link', { name: /^Second gym list/ }).waitFor();
+      await sidebar.getByRole('link', { name: /^A private playlist/ }).waitFor();
+      assert.equal(await sidebar.getByRole('link', { name: /^Saved public playlist/ }).count(), 0, 'only the folder contents show');
+      await sidebar.getByRole('button', { name: 'Gym: back to your library' }).click();
+      await folder.waitFor();
+    }, { folders: true }, { width: 1440, height: 1000 });
     await scenario('collections-privacy-clear-and-remount', 'collections', async page => {
       await page.getByRole('heading', { name: 'A private playlist', exact: true }).waitFor();
       await page.evaluate(() => qaStorage.clearLocalAccountCaches({ notify: true })); await settle(page);

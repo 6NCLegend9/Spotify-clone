@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Heart, Pin as BsPinAngleFill } from "lucide-react";
+import { ChevronLeft, Folder, Heart, Pin as BsPinAngleFill } from "lucide-react";
 import ContextMenuTarget from "@/components/ContextMenuTarget";
 import PlaylistItemMenu from "@/components/PlaylistItemMenu";
 import Link from "next/link";
@@ -18,6 +18,7 @@ import { followedArtistsForDisplay, followedArtistKey } from "@/utils/followedAr
 import { artistPageHref } from "@/utils/artistNavigation.mjs";
 import { FOLLOWS_CHANGED_EVENT } from "@/utils/accountNotifications.mjs";
 import { PLAYLISTS_CHANGED_EVENT, applyPlaylistChange, isCurrentPlaylistEvent } from "@/utils/playlistEvents.mjs";
+import { groupLibraryFolders } from "@/utils/libraryPresentation.mjs";
 
 // Cached across client-side navigations and remounts within the session so the
 // sidebar shows the last-known list (or empty state) instantly instead of
@@ -66,9 +67,16 @@ const AccountPlaylists = ({ scope, compact }) => {
     return () => { controller.abort(); window.removeEventListener(FOLLOWS_CHANGED_EVENT, load); };
   }, [scope, artistRefresh]);
 
-  const libraryItems = [
+  const [openFolder, setOpenFolder] = useState("");
+  // Same folders as the Library page: folder rows open in place, playlists inside are hidden until then.
+  const folderedPlaylists = groupLibraryFolders(playlists.map((playlist) => ({ ...playlist, type: "playlist" })), openFolder)
+    .map((item) => item.type === "folder" ? { _id: item.id, kind: "folder", name: item.title, folder: item.folder, meta: item.meta, pinned: item.pinned, createdAt: item.createdAt, updatedAt: item.updatedAt } : item);
+  useEffect(() => {
+    if (openFolder && !playlists.some((playlist) => playlist.folder === openFolder)) setOpenFolder("");
+  }, [openFolder, playlists]);
+  const libraryItems = openFolder ? folderedPlaylists : [
     ...(status === "authenticated" && filter !== "artists" ? [{ _id: "liked", name: "Liked Songs", kind: "liked", pinned: true }] : []),
-    ...(filter !== "artists" ? playlists : []),
+    ...(filter !== "artists" ? folderedPlaylists : []),
     ...(filter !== "playlists" ? artists.map((artist) => ({ ...artist, _id: followedArtistKey(artist), kind: "artist", createdAt: artist.followedAt, updatedAt: artist.followedAt })) : []),
   ];
 
@@ -163,7 +171,15 @@ const AccountPlaylists = ({ scope, compact }) => {
         {filter !== "playlists" && artistsLoading && <p role="status" className="px-2 py-3 text-xs text-[var(--muted)]">Loading artists…</p>}
         {filter !== "playlists" && artistsError && <div className="px-2 py-2"><UserMessage compact title="Artists unavailable" message="We couldn’t load the artists you follow." onRetry={() => setArtistRefresh((value) => value + 1)} /></div>}
         {filter === "artists" && !artistsLoading && !artistsError && !artists.length && status === "authenticated" && <p role="status" className="px-2 py-4 text-sm text-[var(--muted)]">Artists you follow will appear here. <Link href="/search" onClick={() => setShowNav(false)} className="underline">Find artists</Link></p>}
-        {libraryItems.length > 0 && <LibraryList playlists={libraryItems} owner={owner}>{(playlist) => playlist.kind ? (
+        {openFolder && <button type="button" onClick={() => setOpenFolder("")} className="mx-2 my-2 flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold hover:bg-[var(--navy-panel)]"><ChevronLeft size="1.1em" aria-hidden="true" /><span className="truncate">{openFolder}</span><span className="sr-only">: back to your library</span></button>}
+        {libraryItems.length > 0 && <LibraryList key={openFolder} playlists={libraryItems} owner={owner}>{(playlist) => playlist.kind === "folder" ? (
+          <div key={playlist._id} className="sidebar-library-item">
+            <button type="button" onClick={() => setOpenFolder(playlist.folder)} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left">
+              <span className="sidebar-library-art grid place-items-center bg-[var(--navy-raised)] text-[#3CC8D8]" aria-hidden="true"><Folder size={22} /></span>
+              <span className="min-w-0"><span className="block truncate text-sm font-semibold">{playlist.name}</span><span className="mt-1 block truncate text-xs text-[var(--muted)]">{playlist.meta}</span></span>
+            </button>
+          </div>
+        ) : playlist.kind ? (
           <div key={playlist._id} className="sidebar-library-item">
             <Link href={playlist.kind === "liked" ? "/library/liked" : artistPageHref(playlist.channelId, playlist.name)} onClick={() => setShowNav(false)} aria-current={(playlist.kind === "liked" ? pathname === "/library/liked" : playlist.channelId && pathname === `/artist/${playlist.channelId}`) ? "page" : undefined} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2">
               <span className={`sidebar-library-art ${playlist.kind === "artist" ? "is-artist" : "is-liked"}`} aria-hidden="true">{playlist.thumbnail ? <img src={playlist.thumbnail} alt="" width={48} height={48} onError={(event) => { if (!event.currentTarget.src.endsWith("/icon-192x192.png")) event.currentTarget.src = "/icon-192x192.png"; }} /> : playlist.kind === "liked" ? <Heart size={24} fill="currentColor" /> : playlist.name.slice(0, 1)}</span>
