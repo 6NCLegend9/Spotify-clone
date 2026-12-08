@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         <header className="border-b border-white/10 pb-6">
           <p className="eyebrow">Legal</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Privacy Policy</h1>
-          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: December 7, 2026</p>
+          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: December 8, 2026</p>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-[#c9d4de]">
             This policy covers the {SITE_NAME} website, the {SITE_NAME} app for Windows and the
             {" "}{SITE_NAME} app for Android. It explains what we collect, why, how long we keep it,
@@ -74,7 +74,9 @@ export default function PrivacyPage() {
             rejoin the same session.</p>
           <p className={bodyClass}><strong>Optional listening insights.</strong> Only if you turn
             them on in Settings: track and event identifiers, timestamps, playback outcomes and
-            seconds played. Private sessions are never recorded. Turning insights off deletes them.</p>
+            seconds played. Private sessions are never recorded. Turning insights off deletes them.
+            While insights are on we also keep yearly totals for Your Year: minutes listened, minutes per month, and
+            your most-played songs.</p>
           <p className={bodyClass}><strong>Technical data.</strong> Our hosting providers process
             standard request information, such as IP address, browser and device type, request
             timing and error or security logs, to deliver and protect the service. Our own error
@@ -173,6 +175,7 @@ export default function PrivacyPage() {
           <ul className={listClass}>
             <li>Account, library, playlists and settings: until you delete your account.</li>
             <li>Listening insights: up to 30 days and at most 1,000 observations, and deleted when you turn insights off.</li>
+            <li>Your Year totals: the current and previous year only, and deleted when you turn insights off.</li>
             <li>Snoozed tracks: 7 days.</li>
             <li>Verification links: 1 hour. Password-reset links: 15 minutes. Sign-in sessions: up to 30 days.</li>
             <li>Jam and shared-radio sessions: while the session is active.</li>

@@ -55,6 +55,8 @@ jobs:
         run: node --test scripts/check-quick-wins.mjs
       - name: Rename redirect
         run: node --test scripts/check-rename-redirect.mjs
+      - name: Your Year, Kasa Mix, Remote and Friends
+        run: node --test scripts/check-new-features.mjs
       - run: node docs/qa/integration-conflicts/check.cjs
       - name: Verify persistent Jam queue occurrences
         run: node --test scripts/check-jam-persistence.mjs

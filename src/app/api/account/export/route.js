@@ -54,6 +54,7 @@ export async function GET(request) {
             snoozedTracks: userData.snoozedTracks,
             snoozedUntil: userData.snoozedUntil,
             listeningEvents: retainedListeningEvents(userData.listeningEvents),
+            yearStats: userData.yearStats || [],
             searches: userData.searches,
             genres: userData.genres,
             tags: userData.tags,

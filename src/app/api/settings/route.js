@@ -51,7 +51,7 @@ export async function PUT(request) {
     const userData = await UserData.findByIdAndUpdate(
       accountData._id,
       { $set: { ...Object.fromEntries(Object.entries(settings).map(([key, value]) => [`settings.${key}`, value])),
-        ...(settings.listeningInsights === false ? { listeningEvents: [] } : {}) }, $inc: { __v: 1 } },
+        ...(settings.listeningInsights === false ? { listeningEvents: [], yearStats: [] } : {}) }, $inc: { __v: 1 } },
       { new: true, runValidators: true },
     ).select("settings").lean();
     if (!userData) {

@@ -84,6 +84,7 @@ const Navbar = () => {
           <ItemMenu label={`Account menu for ${userName}`} className={styles.account} actions={[
             { label: "Your library", onSelect: () => router.push("/library") },
             { label: "Recently played", onSelect: () => router.push("/recently-played") },
+            { label: "Your Year", onSelect: () => router.push("/your-year") },
             { label: "Following", onSelect: () => router.push("/following") },
             { label: "Settings", onSelect: () => router.push("/settings") },
             canUseArcade(session?.user?.email) && { label: "Beat Arcade", onSelect: () => router.push("/arcade") },

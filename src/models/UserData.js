@@ -26,6 +26,19 @@ const fileSchema = new mongoose.Schema(
             default: [],
             validate: (values) => values.length <= 1000,
         },
+        // Opt-in yearly totals for "Your Year"; written only while listening insights are on.
+        yearStats: {
+            type: [{
+                _id: false,
+                year: Number,
+                seconds: { type: Number, min: 0 },
+                plays: { type: Number, min: 0 },
+                months: { type: [Number], validate: (values) => values.length <= 12 },
+                tracks: { type: [{ _id: false, id: String, plays: Number, seconds: Number }], validate: (values) => values.length <= 200 },
+            }],
+            default: [],
+            validate: (values) => values.length <= 2,
+        },
         searches: {
             type: [String],
             default: []
