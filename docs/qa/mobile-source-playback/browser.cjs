@@ -44,7 +44,7 @@ const script = `(() => {
  session.publishMediaMetadata(navigator.mediaSession,{title:'Synthetic VM audio',artist:'Offline test'},window.MediaMetadata);
  window.vmSample=()=>({time:vmDeck.getCurrentTime(),state:vmDeck.getPlayerState(),paused:document.querySelector('audio')?.paused,visibility:document.visibilityState,tracks:vmResult.tracks,errors:[...vmResult.errors],profile:vmResult.profile,requests:vmResult.requests});
 })();`;
-const html='<title>HayKasa VM audio</title><main><h1>Offline playback engine test</h1><p>Synthetic audio. This is a test fixture, not the HayKasa UI.</p><div id="media"></div><button id="play">Play</button><button id="pause">Pause</button><button id="logout">Log out</button></main>';
+const html='<title>HeyKasa VM audio</title><main><h1>Offline playback engine test</h1><p>Synthetic audio. This is a test fixture, not the HeyKasa UI.</p><div id="media"></div><button id="play">Play</button><button id="pause">Pause</button><button id="logout">Log out</button></main>';
 async function waitFor(page, predicate) {await page.waitForFunction(predicate,null,{timeout:20000,polling:100});}
 (async()=>{
  const results=[];
@@ -66,7 +66,7 @@ async function waitFor(page, predicate) {await page.waitForFunction(predicate,nu
     await page.bringToFront();
     const windowId=execFileSync('xdotool',['getactivewindow'],{encoding:'utf8'}).trim();
     const windowTitle=execFileSync('xdotool',['getwindowname',windowId],{encoding:'utf8'}).trim();
-    assert.ok(windowTitle.includes('HayKasa VM audio'),'Minimize the test browser window, not another application');
+    assert.ok(windowTitle.includes('HeyKasa VM audio'),'Minimize the test browser window, not another application');
     execFileSync('xdotool',['windowminimize',windowId]);
     await new Promise(resolve=>setTimeout(resolve,1800));
     const minimizedWindow=execFileSync('xprop',['-id',windowId,'WM_STATE'],{encoding:'utf8'}).includes('Iconic');

@@ -13,7 +13,7 @@ const aapt = sdk ? `${sdk}/build-tools/36.0.0/aapt${process.platform === 'win32'
 const inspect = spawnSync(aapt, ['dump', 'badging', apkPath], { encoding: 'utf8' });
 if (inspect.status !== 0) throw new Error('aapt could not inspect the QA APK');
 const match = inspect.stdout.match(/^package: name='app\.haykasa\.android\.debug' versionCode='(\d+)'/m);
-if (!match) throw new Error('Expected a HayKasa debug APK');
+if (!match) throw new Error('Expected a HeyKasa debug APK');
 const manifest = JSON.stringify({ versionCode: Number(match[1]), sha256: createHash('sha256').update(apk).digest('hex'), file: 'update.apk' });
 createServer((request, response) => {
   response.setHeader('Cache-Control', 'no-store');

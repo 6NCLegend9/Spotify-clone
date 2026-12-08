@@ -9,7 +9,7 @@ import { clearLocalAccountCaches } from "../../../src/utils/accountStorage.mjs";
 const copy = value => JSON.parse(JSON.stringify(value));
 const E = "00000000-0000-4000-8000-000000000001";
 const G = "00000000-0000-4000-8000-000000000002";
-const assetUrl = "https://haykasa.vercel.app/v1/assets/00000000000000000000000000000000";
+const assetUrl = "https://heykasa.vercel.app/v1/assets/00000000000000000000000000000000";
 const defaultVersion = process.argv.includes("--v2") ? 2 : 1;
 const originalSet = globalThis.setTimeout, originalClear = globalThis.clearTimeout;
 let now = 0, timerId = 0;
@@ -47,7 +47,7 @@ class Native {
     this.position = 0;
     this.bridge = { postMessage: raw => this.post(JSON.parse(raw)) };
     globalThis.window = Object.assign(new EventTarget(), { HayKasaAndroidMedia: this.bridge });
-    globalThis.location = { origin: "https://haykasa.vercel.app" };
+    globalThis.location = { origin: "https://heykasa.vercel.app" };
     globalThis.document = { createElement: () => Object.assign(new EventTarget(), {
       style: {}, setAttribute() {}, removeAttribute() {}, remove() {},
     }) };

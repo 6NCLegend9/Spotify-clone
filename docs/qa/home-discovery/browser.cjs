@@ -95,9 +95,9 @@ function verify(state) {
       // Wait for the independent history/library/release requests to settle.
       if (name !== 'guest') await page.waitForFunction(() => document.querySelector('.home-quick [data-home-playlist]'));
       await page.waitForFunction(() => document.querySelector('[aria-label="Refresh discovery"]:not(:disabled)'));
-      await page.getByRole('heading', { name: 'This week on HayKasa', exact: true }).waitFor();
-      if (!['private', 'guest'].includes(name)) await page.getByRole('heading', { name: 'This day on HayKasa', exact: true }).waitFor();
-      else assert.equal(await page.getByRole('heading', { name: 'This day on HayKasa', exact: true }).count(), 0);
+      await page.getByRole('heading', { name: 'This week on HeyKasa', exact: true }).waitFor();
+      if (!['private', 'guest'].includes(name)) await page.getByRole('heading', { name: 'This day on HeyKasa', exact: true }).waitFor();
+      else assert.equal(await page.getByRole('heading', { name: 'This day on HeyKasa', exact: true }).count(), 0);
       if (name === 'taste') {
         await page.locator('.home-mix img').first().scrollIntoViewIfNeeded();
         await page.waitForFunction(() => {

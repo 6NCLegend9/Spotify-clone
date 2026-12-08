@@ -54,7 +54,7 @@ if(e.includes('/jobs?'))console.log(JSON.stringify(c.jobs));else if(e.includes('
  check('failed live qualification',c=>{c.jobs.jobs[3].conclusion='failure'},/Live Android playback qualification failed/);
  check('skipped live qualification publishes and says so',c=>{c.jobs.jobs[3].conclusion='skipped'},null,{},true);
  assert.match(JSON.parse(fs.readFileSync(path.join(fixture,'created.json'))).body,/live YouTube playback qualification was not run/);
- check('wrong signer',c=>{c.certificate='AA:'.repeat(31)+'AA'},/durable HayKasa website certificate/);
+ check('wrong signer',c=>{c.certificate='AA:'.repeat(31)+'AA'},/durable HeyKasa website certificate/);
  check('truncated jobs',c=>{c.jobs.total_count=101},/Incomplete GitHub workflow listing/);
  check('truncated artifacts',c=>{c.artifacts.total_count=101},/Incomplete GitHub workflow listing/);
  check('wrong-SHA artifact',c=>{c.artifacts.artifacts[0].name=`haykasa-android-website-sideload-${'b'.repeat(40)}`},/Exactly one unexpired/);

@@ -27,7 +27,7 @@ const window = {
   fetch: async () => ({ status: 200, clone: () => ({ json: async () => ({ enabled: false, reason: "service_disabled" }) }) }),
 };
 vm.runInNewContext(fs.readFileSync(new URL("../../../android/app/src/androidTest/assets/live-playback-probe.js", import.meta.url), "utf8"), {
-  window, document, URL, location: { href: "https://haykasa.vercel.app/search/qa" },
+  window, document, URL, location: { href: "https://heykasa.vercel.app/search/qa" },
   performance: { timeOrigin: 123 }, innerWidth: 390, innerHeight: 844,
 });
 const snapshot = () => JSON.parse(JSON.stringify(window.qaLivePlayback.snapshot()));

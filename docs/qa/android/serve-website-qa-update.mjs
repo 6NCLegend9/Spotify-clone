@@ -13,7 +13,7 @@ const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
 const aapt = sdk ? `${sdk}/build-tools/36.0.0/aapt${process.platform === 'win32' ? '.exe' : ''}` : 'aapt';
 const inspect = spawnSync(aapt, ['dump', 'badging', apkPath], { encoding: 'utf8' });
 if (inspect.status !== 0 || !/^package: name='app\.haykasa\.android' versionCode='\d+'/m.test(inspect.stdout))
-  throw new Error('Expected a regular HayKasa Android APK');
+  throw new Error('Expected a regular HeyKasa Android APK');
 const directory = dirname(fileURLToPath(import.meta.url));
 const key = await readFile(join(directory, 'tls', 'website-qa.key'));
 const cert = await readFile(join(directory, 'tls', 'website-qa.crt'));

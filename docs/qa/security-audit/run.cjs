@@ -163,7 +163,7 @@ async function routeCall(file,method,body,url='/api/audit',origin) {
  }
  const auth=await import(pathToFileURL(path.join(root,'desktop/src/authFlow.mjs')));
  const sec=await import(pathToFileURL(path.join(root,'desktop/src/security.mjs')));
- const urls=['','%','heykasa://auth','heykasa://open/../../settings','file:///etc/passwd','javascript:alert(1)','https://haykasa.vercel.app.attacker.invalid','https://user:pass@haykasa.vercel.app','heykasa://auth?code='+ 'A'.repeat(32)+'&state='+ 'B'.repeat(32),'heykasa://auth?code='+ 'A'.repeat(10001)+'&state='+ 'B'.repeat(32)];
+ const urls=['','%','heykasa://auth','heykasa://open/../../settings','file:///etc/passwd','javascript:alert(1)','https://heykasa.vercel.app.attacker.invalid','https://user:pass@heykasa.vercel.app','heykasa://auth?code='+ 'A'.repeat(32)+'&state='+ 'B'.repeat(32),'heykasa://auth?code='+ 'A'.repeat(10001)+'&state='+ 'B'.repeat(32)];
  const origins=sec.buildTrustedOrigins();
  for(const url of urls)await record('url:'+url.slice(0,100),()=>({authLink:auth.parseDesktopAuthDeepLink(url),safeDeepLink:sec.isSafeHeyKasaDeepLink(url),trustedRenderer:sec.isTrustedRendererUrl(url,origins),safeExternal:sec.isSafeExternalUrl(url)}));
  let seed=7301;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed;};

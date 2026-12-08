@@ -33,7 +33,7 @@ const route=load('src/app/api/media/resolve/route.js', {
   '@/utils/nativePlaybackGrants':{},
 });
 function request(agent, method='GET', body, extra={}) {
-  const request = new Request('https://haykasa.vercel.app/api/media/resolve', {method,headers:{'user-agent':agent,origin:'https://haykasa.vercel.app','content-type':'application/json',...extra},...(method==='GET'?{}:{body:JSON.stringify(body)})});
+  const request = new Request('https://heykasa.vercel.app/api/media/resolve', {method,headers:{'user-agent':agent,origin:'https://heykasa.vercel.app','content-type':'application/json',...extra},...(method==='GET'?{}:{body:JSON.stringify(body)})});
   request.nextUrl=new URL(request.url);return request;
 }
 (async()=>{

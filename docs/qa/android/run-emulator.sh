@@ -91,7 +91,7 @@ fi
 # The androidTest-only interceptor serves this exact compiled web source while
 # preserving the APK's production origin. APIs and YouTube remain live remote
 # requests; this is explicitly staging evidence, never a production deployment.
-NEXTAUTH_URL=https://haykasa.vercel.app NEXTAUTH_SECRET=isolated-android-qa-secret JWT_SECRET=isolated-android-qa-secret \
+NEXTAUTH_URL=https://heykasa.vercel.app NEXTAUTH_SECRET=isolated-android-qa-secret JWT_SECRET=isolated-android-qa-secret \
   node "$qa_root/node_modules/next/dist/bin/next" start --hostname 127.0.0.1 --port 3011 \
   > "$qa_root/artifacts/android-emulator/current-web-server.log" 2>&1 &
 qa_server_pid=$!

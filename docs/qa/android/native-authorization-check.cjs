@@ -90,8 +90,8 @@ const route = load('src/app/api/media/resolve/route.js', {
     } },
 });
 function request(body, headers = {}) {
-  const value = new Request('https://haykasa.vercel.app/api/media/resolve', { method: 'POST',
-    headers: { origin: 'https://haykasa.vercel.app', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const value = new Request('https://heykasa.vercel.app/api/media/resolve', { method: 'POST',
+    headers: { origin: 'https://heykasa.vercel.app', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
   value.nextUrl = new URL(value.url); return value;
 }
 const post = (body, headers) => route.POST(request(body, headers));

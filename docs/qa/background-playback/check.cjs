@@ -132,7 +132,7 @@ function recoveryCase() {
       assert(query.isWellFormed(),'Truncation must not split a Unicode surrogate pair');
       assert.equal(query.normalize('NFC'),query,'Queries normalize before applying the API length budget');
       assert(/\b(?:similar songs|similar music|similar artists songs)$/.test(query),'Truncation preserves the server radio classifier suffix and its artist diversity behavior');
-      const url = new URL(buildYoutubeSearchUrl({q:query,type:'video'},'radio'),'https://haykasa.vercel.app');
+      const url = new URL(buildYoutubeSearchUrl({q:query,type:'video'},'radio'),'https://heykasa.vercel.app');
       assert.equal(readSearchOptions(url.searchParams).query,query,'The production URL and parser accept each generated query');
     }
   }

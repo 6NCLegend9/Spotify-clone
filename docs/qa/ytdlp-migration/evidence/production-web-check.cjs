@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium, devices } = require('playwright');
-const origin = 'https://haykasa.vercel.app';
+const origin = 'https://heykasa.vercel.app';
 const output = path.resolve(process.env.HAYKASA_WEB_EVIDENCE || 'artifacts/pr42-production-web');
 fs.mkdirSync(output, { recursive: true });
 const report = { checkedAt: new Date().toISOString(), origin, liveProduction: true,

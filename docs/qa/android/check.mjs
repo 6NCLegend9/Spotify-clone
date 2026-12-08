@@ -8,13 +8,13 @@ globalThis.window = { HayKasaAndroidMedia: bridge };
 globalThis.location = { origin: "https://untrusted.example" };
 assert.equal(hasAndroidAudioBridge(), false);
 assert.equal(createAndroidAudioElement(), null);
-globalThis.location.origin = "https://haykasa.vercel.app";
+globalThis.location.origin = "https://heykasa.vercel.app";
 globalThis.document = { createElement: () => Object.assign(new EventTarget(), { style: {}, setAttribute() {}, remove() {}, removeAttribute() {} }) };
 const media = createAndroidAudioElement("Test song");
 assert(media.isAndroidNativeMedia);
 const events = [];
 for (const name of ["loadedmetadata", "playing", "pause", "timeupdate", "ended", "error"]) media.addEventListener(name, () => events.push(name));
-media.src = "https://haykasa.vercel.app/v1/assets/0123456789abcdef0123456789abcdef?signature=synthetic";
+media.src = "https://heykasa.vercel.app/v1/assets/0123456789abcdef0123456789abcdef?signature=synthetic";
 media.load();
 // A silent old APK is negotiated once per attachment; legacy remains unqualified.
 await new Promise(resolve => setTimeout(resolve, 1010));
@@ -66,7 +66,7 @@ assert.equal(media.currentTime, 0, "Disposed bridge listeners cannot change rese
 
 for (const action of ["pause", "error", "clear", "dispose", "timeout"]) {
   const candidate = createAndroidAudioElement("Pending native playback");
-  candidate.src = "https://haykasa.vercel.app/v1/assets/0123456789abcdef0123456789abcdef";
+  candidate.src = "https://heykasa.vercel.app/v1/assets/0123456789abcdef0123456789abcdef";
   candidate.load();
   const ownLoad = sent.at(-1);
   let timeout;
@@ -101,7 +101,7 @@ console.log("Android audio bridge checks passed: origin, observed Play/seek, pen
 let source = await readFile(new URL("../../../src/components/MusicPlayer/media/nativeMediaDeck.mjs", import.meta.url), "utf8");
 source = source.replace('"./mediaPlayerStates.mjs"', JSON.stringify(new URL("../../../src/components/MusicPlayer/media/mediaPlayerStates.mjs", import.meta.url).href));
 source = source.replace('"./androidAudioElement.mjs"', JSON.stringify(new URL("../../../src/components/MusicPlayer/media/androidAudioElement.mjs", import.meta.url).href));
-const mockResolver = `export const cancelMediaReceipt=()=>{}; export const resolveMediaAsset=async({videoId})=>{if(videoId==="synthetic04")await new Promise(resolve=>{globalThis.finishAndroidQaResolution=resolve});return {receipt:"synthetic",asset:{url:"https://haykasa.vercel.app/v1/assets/0123456789abcdef0123456789abcdef?signature=synthetic",expiresAt:Date.now()+3600000,duration:200}}};`;
+const mockResolver = `export const cancelMediaReceipt=()=>{}; export const resolveMediaAsset=async({videoId})=>{if(videoId==="synthetic04")await new Promise(resolve=>{globalThis.finishAndroidQaResolution=resolve});return {receipt:"synthetic",asset:{url:"https://heykasa.vercel.app/v1/assets/0123456789abcdef0123456789abcdef?signature=synthetic",expiresAt:Date.now()+3600000,duration:200}}};`;
 source = source.replace('"./resolveMediaAsset.mjs"', JSON.stringify("data:text/javascript;base64," + Buffer.from(mockResolver).toString("base64")));
 source = source.replace('"./nativeAudioGraph.mjs"', JSON.stringify("data:text/javascript,export const createNativeAudioGraph=()=>null"));
 source = source.replace('"../../../utils/nativePlaybackAuthorization.mjs"', JSON.stringify(new URL("../../../src/utils/nativePlaybackAuthorization.mjs", import.meta.url).href));

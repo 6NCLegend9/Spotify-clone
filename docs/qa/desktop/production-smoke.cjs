@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const ORIGIN = 'https://haykasa.vercel.app';
+const ORIGIN = 'https://heykasa.vercel.app';
 const REPOSITORY = '6NCLegend9/Spotify-clone';
 const output = path.resolve(process.env.HAYKASA_DESKTOP_EVIDENCE || 'artifacts/production-desktop');
 const scratch = path.resolve(process.env.HAYKASA_DESKTOP_SCRATCH || output);
@@ -64,7 +64,7 @@ async function preflight() {
   const sha256 = crypto.createHash('sha256').update(data).digest('hex');
   assert.equal(`sha256:${sha256}`, asset.digest);
   assert.equal(data.subarray(0, 2).toString(), 'MZ');
-  fs.writeFileSync(path.join(scratch, 'HayKasa-public-setup.exe'), data);
+  fs.writeFileSync(path.join(scratch, 'HeyKasa-public-setup.exe'), data);
   save('release.json', { checkedAt: new Date().toISOString(), tag: release.tag_name, target: release.target_commitish, sourceCommit: source.sha,
     publishedAt: release.published_at, releaseUrl: release.html_url, installerUrl: url.href,
     name: asset.name, sizeBytes: asset.size, sha256 });

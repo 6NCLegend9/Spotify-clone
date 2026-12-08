@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 const root = new URL("../../../../", import.meta.url);
 const commands = [];
 const bridge = { postMessage(raw) { commands.push(JSON.parse(raw)); } };
-globalThis.location = { origin: "https://haykasa.vercel.app" };
+globalThis.location = { origin: "https://heykasa.vercel.app" };
 globalThis.window = { HayKasaAndroidMedia: bridge };
 globalThis.document = {
   createElement() {
@@ -21,7 +21,7 @@ const { createAndroidAudioElement } = await import(new URL(
   "src/components/MusicPlayer/media/androidAudioElement.mjs", root,
 ));
 const media = createAndroidAudioElement("Peer review fixture");
-media.src = `https://haykasa.vercel.app/v1/assets/${"0".repeat(32)}`;
+media.src = `https://heykasa.vercel.app/v1/assets/${"0".repeat(32)}`;
 media.load();
 // With the negotiated client this reproduces the OLD-APK compatibility path.
 // The ordered-capable APK is covered by ordered-check.mjs and instrumentation.

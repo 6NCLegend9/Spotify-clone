@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { _android } = require('playwright');
 const output = path.resolve('artifacts/production-android');
-const origin = 'https://haykasa.vercel.app';
+const origin = 'https://heykasa.vercel.app';
 const apk = path.join(output, 'HayKasa-Android.apk');
 const metadata = JSON.parse(fs.readFileSync(path.join(output, 'release.json'), 'utf8'));
 const asset = metadata.assets?.find(item => item.name === 'HayKasa-Android.apk');
@@ -101,8 +101,8 @@ async function providerRejections(page) {
     page.setDefaultTimeout(30000);
     page.on('console', message => { if (message.type() === 'error' && report.consoleErrors.length < 100) report.consoleErrors.push({ category: category(message.text()), source: route(message.location().url || '') }); });
     page.on('pageerror', error => { if (report.pageErrors.length < 100) report.pageErrors.push({ name: error.name, category: category(error.message) }); });
-    page.on('response', response => { const url = route(response.url()); if (url.host === 'haykasa.vercel.app' && (url.path.startsWith('/api/') || url.path.startsWith('/v1/')) && report.requests.length < 200) report.requests.push({ ...url, status: response.status() }); });
-    page.on('requestfailed', request => { const url = route(request.url()); if (url.host === 'haykasa.vercel.app' && report.requests.length < 200) report.requests.push({ ...url, status: 0, category: category(request.failure()?.errorText || '') }); });
+    page.on('response', response => { const url = route(response.url()); if (url.host === 'heykasa.vercel.app' && (url.path.startsWith('/api/') || url.path.startsWith('/v1/')) && report.requests.length < 200) report.requests.push({ ...url, status: response.status() }); });
+    page.on('requestfailed', request => { const url = route(request.url()); if (url.host === 'heykasa.vercel.app' && report.requests.length < 200) report.requests.push({ ...url, status: 0, category: category(request.failure()?.errorText || '') }); });
     await page.context().addInitScript(() => {
       const frames = new Map();
       window.__productionMediaProbe = { frames, sample: () => ({

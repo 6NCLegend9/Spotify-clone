@@ -40,7 +40,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
         if (config.iosStandalone) Object.defineProperty(navigator, "standalone", { value: true });
         if (config.androidBridge) window.HayKasaAndroidMedia = { postMessage() {} };
         if (config.desktop) {
-          const info = { productName: "HayKasa", desktopVersion: "1.0.2", apiVersion: 1, capabilities: ["updaterV1"], platform: "win32", arch: "x64", packaged: true };
+          const info = { productName: "HeyKasa", desktopVersion: "1.0.2", apiVersion: 1, capabilities: ["updaterV1"], platform: "win32", arch: "x64", packaged: true };
           const pending = [];
           let resolved = false;
           window.__qaDesktopInfoCalls = 0;
@@ -131,16 +131,16 @@ module.exports = async function installedContexts({ browser, origin, output }) {
             assert.equal(await install.count(), 0, "Pending native desktop status never offers Navbar installation");
             await navbar.screenshot({ path: path.join(output, "native-desktop-before-status-header.png") });
             await page.evaluate(() => window.__qaResolveDesktopInfo());
-            await page.getByText("HayKasa 1.0.2", { exact: true }).waitFor();
+            await page.getByText("HeyKasa 1.0.2", { exact: true }).waitFor();
             const checkUpdates = page.getByRole("button", { name: "Check for updates", exact: true });
             await checkUpdates.waitFor();
             await checkUpdates.click();
             await page.waitForFunction(() => window.__qaDesktopUpdateChecks === 1);
-            await page.getByText("HayKasa Desktop is up to date.", { exact: true }).waitFor();
+            await page.getByText("HeyKasa Desktop is up to date.", { exact: true }).waitFor();
             await navbar.screenshot({ path: path.join(output, "native-desktop-after-status-header.png") });
             coverage.push("delayed native status has no installer flash", "installed desktop version", "native updater action preserved");
           } else {
-            await page.getByRole("status").filter({ hasText: "Desktop status is unavailable. Close and reopen HayKasa to retry." }).waitFor();
+            await page.getByRole("status").filter({ hasText: "Desktop status is unavailable. Close and reopen HeyKasa to retry." }).waitFor();
             coverage.push("rejected native status shows recovery message");
           }
           assert.equal(await windowsDownload.count(), 0, `${testCase.name}: native desktop does not offer its installer`);
