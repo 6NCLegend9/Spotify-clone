@@ -88,7 +88,7 @@ function AccountFriends({ scope }) {
   };
 
   return <main className="page text-white">
-    <header className="page-hero flex flex-wrap items-end gap-5">
+    <header className="page-hero flex flex-wrap items-end justify-start gap-5">
       <span className="grid h-20 w-20 shrink-0 place-items-center rounded-xl bg-[#071328] text-[#3CC8D8]" aria-hidden="true"><FeatureIcon name="friends" size={44} /></span>
       <div className="min-w-0"><h1 className="text-4xl font-bold">Friends</h1><p className="mt-2 text-sm text-[var(--muted)]">See what your friends are playing, if they choose to share it.</p></div>
     </header>

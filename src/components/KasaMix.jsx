@@ -16,6 +16,20 @@ import { playHomeTracks } from "@/utils/playHome";
 import { cleanArtist, cleanTitle } from "@/utils/text";
 import { toUserError } from "@/utils/userError";
 
+// Recommendations change on every request, so the day's new picks are kept on this device:
+// the mix stays the same all day and changes only when the listener asks for a new one.
+const FRESH_KEY = "HayKasa-kasa-mix-picks-v1";
+const today = () => new Date().toISOString().slice(0, 10);
+function readFreshPicks(owner) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FRESH_KEY) || "null");
+    return saved?.owner === owner && saved.day === today() && Array.isArray(saved.tracks) ? saved : null;
+  } catch { return null; }
+}
+function saveFreshPicks(owner, tracks, seed) {
+  try { localStorage.setItem(FRESH_KEY, JSON.stringify({ owner, day: today(), seed, tracks: tracks.slice(0, 200) })); } catch { /* storage full or blocked: the mix still works, it just isn't kept */ }
+}
+
 const BLENDS = [["familiar", "More of what you know"], ["balanced", "Balanced"], ["new", "More new music"]];
 
 export default function KasaMix() {
@@ -42,22 +56,27 @@ function AccountMix({ scope }) {
     setError(null); setSources(null);
     void (async () => {
       try {
+        const saved = refresh ? null : readFreshPicks(scope.owner);
         const [library, history, recommended] = await Promise.all([
           getFavouriteLibrary().catch(() => ({ favourites: [] })),
           requestJson("/api/history").catch(() => ({ data: [] })),
-          requestJson("/api/recommendations"),
+          saved ? null : requestJson("/api/recommendations"),
         ]);
         const liked = await hydrateYouTubeTracks(library.favourites.slice(-150)).catch(() => []);
         if (!active || !scope.isCurrent()) return;
         const sections = recommended?.sections || {};
+        const fresh = saved?.tracks || [...(sections.forYou?.tracks || []), ...(sections.explore?.tracks || [])];
+        const seed = saved?.seed || `${today()}:${refresh ? Date.now() : 0}`;
+        if (!saved) saveFreshPicks(scope.owner, fresh, seed);
         setSources({
           familiar: [...liked, ...(Array.isArray(history?.data) ? history.data : [])],
-          fresh: [...(sections.forYou?.tracks || []), ...(sections.explore?.tracks || [])],
+          fresh,
+          seed,
         });
       } catch (caught) { if (active && scope.isCurrent()) setError(toUserError(caught)); }
     })();
     return () => { active = false; };
-  }, [retry, scope]);
+  }, [retry, refresh, scope]);
 
   const save = async (changes) => {
     if (saving || !scope.isCurrent()) return;
@@ -72,14 +91,13 @@ function AccountMix({ scope }) {
     } finally { if (scope.isCurrent()) setSaving(false); }
   };
 
-  const day = new Date().toISOString().slice(0, 10);
-  const mix = useMemo(() => sources ? buildKasaMix({ ...sources, blend, length, skipArtists, seed: `${day}:${refresh}` }) : [],
-    [sources, blend, length, skipArtists, day, refresh]);
+  const mix = useMemo(() => sources ? buildKasaMix({ ...sources, blend, length, skipArtists }) : [],
+    [sources, blend, length, skipArtists]);
   const artists = useMemo(() => sources ? [...new Set([...mixArtistChoices(sources.familiar), ...skipArtists])] : [], [sources, skipArtists]);
   const toggleArtist = (name) => save({ kasaMixSkipArtists: skipArtists.includes(name) ? skipArtists.filter((item) => item !== name) : [...skipArtists, name].slice(0, 20) });
 
   return <main className="page text-white">
-    <header className="page-hero flex flex-wrap items-end gap-5">
+    <header className="page-hero flex flex-wrap items-end justify-start gap-5">
       <span className="grid h-28 w-28 shrink-0 place-items-center rounded-xl bg-[#071328] text-[#3CC8D8] shadow-lg" aria-hidden="true"><FeatureIcon name="kasa-mix" size={64} /></span>
       <div className="min-w-0">
         <p className="eyebrow">Made for you</p>

@@ -22,7 +22,7 @@ export function clearAccountStorage(storage) {
     const key = storage.key(index);
     if (key && (/^(?:heykasa:history:v1:|heykasa:playback:v1:|HayKasa-home-recommendations-v3:)(?:account:|account%3A)/.test(key)
       || /^heykasa\.library\.view:account:/.test(key)
-      || ["HayKasa-track-cache-v1", "heykasa.jam", "songHistory", "HayKasa-home-recommendations-v2:authenticated"].includes(key))) keys.push(key);
+      || ["HayKasa-track-cache-v1", "heykasa.jam", "songHistory", "HayKasa-home-recommendations-v2:authenticated", "HayKasa-kasa-mix-picks-v1"].includes(key))) keys.push(key);
   }
   for (const key of keys) storage.removeItem(key);
 }

@@ -14,7 +14,11 @@ function configuredLocalOrigins(env) {
 
 export function trustedAppOrigins(env = process.env) {
   if (env.NODE_ENV === "production") {
-    return new Set([PRODUCTION_SITE_URL, PREVIOUS_SITE_URL]);
+    // A preview deployment also trusts its own addresses (set by Vercel), so it can be tested signed in.
+    const previewOrigins = env.VERCEL_ENV === "preview"
+      ? [env.VERCEL_URL, env.VERCEL_BRANCH_URL].filter(Boolean).map((host) => normalizeAppOrigin(`https://${host}`)).filter(Boolean)
+      : [];
+    return new Set([PRODUCTION_SITE_URL, PREVIOUS_SITE_URL, ...previewOrigins]);
   }
 
   return new Set([

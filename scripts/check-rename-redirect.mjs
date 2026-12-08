@@ -17,3 +17,10 @@ test("apps installed before the rename stay on the old address", () => {
 test("both addresses are trusted for requests in production", () => {
   assert.deepEqual([...trustedAppOrigins({ NODE_ENV: "production" })].sort(), ["https://haykasa.vercel.app", "https://heykasa.vercel.app"]);
 });
+
+test("a preview deployment trusts its own addresses, production does not", () => {
+  const preview = trustedAppOrigins({ NODE_ENV: "production", VERCEL_ENV: "preview", VERCEL_URL: "app-abc.vercel.app", VERCEL_BRANCH_URL: "app-git-x.vercel.app" });
+  assert.ok(preview.has("https://app-abc.vercel.app") && preview.has("https://app-git-x.vercel.app"));
+  const production = trustedAppOrigins({ NODE_ENV: "production", VERCEL_ENV: "production", VERCEL_URL: "app-abc.vercel.app" });
+  assert.equal(production.has("https://app-abc.vercel.app"), false);
+});
