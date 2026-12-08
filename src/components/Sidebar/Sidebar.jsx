@@ -23,7 +23,7 @@ import { canUseArcade } from "@/utils/arcadeAccess";
 import { useNav } from "../Layout/AppShell";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import Playlists from "./Playlists";
-import { mixIcon, yearIcon } from "../FeatureIcon";
+import { friendsIcon, mixIcon, yearIcon } from "../FeatureIcon";
 import ItemMenu from "../ItemMenu";
 import { requestJamOpen } from "@/utils/jam.mjs";
 
@@ -44,6 +44,7 @@ const Sidebar = () => {
     ["Kasa Mix", "/kasa-mix", mixIcon],
     ["Your Year", "/your-year", yearIcon],
     ["Following", "/following", FiUsers],
+    ["Friends", "/friends", friendsIcon],
     ...(canUseArcade(session?.user?.email) ? [["Beat Arcade", "/arcade", MdSportsEsports]] : []),
     ["Settings", "/settings", FiSettings],
   ];

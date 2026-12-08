@@ -8,4 +8,5 @@ export default function FeatureIcon({ name, size = "1em", className = "", ...pro
 
 // Lucide-style component for each feature, for icon lists that take a component.
 export const mixIcon = (props) => <FeatureIcon name="kasa-mix" size={24} {...props} />;
+export const friendsIcon = (props) => <FeatureIcon name="friends" size={24} {...props} />;
 export const yearIcon = (props) => <FeatureIcon name="your-year" size={24} {...props} />;

@@ -32,6 +32,7 @@ const initialState = {
   discordPresence: false,
   discordPresenceConsent: false,
   browserNotifications: false,
+  shareListening: false,
   kasaMixBlend: "balanced",
   kasaMixLength: 50,
   kasaMixSkipArtists: [],

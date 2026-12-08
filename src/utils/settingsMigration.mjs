@@ -21,6 +21,7 @@ export const SUPPORTED_USER_SETTING_KEYS = Object.freeze([
   "discordPresence",
   "discordPresenceConsent",
   "browserNotifications",
+  "shareListening",
   "kasaMixBlend",
   "kasaMixLength",
   "kasaMixSkipArtists",

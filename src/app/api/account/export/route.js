@@ -55,6 +55,7 @@ export async function GET(request) {
             snoozedUntil: userData.snoozedUntil,
             listeningEvents: retainedListeningEvents(userData.listeningEvents),
             yearStats: userData.yearStats || [],
+            friends: (userData.friends || []).map(String),
             searches: userData.searches,
             genres: userData.genres,
             tags: userData.tags,

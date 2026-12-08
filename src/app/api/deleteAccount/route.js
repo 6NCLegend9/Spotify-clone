@@ -56,6 +56,7 @@ export async function POST(request) {
           { session },
         );
       }
+      await UserData.updateMany({ friends: user._id }, { $pull: { friends: user._id }, $inc: { __v: 1 } }, { session });
       await Playlist.deleteMany({ user: user._id }, { session });
       await Genre.deleteMany({ scope: "personal", ownerId: user._id }, { session });
       await Tag.deleteMany({ scope: "personal", ownerId: user._id }, { session });

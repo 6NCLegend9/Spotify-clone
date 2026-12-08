@@ -8,7 +8,7 @@ const booleanKeys = new Set([
   "dataSaver", "audioOnly", "wifiOnlyDownloads", "monoAudio", "normalizeLoudness", "explicitContent",
   "privateSession", "listeningInsights", "syncedLyrics", "pictureInPicture",
   "keyboardShortcuts", "captions", "fadeEnabled",
-  "discordPresence", "discordPresenceConsent", "browserNotifications",
+  "discordPresence", "discordPresenceConsent", "browserNotifications", "shareListening",
 ]);
 const enumValues = {
   normalization: new Set(["quiet", "normal", "loud"]),

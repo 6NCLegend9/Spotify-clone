@@ -50,7 +50,7 @@ const labels = (value) => uniqueBy(list(value).map((v) => text(v, 60)).filter(Bo
 const LANGUAGE = /^[\p{L}][\p{L}\p{M}\s-]{1,39}$/u;
 // Consent-style choices are not carried over: the person turns them on again
 // on the new account, where the app asks for them properly.
-const NOT_RESTORED_SETTINGS = new Set(["discordPresence", "discordPresenceConsent", "browserNotifications", "listeningInsights", "privateSession"]);
+const NOT_RESTORED_SETTINGS = new Set(["discordPresence", "discordPresenceConsent", "browserNotifications", "listeningInsights", "privateSession", "shareListening"]);
 
 function restoredSettings(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};

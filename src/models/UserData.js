@@ -26,6 +26,9 @@ const fileSchema = new mongoose.Schema(
             default: [],
             validate: (values) => values.length <= 1000,
         },
+        // Friends are mutual: both accounts list each other. The code is the private invite link.
+        friends: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "user" }], default: [], validate: (values) => values.length <= 200 },
+        friendCode: { type: String, index: { unique: true, sparse: true } },
         // Opt-in yearly totals for "Your Year"; written only while listening insights are on.
         yearStats: {
             type: [{
@@ -140,6 +143,7 @@ const fileSchema = new mongoose.Schema(
             discordPresence: { type: Boolean, default: false },
             discordPresenceConsent: { type: Boolean, default: false },
             browserNotifications: { type: Boolean, default: false },
+            shareListening: { type: Boolean, default: false },
             kasaMixBlend: { type: String, enum: ["familiar", "balanced", "new"], default: "balanced" },
             kasaMixLength: { type: Number, enum: [25, 50, 100], default: 50 },
             kasaMixSkipArtists: { type: [String], default: [], validate: (values) => values.length <= 20 },

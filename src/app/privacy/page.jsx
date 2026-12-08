@@ -77,6 +77,10 @@ export default function PrivacyPage() {
             seconds played. Private sessions are never recorded. Turning insights off deletes them.
             While insights are on we also keep yearly totals for Your Year: minutes listened, minutes per month, and
             your most-played songs.</p>
+          <p className={bodyClass}><strong>Friends.</strong> If you add friends with a friend link, we store the
+            link between your accounts so you appear in each other's Friends list with your display name and picture.
+            Only if you turn on &ldquo;Show what I&rsquo;m playing to friends&rdquo; do your friends also see your latest
+            song. Removing a friend or deleting your account removes the link for both of you.</p>
           <p className={bodyClass}><strong>Technical data.</strong> Our hosting providers process
             standard request information, such as IP address, browser and device type, request
             timing and error or security logs, to deliver and protect the service. Our own error

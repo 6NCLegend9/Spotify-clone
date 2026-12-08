@@ -73,3 +73,30 @@ test("Kasa Mix settings are validated", () => {
     assert.throws(() => validatedSettings(bad, fail), Error, JSON.stringify(bad));
   }
 });
+
+const { FRIEND_CODE, friendActivity, friendInviteUrl } = await import("../src/utils/friends.mjs");
+
+test("friends only see songs from people who share, and never in private sessions", () => {
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  const history = [{ id: "aaaaaaaaaaa", title: "Song", channel: "Nova", thumbnail: "t", playedAt: "2026-12-08T11:55:00Z" }];
+  assert.equal(friendActivity({ settings: {}, songHistory: history }, now), null, "off by default");
+  assert.equal(friendActivity({ settings: { shareListening: true, privateSession: true }, songHistory: history }, now), null);
+  assert.deepEqual(friendActivity({ settings: { shareListening: true }, songHistory: history }, now),
+    { id: "aaaaaaaaaaa", title: "Song", channel: "Nova", thumbnail: "t", playedAt: "2026-12-08T11:55:00.000Z", live: true });
+  assert.equal(friendActivity({ settings: { shareListening: true }, songHistory: [{ ...history[0], playedAt: "2026-12-08T10:00:00Z" }] }, now).live, false);
+  assert.equal(friendActivity({ settings: { shareListening: true }, songHistory: [] }, now), null);
+  assert.equal(friendInviteUrl("https://heykasa.vercel.app", "abc_DEF-123456789"), "https://heykasa.vercel.app/friends?add=abc_DEF-123456789");
+  assert.ok(FRIEND_CODE.test("abcdEFGH12345_-x") && !FRIEND_CODE.test("short") && !FRIEND_CODE.test("abcdEFGH12345_-x?"));
+});
+
+test("friend links are private, mutual and cleaned up on account deletion", () => {
+  const route = read("src/app/api/friends/route.js");
+  assert.match(route, /if \(!isTrustedRequestOrigin\(request\)\) return apiError\("FORBIDDEN"\)/);
+  assert.match(route, /isRateLimited\(`friends:\$\{email\}`/);
+  assert.match(route, /inviter: \{ name: inviter\.user\.userName/, "only the inviter's name is revealed for a code");
+  assert.doesNotMatch(route, /email: /, "never returns email addresses");
+  assert.match(route, /\$addToSet: \{ friends: inviter\.user\._id \}/);
+  assert.match(route, /\$addToSet: \{ friends: user\._id \}/);
+  assert.match(read("src/app/api/deleteAccount/route.js"), /UserData\.updateMany\(\{ friends: user\._id \}, \{ \$pull: \{ friends: user\._id \}/);
+  assert.match(read("src/utils/accountRestore.mjs"), /"shareListening"\]\);/, "sharing consent is never restored from a file");
+});
