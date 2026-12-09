@@ -91,3 +91,15 @@ test("a YouTube Mix becomes playable similar songs without the seed", async () =
   ]);
   assert.deepEqual(normalizeYoutubeMix("x", null), []);
 });
+
+test("YouTube Music rows become search items; rows without a video id or title are dropped", async () => {
+  const { musicRowsToSearchItems } = await import("../src/utils/musicSearchRows.mjs");
+  const items = musicRowsToSearchItems([
+    { id: "dQw4w9WgXcQ", title: "Song", artists: [{ name: "A", channel_id: "UC1" }, { name: "B" }], duration: { seconds: 213 } },
+    { id: "abcdefghijk", title: "Video row", authors: [{ name: "C" }] },
+    { id: "MPREb_album_browse_id", title: "Not a video" },
+    { id: "zzzzzzzzzzz", title: "" },
+  ]);
+  assert.deepEqual(items.map((item) => [item.id.videoId, item.snippet.channelTitle, item.snippet.channelId, item.contentDetails.duration]),
+    [["dQw4w9WgXcQ", "A, B", "UC1", "PT213S"], ["abcdefghijk", "C", "", "PT0S"]]);
+});

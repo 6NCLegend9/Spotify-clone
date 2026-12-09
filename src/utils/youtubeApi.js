@@ -4,6 +4,7 @@ import { reportProvider } from "./providerRequestContext.mjs";
 import { cachedYoutubeRead } from "./providerCache.js";
 import { Innertube, Log, UniversalCache } from "youtubei.js";
 import { cleanTitle } from "./text.js";
+import { musicRowsToSearchItems } from "./musicSearchRows.mjs";
 import { filterDiscoveryMusicResults } from "./officialMusicSearch.mjs";
 import { firstSuccessfulSearch } from "./youtubeSearchFallback.mjs";
 import { isYoutubeVideoId } from "./youtubeVideoId.mjs";
@@ -84,64 +85,52 @@ function artistMusicReader() {
 
 // Songs only, without the Data API: YouTube Music's song search. The plain keyless search
 // has no music filter, so a genre seed like "emo" or "house" returns skits and TV clips.
-function musicRowsToSearchItems(rows, maxResults) {
-  return (Array.isArray(rows) ? rows : []).filter((row) => /^[A-Za-z0-9_-]{11}$/.test(row?.id || "")).slice(0, maxResults).map((row) => ({
-    id: { videoId: row.id },
-    snippet: {
-      title: String(row.title || row.name || ""),
-      channelTitle: (row.artists?.length ? row.artists : row.authors || []).map((artist) => artist?.name).filter(Boolean).join(", ") || row.author?.name || "",
-      channelId: (row.artists?.[0] || row.authors?.[0])?.channel_id || "",
-      description: "",
-      publishedAt: "",
-      thumbnails: { high: { url: `https://i.ytimg.com/vi/${row.id}/hqdefault.jpg` } },
-    },
-    contentDetails: { duration: secondsToIso(Number(row.duration?.seconds) || 0) },
-  })).filter((item) => item.snippet.title);
-}
-
 function musicSearchRows(search, shelf) {
   return search?.[shelf]?.contents || (search?.contents || []).flatMap((group) => group?.contents || []);
 }
 
+async function musicSongSearch(query, maxResults) {
+  const innertube = await getInnertube();
+  const search = await innertube.music.search(String(query || ""), { type: "song" });
+  return musicRowsToSearchItems(musicSearchRows(search, "songs"), maxResults);
+}
+
 export async function searchMusicSongs(query, maxResults = 32) {
-  try {
-    const innertube = await getInnertube();
-    const search = await innertube.music.search(String(query || ""), { type: "song" });
-    return musicRowsToSearchItems(musicSearchRows(search, "songs"), maxResults);
-  } catch {
-    return [];
-  }
+  return musicSongSearch(query, maxResults).catch(() => []);
+}
+
+// Genre playlists and artist mixes are the same for every user: one shared 15-minute copy
+// instead of one fetch per server instance. Empty results are not cached.
+async function sharedMusicItems(params, load) {
+  const result = await cachedYoutubeRead("search", params, {}, async () => ({ ok: true, status: 200, data: { items: await load() } }));
+  return result?.data?.items || [];
 }
 
 // A song search for a genre name only matches titles ("Hardcore Punk Jingle"). YouTube
 // Music's own playlists for the genre hold the songs people know it by. `pick` chooses
 // which playlist, so two shelves for one genre do not repeat each other.
 export async function searchMusicGenreSongs(genre, { pick = 0, maxResults = 40 } = {}) {
-  try {
+  return sharedMusicItems({ q: String(genre || ""), musicShelf: "genre", pick: String(pick) }, async () => {
     const innertube = await getInnertube();
     const search = await innertube.music.search(String(genre || ""), { type: "playlist" });
     const ids = musicSearchRows(search, "playlists").map((row) => row?.id).filter((id) => typeof id === "string" && id);
     if (!ids.length) return [];
     const playlist = await innertube.music.getPlaylist(ids[pick % Math.min(ids.length, 3)]);
     return musicRowsToSearchItems(playlist?.items || playlist?.contents, maxResults);
-  } catch {
-    return [];
-  }
+  }).catch(() => []);
 }
 
 // Songs by artists close to this one: YouTube's Mix seeded from the artist's top song.
 export async function searchMusicSimilarSongs(artist) {
-  try {
-    const [seed] = await searchMusicSongs(artist, 1);
+  return sharedMusicItems({ q: String(artist || ""), musicShelf: "similar" }, async () => {
+    const [seed] = await musicSongSearch(artist, 1);
     if (!seed) return [];
     return (await fetchYouTubeMix(seed.id.videoId)).map((track) => ({
       id: { videoId: track.id },
       snippet: { title: track.title, channelTitle: track.channel, description: "", publishedAt: "", thumbnails: { high: { url: track.thumbnail } } },
       contentDetails: { duration: secondsToIso(track.duration) },
     }));
-  } catch {
-    return [];
-  }
+  }).catch(() => []);
 }
 
 export async function fetchYouTubeArtistSections(channelId) {
@@ -434,22 +423,6 @@ async function mapWithConcurrency(values, concurrency, mapper) {
 
 let officialApiCooldownUntil = 0;
 let officialQuotaWarned = false;
-const OFFICIAL_SEARCH_WINDOW_MS = 60_000;
-const OFFICIAL_SEARCH_MAX_PER_WINDOW = 15;
-let officialSearchWindowStart = 0;
-let officialSearchCount = 0;
-
-function allowOfficialSearch() {
-  const now = Date.now();
-  if (now - officialSearchWindowStart >= OFFICIAL_SEARCH_WINDOW_MS) {
-    officialSearchWindowStart = now;
-    officialSearchCount = 0;
-  }
-  if (officialSearchCount >= OFFICIAL_SEARCH_MAX_PER_WINDOW) return false;
-  officialSearchCount += 1;
-  return true;
-}
-
 function officialApiAvailable() {
   return Date.now() >= officialApiCooldownUntil && Boolean(youtubeApiKey());
 }
@@ -669,10 +642,12 @@ export async function searchYouTubeChannels(query) {
   });
 }
 
-async function fetchFromOfficialApi(endpoint, params, fetchOptions) {
+// A search costs 100 quota units of a 10,000-unit day; a video lookup costs 1. The key is
+// spent on searches only when the user picked a sort, a length filter or a next page.
+async function fetchFromOfficialApi(endpoint, params, { officialSearch = false, ...fetchOptions } = {}) {
   const key = youtubeApiKey();
   if (!key || Date.now() < officialApiCooldownUntil) return null;
-  if (endpoint === "search" && !allowOfficialSearch()) return null;
+  if (endpoint === "search" && !officialSearch) return null;
 
   try {
     const query = new URLSearchParams();
@@ -1096,7 +1071,7 @@ async function youtubeFetchUncached(endpoint, params, fetchOptions) {
   const started = performance.now();
   try {
     const { requireOfficial = false, ...requestOptions } = fetchOptions;
-    const officialResult = await fetchFromOfficialApi(endpoint, params, requestOptions);
+    const officialResult = await fetchFromOfficialApi(endpoint, params, { ...requestOptions, officialSearch: requireOfficial });
     if (officialResult) {
       if (endpoint === "search" && params.type === "video" && officialResult.ok) {
         return { ...officialResult, data: { ...officialResult.data, items: await hydrateSearchItems(officialResult.data?.items || []) }, source: "official" };
@@ -1111,11 +1086,14 @@ async function youtubeFetchUncached(endpoint, params, fetchOptions) {
     );
     if (endpoint === "search") {
       const type = params.type === "playlist" ? "playlist" : "video";
-      // Music-category searches: only the Data API honours the category, so ask
-      // YouTube Music for songs first. Dated and paged searches keep the video search.
-      if (type === "video" && params.videoCategoryId === "10" && !params.publishedAfter && !params.pageToken) {
-        const songs = await searchMusicSongs(params.q || "", maxResults);
-        if (songs.length) return { ok: true, status: 200, source: "music", data: { items: songs } };
+      // Music-category searches are songs only (owner's rule): YouTube Music answers them,
+      // and they never fall through to the plain video search, which has no music filter.
+      if (type === "video" && params.videoCategoryId === "10") {
+        try {
+          return { ok: true, status: 200, source: "music", data: { items: params.publishedAfter ? [] : await musicSongSearch(params.q || "", maxResults) } };
+        } catch {
+          return { ok: false, status: 502, source: "music", data: null };
+        }
       }
       return await firstSuccessfulSearch([
         () => searchViaInnerTubeHttp(params.q || "", type, maxResults),

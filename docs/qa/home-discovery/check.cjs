@@ -56,6 +56,7 @@ assert.equal(discovery.selectHomeDiscovery([pool.slice(0, 3)], { seenIds: pool.m
 assert.equal(discovery.discoverySeenIds([...pool, ...pool].map(t => t.id)).length, 80);
 assert.equal(discovery.discoverySeenIds(Array.from({ length: 200 }, (_, i) => track(i).id)).length, 96);
 assert.equal(discovery.discoverySeenIds([null, {}, '<script>', 'bad']).length, 0);
+let providerSource = '';
 let account = { userData: structuredClone(profile) }, rotation = 0, providerCalls = 0, limited = false;
 const providerQueries = [];
 const route = load('src/app/api/recommendations/route.js', {
@@ -66,7 +67,7 @@ const route = load('src/app/api/recommendations/route.js', {
     providerQueries.push({ endpoint, ...params });
     if (params.type === 'playlist') return { ok: true, data: { items: Array.from({ length: 12 }, (_, i) => ({ id: { playlistId: `PLfixture${String(i).padStart(8, '0')}` }, snippet: { title: `Playlist number ${i}`, channelTitle: 'Curator' } })) } };
     const items = pool.map(t => ({ id: endpoint === 'videos' ? t.id : { videoId: t.id }, snippet: { title: t.title, channelTitle: t.channel, publishedAt: new Date().toISOString() }, status: { embeddable: true, privacyStatus: 'public' } }));
-    return { ok: true, data: { items } };
+    return { ok: true, data: { items }, ...(providerSource ? { source: providerSource } : {}) };
   } },
   '@/utils/text': { cleanTitle: s => s, cleanArtist: s => s },
   '@/utils/explicitContent.mjs': explicit,
@@ -161,6 +162,10 @@ async function highlightCheck() {
 }
 
 (async () => {
+  // The plain video search has no music filter: Home must not build its shelves from it.
+  providerSource = 'fallback';
+  assert.notEqual((await get()).body.source, 'search', 'Home takes nothing from the plain video search');
+  providerSource = ''; rotation = 0;
   let result = await get();
   assert.equal(result.status, 200); assert.equal(result.headers['Cache-Control'], 'private, no-store');
   const firstIds = discovery.homeDiscoveryIds(result.body.sections);
