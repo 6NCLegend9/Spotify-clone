@@ -89,8 +89,8 @@ function musicRowsToSearchItems(rows, maxResults) {
     id: { videoId: row.id },
     snippet: {
       title: String(row.title || row.name || ""),
-      channelTitle: (row.artists || []).map((artist) => artist?.name).filter(Boolean).join(", ") || row.author?.name || "",
-      channelId: row.artists?.[0]?.channel_id || "",
+      channelTitle: (row.artists?.length ? row.artists : row.authors || []).map((artist) => artist?.name).filter(Boolean).join(", ") || row.author?.name || "",
+      channelId: (row.artists?.[0] || row.authors?.[0])?.channel_id || "",
       description: "",
       publishedAt: "",
       thumbnails: { high: { url: `https://i.ytimg.com/vi/${row.id}/hqdefault.jpg` } },
