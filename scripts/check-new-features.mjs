@@ -163,3 +163,14 @@ test("a liked fan upload counts as the artist's song by name; another artist's c
   assert.equal(trackIsByArtist({ title: "Song", artists: [{ name: "X", channelId: id }] }, id, "BigXthaPlug"), true);
   assert.equal(trackIsByArtist(fanUpload, id, ""), false);
 });
+
+test("Discord status is a Listening activity that names the song, and the desktop keeps those fields", async () => {
+  const { buildDiscordActivity } = await import("../src/utils/discordPresence.mjs");
+  const { sanitizeActivity } = await import("../desktop/src/discord/ipcClient.mjs");
+  const sent = sanitizeActivity(buildDiscordActivity({ track: { id: "dQw4w9WgXcQ", title: "Song", artist: "Artist", duration: 200 }, startedAt: 1_800_000_000_000 }));
+  assert.equal(sent.type, 2);
+  assert.equal(sent.status_display_type, 2);
+  assert.equal(sent.details, "Song");
+  assert.ok(sent.timestamps.end > sent.timestamps.start, "start and end give the progress bar");
+  assert.equal(sanitizeActivity({ type: 0, status_display_type: 9 }).status_display_type, undefined);
+});

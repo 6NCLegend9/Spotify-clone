@@ -48,6 +48,8 @@ export function sanitizeActivity(value) {
     type: [0, 2, 3, 5].includes(Number(value.type)) ? Number(value.type) : 0,
   };
 
+  if ([0, 1, 2].includes(value.status_display_type)) activity.status_display_type = value.status_display_type;
+
   const details = cleanText(value.details);
   const state = cleanText(value.state);
   if (details) activity.details = details;

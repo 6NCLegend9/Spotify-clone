@@ -1,6 +1,6 @@
 import { isJamCode, normalizeJamCode } from "./jam.mjs";
 
-const PLAYING_TYPE = 0;
+const LISTENING_TYPE = 2;
 const MAX_PRESENCE_TEXT = 128;
 const MAX_BUTTON_LABEL = 32;
 const MAX_PARTY = 50;
@@ -83,9 +83,10 @@ export function buildDiscordActivity({
     : undefined;
 
   const activity = {
-    // Discord local RPC Rich Presence is most compatible with the standard
-    // custom application activity type. Song and artist stay in details/state.
-    type: PLAYING_TYPE,
+    // "Listening to HeyKasa" with a song progress bar, like other music apps; the member
+    // list shows the song title (status_display_type 2 = details) instead of the app name.
+    type: LISTENING_TYPE,
+    status_display_type: 2,
     details: clipPresenceText(track.title),
     state: clipPresenceText(track.artist || siteName),
     ...(timestamps ? { timestamps } : {}),
