@@ -113,3 +113,12 @@ export function preferredArtistChannel(results, name) {
   });
   return matches[0] || null;
 }
+
+// A song belongs to an artist when a credit links to their channel, or, for a credit with no
+// channel (re-uploads and fan videos only name the artist in the title), when the name matches.
+export function trackIsByArtist(track, artistId, artistName = "") {
+  const name = normalizeRadioArtist(artistName);
+  return trackArtistCredits(track).some(credit => credit.channelId
+    ? credit.channelId === artistId
+    : Boolean(name) && normalizeRadioArtist(credit.name) === name);
+}

@@ -26,7 +26,7 @@ import ItemMenu from "@/components/ItemMenu";
 import FavouriteTrackButton from "@/components/FavouriteTrackButton";
 import { ArtistDiscography, ArtistPlaylistRail, ArtistVideoRail, RelatedArtistRail } from "@/components/ArtistCatalogRails";
 import { getFavouriteLibrary, hydrateYouTubeTracks, validYouTubeIds } from "@/services/libraryApi";
-import { musicReleaseHref, trackArtistCredits } from "@/utils/artistNavigation.mjs";
+import { musicReleaseHref, trackArtistCredits, trackIsByArtist } from "@/utils/artistNavigation.mjs";
 import { requestJson } from "@/services/http";
 import { toUserError } from "@/utils/userError";
 import { cleanTitle } from "@/utils/text";
@@ -244,7 +244,7 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
   const playlists = Array.isArray(sections?.playlists) ? sections.playlists : [];
   const musicVideos = withKnownDurations(Array.isArray(sections?.musicVideos) ? sections.musicVideos : [], [...tracks, ...popularTracks]);
   const relatedArtists = Array.isArray(sections?.relatedArtists) ? sections.relatedArtists : [];
-  const byThisArtist = track => trackArtistCredits(track).some(credit => credit.channelId === artistId);
+  const byThisArtist = track => trackIsByArtist(track, artistId, title);
   const knownArtistTracks = new Map([...tracks, ...popularTracks, ...musicVideos].filter(byThisArtist).map(track => [track.id, track]));
   const likedTracks = savedTracks.flatMap(track => {
     const known = knownArtistTracks.get(track.id);

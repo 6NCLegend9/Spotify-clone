@@ -149,3 +149,14 @@ test("suggestions skip TV clips, but a picked song with Scenes in the title stil
   }
   assert.equal(isMusicPlaybackCandidate({ title: "Billy Joel - Scenes from an Italian Restaurant" }), true);
 });
+
+test("a liked fan upload counts as the artist's song by name; another artist's channel does not", async () => {
+  const { trackIsByArtist } = await import("../src/utils/artistNavigation.mjs");
+  const id = "UCEJdOGwm6CNtc_kIa_Qjy6A", other = "UCaaaaaaaaaaaaaaaaaaaaaa";
+  const fanUpload = { title: "BigXthaPlug ft. Dababy & That Mexican OT - Pressure (Music Video)", channel: "StreetPlayerhx", channelId: other };
+  assert.equal(trackIsByArtist(fanUpload, id, "BigXthaPlug"), true);
+  assert.equal(trackIsByArtist(fanUpload, id, "2Pac"), false);
+  assert.equal(trackIsByArtist({ title: "Song", artists: [{ name: "BigXthaPlug", channelId: other }] }, id, "BigXthaPlug"), false);
+  assert.equal(trackIsByArtist({ title: "Song", artists: [{ name: "X", channelId: id }] }, id, "BigXthaPlug"), true);
+  assert.equal(trackIsByArtist(fanUpload, id, ""), false);
+});
