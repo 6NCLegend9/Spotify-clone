@@ -21,6 +21,24 @@ import useMediaQuery from "@/hooks/useMediaQuery";
 import { COMPACT_TOUCH_QUERY } from "@/utils/responsivePolicy.mjs";
 import { HIDDEN_YOUTUBE_VIEWPORT } from "@/utils/youtubePresentationPolicy.mjs";
 
+// The artist's picture for "Artists on this track". The artist endpoint is CDN-cached, so a
+// credit costs at most one request per artist; credits without a channel keep the note icon.
+const artistPortraits = new Map<string, Promise<string>>();
+function ArtistCreditAvatar({ channelId }: { channelId?: string }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    setSrc("");
+    if (!channelId) return undefined;
+    let active = true;
+    if (!artistPortraits.has(channelId)) artistPortraits.set(channelId, fetch(`/api/artist-sections?id=${encodeURIComponent(channelId)}`)
+      .then((response) => response.ok ? response.json() : null).then((data) => String(data?.artist?.thumbnail || "")).catch(() => ""));
+    void artistPortraits.get(channelId)!.then((url) => { if (active) setSrc(url); });
+    return () => { active = false; };
+  }, [channelId]);
+  return <span className={styles.artistAvatar} aria-hidden="true">{src ? <img src={src} alt="" width={44} height={44} onError={() => setSrc("")} /> : <Music2 size={22} />}</span>;
+}
+
+
 const SyncedLyrics = dynamic(() => import("./SyncedLyrics"), { ssr: false });
 const ClockedSyncedLyrics = dynamic(() => import("./ClockedSyncedLyrics"), { ssr: false });
 const MEDIA_MODE_KEY = "heykasa.media.presentation";
@@ -573,7 +591,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
           {!mobile && artistCredits.length > 0 && <section className={styles.detailCard} aria-label="Artists on this track">
             <h3>Artists on this track</h3>
             {artistCredits.map((artist) => <Link key={artist.channelId || artist.name} href={artistPageHref(artist.channelId, artist.name)} onClick={dismiss} className={styles.artistCredit}>
-              <span className={styles.artistAvatar} aria-hidden="true"><Music2 size={22} /></span>
+              <ArtistCreditAvatar channelId={artist.channelId} />
               <span><strong>{artist.name}</strong><small>Visit artist</small></span>
             </Link>)}
           </section>}
