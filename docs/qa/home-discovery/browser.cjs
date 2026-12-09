@@ -112,10 +112,14 @@ function verify(state) {
         const playedId = await page.locator('[data-home-section="for-you"] [data-home-track]').last().getAttribute('data-home-track');
         const played = selectedFeed.sections.forYou.tracks.find(track => track.id === playedId);
         assert(played);
+        // Home stays put during a visit: a play neither refetches nor reshuffles the shelves.
+        const shelf = () => page.locator('[data-home-section="for-you"] [data-home-track]').evaluateAll(nodes => nodes.map(node => node.dataset.homeTrack));
+        const shown = await shelf(), requestsBefore = recommendationRequests.length;
         await page.evaluate(entry => window.dispatchEvent(new CustomEvent('heykasa:history-changed', { detail: { owner: 'account:alice', entry } })), played);
-        await page.waitForFunction(id => document.querySelectorAll('[data-home-section="for-you"] [data-home-track]').length === 12 && ![...document.querySelectorAll('[data-home-section="for-you"] [data-home-track]')].some(node => node.dataset.homeTrack === id), playedId);
+        await page.waitForTimeout(1500);
+        assert.deepEqual(await shelf(), shown, 'Playing a song leaves the Made for you shelf as it was');
+        assert.equal(recommendationRequests.length, requestsBefore, 'Playing a song does not refetch Home');
         verify(await inspect(page));
-        assert(recommendationRequests.at(-1).includes(playedId), 'Refill sends local history before the server save');
       }
       await page.getByRole('button', { name: 'Music', exact: true }).click();
       const musicOnly = await inspect(page);
