@@ -22,19 +22,20 @@ import { COMPACT_TOUCH_QUERY } from "@/utils/responsivePolicy.mjs";
 import { HIDDEN_YOUTUBE_VIEWPORT } from "@/utils/youtubePresentationPolicy.mjs";
 
 // The artist's picture for "Artists on this track". The artist endpoint is CDN-cached, so a
-// credit costs at most one request per artist; credits without a channel keep the note icon.
+// credit costs at most one request per artist; a credit without a channel is looked up by name.
 const artistPortraits = new Map<string, Promise<string>>();
-function ArtistCreditAvatar({ channelId }: { channelId?: string }) {
+function ArtistCreditAvatar({ channelId, name }: { channelId?: string; name: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     setSrc("");
-    if (!channelId) return undefined;
+    const key = channelId || name;
+    if (!key) return undefined;
     let active = true;
-    if (!artistPortraits.has(channelId)) artistPortraits.set(channelId, fetch(`/api/artist-sections?id=${encodeURIComponent(channelId)}`)
+    if (!artistPortraits.has(key)) artistPortraits.set(key, fetch(`/api/artist-sections?${channelId ? "id" : "name"}=${encodeURIComponent(key)}`)
       .then((response) => response.ok ? response.json() : null).then((data) => String(data?.artist?.thumbnail || "")).catch(() => ""));
-    void artistPortraits.get(channelId)!.then((url) => { if (active) setSrc(url); });
+    void artistPortraits.get(key)!.then((url) => { if (active) setSrc(url); });
     return () => { active = false; };
-  }, [channelId]);
+  }, [channelId, name]);
   return <span className={styles.artistAvatar} aria-hidden="true">{src ? <img src={src} alt="" width={44} height={44} onError={() => setSrc("")} /> : <Music2 size={22} />}</span>;
 }
 
@@ -591,7 +592,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
           {!mobile && artistCredits.length > 0 && <section className={styles.detailCard} aria-label="Artists on this track">
             <h3>Artists on this track</h3>
             {artistCredits.map((artist) => <Link key={artist.channelId || artist.name} href={artistPageHref(artist.channelId, artist.name)} onClick={dismiss} className={styles.artistCredit}>
-              <ArtistCreditAvatar channelId={artist.channelId} />
+              <ArtistCreditAvatar channelId={artist.channelId} name={artist.name} />
               <span><strong>{artist.name}</strong><small>Visit artist</small></span>
             </Link>)}
           </section>}
