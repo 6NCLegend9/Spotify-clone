@@ -31,7 +31,9 @@ export function isTrustedRequestOrigin(request, env = process.env) {
   const origin = normalizeAppOrigin(request?.headers?.get?.("origin"), {
     allowLocalHttp: env.NODE_ENV !== "production",
   });
-  return Boolean(origin && trustedAppOrigins(env).has(origin));
+  if (origin) return trustedAppOrigins(env).has(origin);
+  // Browsers send no Origin on same-origin GETs; Sec-Fetch-Site is set by the browser and pages can't forge it.
+  return !request?.headers?.get?.("origin") && request?.headers?.get?.("sec-fetch-site") === "same-origin";
 }
 
 export function resolveAuthBaseUrl(baseUrl, env = process.env) {

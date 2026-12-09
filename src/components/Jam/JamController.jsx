@@ -83,9 +83,11 @@ export default function JamController() {
     return () => window.removeEventListener(JAM_OPEN_EVENT, openSheet);
   }, []);
 
+  const loadRooms = jam?.loadRooms, role = jam?.role;
   useEffect(() => {
-    if (open && !jam?.role) void jam?.loadRooms?.();
-  }, [jam, open]);
+    if (open && !role) void loadRooms?.();
+    // Not [jam]: that object is new on every render, which re-ran this in a tight request loop.
+  }, [loadRooms, open, role]);
 
   useEffect(() => {
     if (!jam?.code || typeof window === "undefined") {
