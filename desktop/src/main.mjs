@@ -1345,6 +1345,14 @@ if (registerSingleInstance()) {
       platform: process.platform,
       arch: process.arch,
     });
+    // "Start with Windows" was registered for HayKasa.exe before the rename; move it to this exe.
+    if (app.isPackaged && process.platform === "win32") {
+      const legacyExe = path.join(path.dirname(process.execPath), "HayKasa.exe");
+      if (legacyExe !== process.execPath && app.getLoginItemSettings({ path: legacyExe }).openAtLogin === true) {
+        app.setLoginItemSettings({ openAtLogin: true, openAsHidden: false });
+        logger.info("auto_launch_migrated");
+      }
+    }
     const actualAutoLaunch = app.getLoginItemSettings().openAtLogin === true;
     if (store.get("autoLaunch") !== actualAutoLaunch) store.set("autoLaunch", actualAutoLaunch);
 
