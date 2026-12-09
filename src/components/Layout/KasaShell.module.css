@@ -62,7 +62,7 @@
 :global(.app-shell):has(.navbar) :global(.nav-link) { border: 0; background: transparent; border-radius: 4px; box-shadow: none; animation: none; min-height: 44px; color: var(--muted); font-size: 14px; }
 :global(.app-shell):has(.navbar) :global(.nav-link:hover), :global(.app-shell):has(.navbar) :global(.nav-link.is-active) { background: #ffffff12; color: #fff; }
 :global(.app-shell):has(.navbar) :global(.kasa-library-scroll) { overflow-y: auto; min-height: 0; flex: 1; padding: 0 8px 12px; scrollbar-gutter: stable; }
-:global(.app-shell):has(.navbar) :global(.kasa-library-pills) { position: sticky; top: 0; z-index: 2; background: var(--navy-surface); display: flex; gap: 8px; padding: 0 8px 8px; overflow-x: auto; }
+:global(.app-shell):has(.navbar) :global(.kasa-library-pills) { position: sticky; top: 0; z-index: 2; background: var(--navy-surface); display: flex; gap: 8px; padding: 10px 8px 8px; overflow-x: auto; }
 :global(.app-shell):has(.navbar) :global(.kasa-library-pills button) { display: flex; align-items: center; min-height: 36px; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: #ffffff12; white-space: nowrap; }
 :global(.app-shell):has(.navbar) :global(.kasa-library-pills button[aria-pressed="true"]) { background: #fff; color: #000; }
 :global(.app-shell):has(.navbar) :global(.kasa-sidebar-extra) { padding: 16px 8px; color: var(--muted); }

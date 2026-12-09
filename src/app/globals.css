@@ -3780,10 +3780,9 @@ body {
 [data-context-target] { -webkit-touch-callout: none; }
 
 /* Artist credits remain separately operable without changing fixed-height song rows. */
-.artist-links[class] { display: block; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; white-space: nowrap; text-overflow: clip; scrollbar-width: none; }
-/* Long credits still scroll (trackpad, or tabbing to each link), but without a scrollbar under every card. */
-.artist-links[class]::-webkit-scrollbar { display: none; }
-.artist-links a { display: inline-block; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.artist-links[class] { display: block; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Long credits end in "…"; tabbing to a hidden link still scrolls it into view. */
+.artist-links a { display: inline; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .artist-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 2px; }
 
 
