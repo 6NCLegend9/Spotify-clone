@@ -2,7 +2,7 @@ import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
 import { NextResponse } from "next/server";
 import UserData from "@/models/UserData";
 import Genre from "@/models/Genre";
-import { youtubeFetch } from "@/utils/youtubeApi";
+import { searchMusicGenreSongs, searchMusicSimilarSongs, youtubeFetch } from "@/utils/youtubeApi";
 import { cleanArtist, cleanTitle } from "@/utils/text";
 import { isTrackAllowed } from "@/utils/explicitContent.mjs";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
@@ -69,7 +69,7 @@ function normalizeVideo(item, reason, extra = {}) {
   };
 }
 
-async function searchYouTube(query, reason, extra = {}, { fresh = false } = {}) {
+async function searchYouTube(query, reason, extra = {}, { fresh = false, genre = "", similarTo = "", pick = 0 } = {}) {
   const cutoff = new Date(Date.now() - 180 * 86400_000).toISOString().slice(0, 10) + "T00:00:00Z";
   const cacheKey = `videos:${query.toLowerCase()}:${fresh ? cutoff : "relevance"}`;
   const cached = getCachedSearches(cacheKey);
@@ -85,7 +85,9 @@ async function searchYouTube(query, reason, extra = {}, { fresh = false } = {}) 
     safeSearch: "moderate",
     ...(fresh ? { order: "date", publishedAfter: cutoff } : {}),
   };
-  const { ok, data, source } = await youtubeFetch("search", params, { next: { revalidate: 3600 } });
+  // A genre or "similar artists" seed is not a song title: take the genre's playlist or the artist's Mix.
+  const smart = fresh ? [] : similarTo ? await searchMusicSimilarSongs(similarTo) : genre ? await searchMusicGenreSongs(genre, { pick }) : [];
+  const { ok, data, source } = smart.length ? { ok: true, data: { items: smart } } : await youtubeFetch("search", params, { next: { revalidate: 3600 } });
   // The plain video search ("fallback") has no music filter: Home takes songs or nothing.
   if (!ok || source === "fallback") return [];
   const videos = (Array.isArray(data?.items) ? data.items : [])
@@ -242,13 +244,13 @@ export async function GET(request) {
       const seeds = plan.seeds;
       const explorationSeeds = plan.explorationSeeds;
       const [groups, explorationGroups, familiarPlaylists, explorationPlaylists] = await Promise.all([
-        Promise.all(seeds.map(({ query, reason, genre }) => searchYouTube(query, reason, { seedQuery: query, genre }))),
+        Promise.all(seeds.map(({ query, reason, genre }) => searchYouTube(query, reason, { seedQuery: query, genre }, { genre }))),
         Promise.all(explorationSeeds.map(async (seed) => {
           const extra = { seedQuery: seed.query, genre: seed.genre };
           const knownArtists = [...(profile?.followedArtists || []), ...(profile?.followedArtistsMeta || []).map((artist) => artist?.name), ...(seed.excludeArtist ? [seed.excludeArtist] : [])].filter(Boolean);
           const allowed = (video) => isNewDiscoveryArtist(video, knownArtists);
           const fresh = (await searchYouTube(seed.query, seed.reason, extra, { fresh: true })).filter(allowed);
-          return fresh.length ? fresh : (await searchYouTube(seed.query, seed.reason, extra)).filter(allowed);
+          return fresh.length ? fresh : (await searchYouTube(seed.query, seed.reason, extra, { genre: seed.genre, similarTo: seed.excludeArtist, pick: 1 })).filter(allowed);
         })),
         Promise.all(seeds.map((seed) => searchPlaylists(seed.query))),
         Promise.all(explorationSeeds.map((seed) => searchPlaylists(seed.query))),

@@ -61,7 +61,7 @@ const providerQueries = [];
 const route = load('src/app/api/recommendations/route.js', {
   'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status || 200, headers: options.headers || {} }) } },
   '@/models/UserData': {}, '@/models/Genre': {}, '@/services/genreCatalog': {}, '@/utils/genreTaxonomy': {}, '@/utils/trustedOrigin': {},
-  '@/utils/youtubeApi': { searchMusicSongs: async () => [], youtubeFetch: async (endpoint, params) => {
+  '@/utils/youtubeApi': { searchMusicGenreSongs: async () => [], searchMusicSimilarSongs: async () => [], youtubeFetch: async (endpoint, params) => {
     providerCalls++;
     providerQueries.push({ endpoint, ...params });
     if (params.type === 'playlist') return { ok: true, data: { items: Array.from({ length: 12 }, (_, i) => ({ id: { playlistId: `PLfixture${String(i).padStart(8, '0')}` }, snippet: { title: `Playlist number ${i}`, channelTitle: 'Curator' } })) } };

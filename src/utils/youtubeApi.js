@@ -84,23 +84,61 @@ function artistMusicReader() {
 
 // Songs only, without the Data API: YouTube Music's song search. The plain keyless search
 // has no music filter, so a genre seed like "emo" or "house" returns skits and TV clips.
+function musicRowsToSearchItems(rows, maxResults) {
+  return (Array.isArray(rows) ? rows : []).filter((row) => /^[A-Za-z0-9_-]{11}$/.test(row?.id || "")).slice(0, maxResults).map((row) => ({
+    id: { videoId: row.id },
+    snippet: {
+      title: String(row.title || row.name || ""),
+      channelTitle: (row.artists || []).map((artist) => artist?.name).filter(Boolean).join(", ") || row.author?.name || "",
+      channelId: row.artists?.[0]?.channel_id || "",
+      description: "",
+      publishedAt: "",
+      thumbnails: { high: { url: `https://i.ytimg.com/vi/${row.id}/hqdefault.jpg` } },
+    },
+    contentDetails: { duration: secondsToIso(Number(row.duration?.seconds) || 0) },
+  })).filter((item) => item.snippet.title);
+}
+
+function musicSearchRows(search, shelf) {
+  return search?.[shelf]?.contents || (search?.contents || []).flatMap((group) => group?.contents || []);
+}
+
 export async function searchMusicSongs(query, maxResults = 32) {
   try {
     const innertube = await getInnertube();
     const search = await innertube.music.search(String(query || ""), { type: "song" });
-    const rows = search?.songs?.contents || (search?.contents || []).flatMap((shelf) => shelf?.contents || []);
-    return rows.filter((row) => /^[A-Za-z0-9_-]{11}$/.test(row?.id || "")).slice(0, maxResults).map((row) => ({
-      id: { videoId: row.id },
-      snippet: {
-        title: String(row.title || row.name || ""),
-        channelTitle: (row.artists || []).map((artist) => artist?.name).filter(Boolean).join(", ") || row.author?.name || "",
-        channelId: row.artists?.[0]?.channel_id || "",
-        description: "",
-        publishedAt: "",
-        thumbnails: { high: { url: `https://i.ytimg.com/vi/${row.id}/hqdefault.jpg` } },
-      },
-      contentDetails: { duration: secondsToIso(Number(row.duration?.seconds) || 0) },
-    })).filter((item) => item.snippet.title);
+    return musicRowsToSearchItems(musicSearchRows(search, "songs"), maxResults);
+  } catch {
+    return [];
+  }
+}
+
+// A song search for a genre name only matches titles ("Hardcore Punk Jingle"). YouTube
+// Music's own playlists for the genre hold the songs people know it by. `pick` chooses
+// which playlist, so two shelves for one genre do not repeat each other.
+export async function searchMusicGenreSongs(genre, { pick = 0, maxResults = 40 } = {}) {
+  try {
+    const innertube = await getInnertube();
+    const search = await innertube.music.search(String(genre || ""), { type: "playlist" });
+    const ids = musicSearchRows(search, "playlists").map((row) => row?.id).filter((id) => typeof id === "string" && id);
+    if (!ids.length) return [];
+    const playlist = await innertube.music.getPlaylist(ids[pick % Math.min(ids.length, 3)]);
+    return musicRowsToSearchItems(playlist?.items || playlist?.contents, maxResults);
+  } catch {
+    return [];
+  }
+}
+
+// Songs by artists close to this one: YouTube's Mix seeded from the artist's top song.
+export async function searchMusicSimilarSongs(artist) {
+  try {
+    const [seed] = await searchMusicSongs(artist, 1);
+    if (!seed) return [];
+    return (await fetchYouTubeMix(seed.id.videoId)).map((track) => ({
+      id: { videoId: track.id },
+      snippet: { title: track.title, channelTitle: track.channel, description: "", publishedAt: "", thumbnails: { high: { url: track.thumbnail } } },
+      contentDetails: { duration: secondsToIso(track.duration) },
+    }));
   } catch {
     return [];
   }
