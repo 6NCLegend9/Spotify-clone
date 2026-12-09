@@ -5,3 +5,10 @@
   Pop $0
   Sleep 500
 !macroend
+
+; Versions before the rename left "HayKasa" shortcuts behind. They point at a program that no
+; longer exists, and Windows then shows a blank taskbar icon for the running app.
+!macro customInstall
+  Delete "$SMPROGRAMS\HayKasa.lnk"
+  Delete "$DESKTOP\HayKasa.lnk"
+!macroend
