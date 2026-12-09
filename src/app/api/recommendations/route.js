@@ -12,7 +12,7 @@ import {
   resolveGenrePreferences,
   resolveRecommendationPlan,
 } from "@/utils/recommendationSeeds.mjs";
-import { buildOfficialMusicQuery, filterDiscoveryMusicResults, isTvClip, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
+import { buildOfficialMusicQuery, filterDiscoveryMusicResults, isDiscoveryMusicCandidate, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { canonicalSongIdentity } from "@/utils/songIdentity.mjs";
 import {
   ApiRouteError,
@@ -199,7 +199,7 @@ export async function GET(request) {
     const filterRecommendations = (videos) => uniqueSongs(videos
       .filter((video) => !excluded.has(video.id) && !snoozed.has(video.id) && !skipped.has(video.id) && !recent.has(video.id))
       .filter((video) => !recentIdentities.has(canonicalSongIdentity(video)))
-      .filter((video) => !isTvClip(video))
+      .filter((video) => isDiscoveryMusicCandidate(video))
       .filter((video) => isTrackAllowed(video, !explicitDisabled)));
 
     let source = "search";

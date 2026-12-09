@@ -32,10 +32,24 @@ test("discovery keeps real songs and drops mixes, loops, clips and reactions", (
   ]);
 });
 
-test("asking for long or short forms still finds them", () => {
-  assert.equal(isDiscoveryMusicCandidate(track("Drake 2025 MIX Best Collection", 6198), "drake mix"), true);
-  assert.equal(isDiscoveryMusicCandidate(track("Drake - God's plan 1 hour", 3543), "god's plan 1 hour"), true);
-  assert.equal(isDiscoveryMusicCandidate(track("Thriller (Full Album)", 2520), "thriller full album"), true);
+test("mixes, sets and radio streams never show, even when the search asks for them", () => {
+  assert.equal(isDiscoveryMusicCandidate(track("Drake 2025 MIX Best Collection", 6198), "drake mix"), false);
+  assert.equal(isDiscoveryMusicCandidate(track("Drake - God's plan 1 hour", 3543), "god's plan 1 hour"), false);
+  assert.equal(isDiscoveryMusicCandidate(track("Thriller (Full Album)", 2520), "thriller full album"), false);
+  for (const title of [
+    "BEST DRUM & BASS SET 2023 | Andromedik, Blaine Stranger",
+    "Drum & Bass 24/7 Radio \u{1F534} Live | Non-Stop DNB",
+    "Liquid Drum & Bass Sessions 2020 Vol 39",
+    "Liquid Drum and Bass Mix #107",
+    "PARADISE | Liquid DnB/Jungle Mix to Relax",
+    "stop scrolling, your daily dose of drum and bass",
+    "DnB Radio 24/7 \u2022 Jungle Radio",
+  ]) assert.equal(isDiscoveryMusicCandidate(track(title, 0)), false, title);
+  // Song-length versions and songs that merely contain these words stay.
+  assert.equal(isDiscoveryMusicCandidate(track("Fisher - Losing It (Extended Mix)", 390)), true);
+  assert.equal(isDiscoveryMusicCandidate(track("Queen - Radio Ga Ga (Official Video)", 350)), true);
+  assert.equal(isDiscoveryMusicCandidate(track("Adele - Set Fire to the Rain", 242)), true);
+  assert.equal(isDiscoveryMusicCandidate(track("J. Cole - Drum n Bass (Official Audio)", 200)), true);
   assert.equal(isDiscoveryMusicCandidate(track("Intro", 45), "drake intro"), true);
   assert.equal(isDiscoveryMusicCandidate(track("Reacting to Drake", 300, "TheReactKings"), "drake reaction"), false);
 });

@@ -67,10 +67,9 @@ export const isTvClip = (result) => [result?.title || result?.name, result?.chan
 
 // Discovery (search, radio, recommendations, artist pages) is stricter than
 // playback: a track the user saved or picked keeps playing, but autoplay and
-// result lists skip long mixes, loops, compilations and short clips unless the
-// search itself asked for them.
+// result lists show songs only. Mixes, DJ sets, radio streams, loops and
+// compilations never appear, even when the search asks for them (owner's rule).
 const NON_MUSIC_CHANNEL_PATTERN = /react/i;
-const WANTS_LONG_FORM = /\b(?:mix|mixtape|hours?|hrs?|album|compilation|playlist|megamix|non\s*stop|set|medley|extended|loop|full|best\s+of)\b/i;
 const WANTS_SHORT_CLIP = /\b(?:shorts?|clip|snippet|intro|interlude|skit)\b/i;
 const LONG_FORM_TITLE_PATTERNS = [
   /\b\d+\s*(?:hours?|hrs?)\b/i,
@@ -85,7 +84,17 @@ const LONG_FORM_TITLE_PATTERNS = [
   /\b(?:19|20)\d\d\s+mix\b|\bmix\s+(?:19|20)\d\d\b/i,
   /\b\d{3}\s*hz\b/i,
   /\bloop(?:ed)?\b/i,
+  /\b24\s*\/\s*7\b/,
+  /\u{1F534}/u,
+  /\bradio\b.*\b(?:live|stream)\b|\b(?:live|stream)\b.*\bradio\b/i,
+  /\bvol(?:ume)?\.?\s*\d+/i,
+  /\b(?:to|for)\s+(?:relax|study|sleep|work|focus|chill|game|gaming)\w*\b/i,
+  /\bdaily\s+dose\b/i,
 ];
+// "Mix", "set" and "session" name a DJ mix unless the track is song length
+// ("Song (Extended Mix)", 5 minutes). With no known length they count as a mix.
+const MIX_TITLE_PATTERN = /\bmix(?:tape|es)?\b|\b(?:dj|live|full|b2b)\s+set\b|\bset\s+(?:19|20)\d\d\b|\bsessions?\b/i;
+const MAX_SONG_VERSION_SECONDS = 10 * 60;
 const MIN_DISCOVERY_SECONDS = 60;
 const MAX_DISCOVERY_SECONDS = 15 * 60;
 
@@ -146,12 +155,13 @@ export function isDiscoveryMusicCandidate(result, query = "") {
   const requested = String(query || "");
   if (NON_MUSIC_CHANNEL_PATTERN.test(channel)) return false;
   if (isTvClip(result)) return false;
-  const wantsLong = WANTS_LONG_FORM.test(requested);
-  if (!wantsLong && LONG_FORM_TITLE_PATTERNS.some((pattern) => pattern.test(title))) return false;
+  if (LONG_FORM_TITLE_PATTERNS.some((pattern) => pattern.test(title))) return false;
   const seconds = Number(result?.duration);
-  if (Number.isFinite(seconds) && seconds > 0) {
+  const known = Number.isFinite(seconds) && seconds > 0;
+  if (MIX_TITLE_PATTERN.test(title) && !(known && seconds <= MAX_SONG_VERSION_SECONDS)) return false;
+  if (known) {
     if (seconds < MIN_DISCOVERY_SECONDS && !WANTS_SHORT_CLIP.test(requested)) return false;
-    if (seconds > MAX_DISCOVERY_SECONDS && !wantsLong) return false;
+    if (seconds > MAX_DISCOVERY_SECONDS) return false;
   }
   return true;
 }
