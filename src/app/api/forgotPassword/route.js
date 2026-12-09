@@ -145,7 +145,7 @@ export async function PUT(request) {
         },
         $inc: { sessionVersion: 1 },
       },
-      { new: true },
+      { returnDocument: "after" },
     ).select("_id");
 
     if (!user) {

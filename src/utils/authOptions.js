@@ -201,7 +201,7 @@ export const authOptions = {
                   { $or: [{ password: { $exists: false } }, { password: null }, { password: "" }] },
                   { $or: [{ googleSubject: { $exists: false } }, { googleSubject: null }] },
                 ],
-              }, { $set: { googleSubject: subject } }, { new: true });
+              }, { $set: { googleSubject: subject } }, { returnDocument: "after" });
               if (!linked) return false;
             }
             await ensureUserData(userDB);

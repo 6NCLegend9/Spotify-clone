@@ -23,7 +23,7 @@ async function ensureCode(userData) {
   if (userData.friendCode) return userData.friendCode;
   const code = newCode();
   const updated = await UserData.findOneAndUpdate({ _id: userData._id, friendCode: { $exists: false } },
-    { $set: { friendCode: code } }, { new: true }).select("friendCode").lean();
+    { $set: { friendCode: code } }, { returnDocument: "after" }).select("friendCode").lean();
   return updated?.friendCode || (await UserData.findById(userData._id).select("friendCode").lean())?.friendCode || code;
 }
 

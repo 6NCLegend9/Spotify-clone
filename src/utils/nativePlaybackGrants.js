@@ -75,7 +75,7 @@ export async function registerNativePlaybackJob(grant, job, owned = true) {
 export async function revokeNativePlaybackGrant(grant) {
   await dbConnect();
   return NativePlaybackGrant.findOneAndUpdate({ grantId: grant.grantId, revokedAt: null },
-    { $set: { revokedAt: new Date() } }, { new: false }).lean();
+    { $set: { revokedAt: new Date() } }, { returnDocument: "before" }).lean();
 }
 
 export async function revokeDeviceNativePlaybackGrants(token, deviceId) {

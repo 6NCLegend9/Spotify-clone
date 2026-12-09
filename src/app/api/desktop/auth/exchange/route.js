@@ -79,7 +79,7 @@ async function exchange(request) {
   const consumed = await DesktopAuthGrant.findOneAndUpdate(
     { _id: grant._id, consumedAt: null, expiresAt: { $gt: now } },
     { $set: { consumedAt: now } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean();
   if (!consumed) return jsonError("This desktop sign-in request was already used.", 401);
 

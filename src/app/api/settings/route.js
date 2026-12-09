@@ -52,7 +52,7 @@ export async function PUT(request) {
       accountData._id,
       { $set: { ...Object.fromEntries(Object.entries(settings).map(([key, value]) => [`settings.${key}`, value])),
         ...(settings.listeningInsights === false ? { listeningEvents: [], yearStats: [] } : {}) }, $inc: { __v: 1 } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).select("settings").lean();
     if (!userData) {
       return apiError("NOT_FOUND", { message: "User profile not found." });

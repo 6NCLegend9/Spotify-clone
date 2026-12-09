@@ -165,7 +165,7 @@ export async function POST(request) {
         { $or: [{ members: userId }, { "members.49": { $exists: false } }] },
         { removedMembers: { $ne: userId } },
       ],
-    }, { $addToSet: { members: userId } }, { new: true });
+    }, { $addToSet: { members: userId } }, { returnDocument: "after" });
     if (!room) return apiError("NOT_FOUND", { message: "This Jam is no longer available or is full." });
     return apiSuccess(grant(room, userId), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

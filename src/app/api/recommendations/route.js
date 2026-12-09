@@ -344,7 +344,7 @@ export async function POST(request) {
           genreIds: preferences.flatMap((preference) => preference.id ? [preference.id] : []),
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).select("genres").lean();
     if (!profile) {
       return apiError("NOT_FOUND", { message: "User profile not found." });

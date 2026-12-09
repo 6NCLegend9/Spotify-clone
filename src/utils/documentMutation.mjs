@@ -12,7 +12,7 @@ export async function mutateDocument(model, id, transform, guard = {}) {
     const updated = await model.findOneAndUpdate(
       { _id: id, $and: [guard, ...expected] },
       { $set: changes, $inc: { __v: 1 } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).lean();
     if (updated) return updated;
   }
