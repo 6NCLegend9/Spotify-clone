@@ -78,6 +78,7 @@ const revoke = load("../src/app/api/account/sessions/route.js", {
 });
 const reset = load("../src/app/api/forgotPassword/route.js", {
   crypto, bcryptjs: require("bcryptjs"),
+  "next/server": { after: task => { void task(); } },
   "@/models/User": esmDefault(User),
   "@/utils/mailSender": esmDefault(async () => { throw new Error("Mail is not permitted in this test"); }),
   "@/utils/dbconnect": esmDefault(async () => {}),
