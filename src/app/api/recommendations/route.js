@@ -2,7 +2,7 @@ import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
 import { NextResponse } from "next/server";
 import UserData from "@/models/UserData";
 import Genre from "@/models/Genre";
-import { searchMusicSongs, youtubeFetch } from "@/utils/youtubeApi";
+import { youtubeFetch } from "@/utils/youtubeApi";
 import { cleanArtist, cleanTitle } from "@/utils/text";
 import { isTrackAllowed } from "@/utils/explicitContent.mjs";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
@@ -85,11 +85,9 @@ async function searchYouTube(query, reason, extra = {}, { fresh = false } = {}) 
     safeSearch: "moderate",
     ...(fresh ? { order: "date", publishedAfter: cutoff } : {}),
   };
-  const { ok, data, source } = await youtubeFetch("search", params, { next: { revalidate: 3600 } });
-  // Only the Data API honours the Music category; otherwise ask YouTube Music for songs.
-  const songs = source === "official" || fresh ? [] : await searchMusicSongs(params.q);
-  if (!ok && !songs.length) return [];
-  const videos = (songs.length ? songs : Array.isArray(data?.items) ? data.items : [])
+  const { ok, data } = await youtubeFetch("search", params, { next: { revalidate: 3600 } });
+  if (!ok) return [];
+  const videos = (Array.isArray(data?.items) ? data.items : [])
     .filter((item) => item?.id?.videoId)
     .filter((item) => !fresh || Date.parse(item?.snippet?.publishedAt) >= Date.parse(cutoff))
     .map((item) => normalizeVideo(item));

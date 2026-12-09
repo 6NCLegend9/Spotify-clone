@@ -1073,6 +1073,12 @@ async function youtubeFetchUncached(endpoint, params, fetchOptions) {
     );
     if (endpoint === "search") {
       const type = params.type === "playlist" ? "playlist" : "video";
+      // Music-category searches: only the Data API honours the category, so ask
+      // YouTube Music for songs first. Dated and paged searches keep the video search.
+      if (type === "video" && params.videoCategoryId === "10" && !params.publishedAfter && !params.pageToken) {
+        const songs = await searchMusicSongs(params.q || "", maxResults);
+        if (songs.length) return { ok: true, status: 200, data: { items: songs } };
+      }
       return await firstSuccessfulSearch([
         () => searchViaInnerTubeHttp(params.q || "", type, maxResults),
         () => fetchFromInnertube(endpoint, params),

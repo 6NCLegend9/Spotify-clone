@@ -90,6 +90,8 @@ const LONG_FORM_TITLE_PATTERNS = [
   /\bvol(?:ume)?\.?\s*\d+/i,
   /\b(?:to|for)\s+(?:relax|study|sleep|work|focus|chill|game|gaming)\w*\b/i,
   /\bdaily\s+dose\b/i,
+  // Producer beats are backing tracks to rap over, not songs.
+  /\btype\s+beat\b|\bfree\s+(?:type|beat)\b|\b(?:boom\s*bap|rap|trap|drill|freestyle|hip\s*hop)\s+beat\b|\bbeat\b.*\binstrumental\b|\binstrumental\b.*\bbeat\b/i,
 ];
 // "Mix", "set" and "session" name a DJ mix unless the track is song length
 // ("Song (Extended Mix)", 5 minutes). With no known length they count as a mix.
