@@ -82,6 +82,30 @@ function artistMusicReader() {
   return musicCatalogReader;
 }
 
+// Songs only, without the Data API: YouTube Music's song search. The plain keyless search
+// has no music filter, so a genre seed like "emo" or "house" returns skits and TV clips.
+export async function searchMusicSongs(query, maxResults = 32) {
+  try {
+    const innertube = await getInnertube();
+    const search = await innertube.music.search(String(query || ""), { type: "song" });
+    const rows = search?.songs?.contents || (search?.contents || []).flatMap((shelf) => shelf?.contents || []);
+    return rows.filter((row) => /^[A-Za-z0-9_-]{11}$/.test(row?.id || "")).slice(0, maxResults).map((row) => ({
+      id: { videoId: row.id },
+      snippet: {
+        title: String(row.title || row.name || ""),
+        channelTitle: (row.artists || []).map((artist) => artist?.name).filter(Boolean).join(", ") || row.author?.name || "",
+        channelId: row.artists?.[0]?.channel_id || "",
+        description: "",
+        publishedAt: "",
+        thumbnails: { high: { url: `https://i.ytimg.com/vi/${row.id}/hqdefault.jpg` } },
+      },
+      contentDetails: { duration: secondsToIso(Number(row.duration?.seconds) || 0) },
+    })).filter((item) => item.snippet.title);
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchYouTubeArtistSections(channelId) {
   return artistMusicReader().artist(channelId);
 }
