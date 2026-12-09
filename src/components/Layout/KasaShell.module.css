@@ -30,6 +30,7 @@
 .account img, .account > span { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .account > span { display: grid; place-items: center; background: var(--accent); color: var(--play-ink); font-weight: 700; }
 .accountName { display: none; }
+.accountMore { display: none; }
 .install, .signup { color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .install:hover, .signup:hover { color: #fff; }
 .login { display: flex; align-items: center; min-height: 48px; padding: 0 28px; background: #fff; color: #000; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; }
@@ -148,7 +149,9 @@
  :global(.app-shell):has(.navbar) :global(.home-rail-card) { width: 156px; flex-basis: 156px; }
  :global(.app-shell):has(.navbar) :global(.home-rail-title) { font-size: 21px; }
  :global(.app-shell):has(.navbar) :global(.home-display) { font-size: 25px; }
- .account { width: 44px; height: 44px; }
+ .account { width: 44px; height: 44px; background: transparent; }
+ .account img, .account > span { display: none; }
+ .accountMore { display: block; }
  :global(.app-shell):has(.navbar) :global(.search-results-layout) { grid-template-columns: minmax(0,1fr); }
  :global(.app-shell):has(.navbar) :global(.search-song-row) { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 8px; padding: 4px 0; }
  :global(.app-shell):has(.navbar) :global(.search-song-number), :global(.app-shell):has(.navbar) :global(.search-song-row > span:last-child) { display: none; }

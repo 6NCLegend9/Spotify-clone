@@ -355,7 +355,7 @@ function AccountSettings({ scope }) {
           <p className="mb-4 text-xs text-gray-400">{audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check equalizer support. Your saved preset is kept." : "Presets and faders apply on supported HeyKasa native and Web Audio players. Processing reserves headroom for boosts and limits sample peaks. YouTube embedded audio is unchanged."}</p>
           <SelectControl label="Preset" disabled={audioProcessingUnavailable} value={settings.eqPreset} options={eqPresetOptions} onChange={(value) => set("eqPreset", value)} />
           <div className="mt-5 overflow-x-auto pb-2" aria-label="Six-band equalizer">
-            <div className="min-w-[660px] rounded-lg border border-white/10 bg-black/15 px-4 py-5">
+            <div className="min-w-[320px] sm:min-w-[660px] rounded-lg border border-white/10 bg-black/15 px-4 py-5">
               <div className="grid grid-cols-6 gap-3">
                 {EQ_BAND_FREQS.map((frequency) => (
                   <span key={`eq-max-${frequency}`} className="text-center text-[10px] text-gray-500">+{EQ_GAIN_LIMIT} dB</span>

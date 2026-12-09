@@ -200,6 +200,8 @@ export default function JamController() {
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   };
 
+  // Phones open Jam from the Create button in the bottom bar, so the floating button
+  // only shows there while you are in a Jam (as the way back into it).
   const trigger = (
     <button
       ref={fabRef}
@@ -223,7 +225,7 @@ export default function JamController() {
         fullScreen
           ? `fixed z-[80] touch-none select-none ${fabPos ? "" : "left-4 top-20"} ${dragging ? "cursor-grabbing" : "cursor-grab"}`
           : "jam-fab-docked"
-      } jam-fab ${fullScreen ? "non-phone-only-inline-flex" : "inline-flex"} min-h-11 items-center gap-2 rounded-full border border-[#0E7385]/40 bg-[#0C1C38]/95 px-3.5 py-2 text-sm font-semibold text-[#3CC8D8] shadow-glow backdrop-blur ${dragging ? "" : "transition hover:border-[#0E7385]"}`}
+      } jam-fab ${fullScreen || !inRoom ? "non-phone-only-inline-flex" : "inline-flex"} min-h-11 items-center gap-2 rounded-full border border-[#0E7385]/40 bg-[#0C1C38]/95 px-3.5 py-2 text-sm font-semibold text-[#3CC8D8] shadow-glow backdrop-blur ${dragging ? "" : "transition hover:border-[#0E7385]"}`}
     >
       <FiRadio size="1em" aria-hidden="true" />
       <span className="jam-fab-label">{inRoom && jam.code ? `Jam · ${jam.code}` : "Jam"}</span>
