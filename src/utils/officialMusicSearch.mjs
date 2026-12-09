@@ -79,23 +79,21 @@ const LONG_FORM_TITLE_PATTERNS = [
   /\bmegamix\b/i,
   /\bnon\s*stop\b/i,
   /\bbest\s+(?:songs|collection|hits)\b/i,
-  /\bplaylist\b/i,
   /\btop\s+(?:\d+\s+)?(?:hits|songs)\b/i,
   /\b(?:19|20)\d\d\s+mix\b|\bmix\s+(?:19|20)\d\d\b/i,
   /\b\d{3}\s*hz\b/i,
-  /\bloop(?:ed)?\b/i,
   /\b24\s*\/\s*7\b/,
   /\u{1F534}/u,
   /\bradio\b.*\b(?:live|stream)\b|\b(?:live|stream)\b.*\bradio\b/i,
-  /\bvol(?:ume)?\.?\s*\d+/i,
-  /\b(?:to|for)\s+(?:relax|study|sleep|work|focus|chill|game|gaming)\w*\b/i,
   /\bdaily\s+dose\b/i,
   // Producer beats are backing tracks to rap over, not songs.
-  /\btype\s+beat\b|\bfree\s+(?:type|beat)\b|\b(?:boom\s*bap|rap|trap|drill|freestyle|hip\s*hop)\s+beat\b|\bbeat\b.*\binstrumental\b|\binstrumental\b.*\bbeat\b/i,
+  /\btype\s+beat\b|\bfree\s+(?:type|beat)\b|\b(?:boom\s*bap|rap|trap|drill|freestyle|hip\s*hop)\s+beat\b/i,
 ];
 // "Mix", "set" and "session" name a DJ mix unless the track is song length
 // ("Song (Extended Mix)", 5 minutes). With no known length they count as a mix.
-const MIX_TITLE_PATTERN = /\bmix(?:tape|es)?\b|\b(?:dj|live|full|b2b)\s+set\b|\bset\s+(?:19|20)\d\d\b|\bsessions?\b/i;
+// Loops, volumes and "to sleep/study" streams follow the same rule: real songs carry these words
+// too ("Go to Sleep", "Sessions, Vol. 53"), so a song-length track passes.
+const MIX_TITLE_PATTERN = /\bplaylist\b|\bloop(?:ed)?\b|\bvol(?:ume)?\.?\s*\d+|\b(?:to|for)\s+(?:relax|study|sleep|work|focus|chill|game|gaming)\w*\b|\bmix(?:tape|es)?\b|\b(?:dj|live|full|b2b)\s+set\b|\bset\s+(?:19|20)\d\d\b|\bsessions?\b/i;
 const MAX_SONG_VERSION_SECONDS = 10 * 60;
 const MIN_DISCOVERY_SECONDS = 60;
 const MAX_DISCOVERY_SECONDS = 15 * 60;

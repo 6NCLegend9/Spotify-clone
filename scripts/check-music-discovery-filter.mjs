@@ -52,6 +52,9 @@ test("mixes, sets and radio streams never show, even when the search asks for th
   for (const title of ['Boom Bap Beat "STREET CLASSIC" | Free Type Beat 2026', "Instrumental HipHop - Rap Beat", "Mf Doom X Soul Boom Bap Type Beat Keep Me"])
     assert.equal(isDiscoveryMusicCandidate(track(title, 180)), false, title);
   assert.equal(isDiscoveryMusicCandidate(track("Michael Jackson - Beat It", 258)), true);
+  for (const title of ["Eminem - Go To Sleep", "BZRP Music Sessions, Vol. 53", "Loop", "Beat It (Instrumental)"])
+    assert.equal(isDiscoveryMusicCandidate(track(title, 220)), true, title);
+  assert.equal(isDiscoveryMusicCandidate(track("Rain sounds to sleep", 0)), false);
   assert.equal(isDiscoveryMusicCandidate(track("That Ol' Boom Bap", 200, "Apathy")), true);
   assert.equal(isDiscoveryMusicCandidate(track("J. Cole - Drum n Bass (Official Audio)", 200)), true);
   assert.equal(isDiscoveryMusicCandidate(track("Intro", 45), "drake intro"), true);
