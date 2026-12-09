@@ -620,11 +620,23 @@ async function showOfflineScreen(window) {
 }
 
 async function loadApplication(window) {
+  // A load that hangs (slow server, stuck connection) never fails, so the window stayed
+  // blank. After this long, show the offline screen, which keeps retrying on its own.
+  const APP_LOAD_TIMEOUT_MS = 20_000;
+  const watchdog = globalThis.setTimeout?.(() => {
+    if (window.isDestroyed() || !window.webContents.isLoading()) return;
+    logger?.warn("renderer_load_timeout", { timeoutMs: APP_LOAD_TIMEOUT_MS });
+    window.webContents.stop();
+    void showOfflineScreen(window);
+  }, APP_LOAD_TIMEOUT_MS);
+  watchdog?.unref?.();
   try {
     await window.loadURL(appUrl, { extraHeaders: "Cache-Control: no-cache\n" });
   } catch (error) {
     logger?.warn("renderer_load_failed", { error: error instanceof Error ? error.message : "unknown" });
     await showOfflineScreen(window);
+  } finally {
+    globalThis.clearTimeout?.(watchdog);
   }
 }
 

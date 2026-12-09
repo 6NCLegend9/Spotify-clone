@@ -165,3 +165,9 @@ test("completion of an accepted cookie write cannot erase a newer sign-in attemp
   assert.equal(await pending, false);
   assert.equal(h.states.at(-1), "waiting");
 });
+
+test("a hung first load falls back to the retrying offline screen", () => {
+  assert.match(loadSource, /APP_LOAD_TIMEOUT_MS/);
+  assert.match(loadSource, /isLoading\(\)[\s\S]*showOfflineScreen\(window\)/);
+  assert.match(loadSource, /finally\s*\{\s*globalThis\.clearTimeout\?\.\(watchdog\)/);
+});
