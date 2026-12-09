@@ -2,9 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const DESKTOP_INSTALLER_APP_PATH = "/api/desktop/download";
-export const DESKTOP_INSTALLER_PUBLIC_NAME = "HayKasa-Setup-x64.exe";
+export const DESKTOP_INSTALLER_PUBLIC_NAME = "HeyKasa-Setup-x64.exe";
+// Releases made before the rename used this name; installed apps may still ask for it.
+export const DESKTOP_INSTALLER_LEGACY_NAME = "HayKasa-Setup-x64.exe";
 
-const INSTALLER_FILE = /^HayKasa-Setup-(?:[\w.-]+-)?x64\.exe$/i;
+const INSTALLER_FILE = /^H[ae]yKasa-Setup-(?:[\w.-]+-)?x64\.exe$/i;
 
 export function desktopDistDir(cwd = process.cwd()) {
   return path.resolve(cwd, "desktop", "dist");
@@ -21,7 +23,7 @@ export function findLocalDesktopInstaller(cwd = process.cwd()) {
 
   const matches = names.filter((name) => INSTALLER_FILE.test(name));
   const preferred = matches.find((name) => name === DESKTOP_INSTALLER_PUBLIC_NAME)
-    || matches.find((name) => /^HayKasa-Setup-\d+\.\d+\.\d+/i.test(name))
+    || matches.find((name) => /^H[ae]yKasa-Setup-\d+\.\d+\.\d+/i.test(name))
     || matches[0];
   if (!preferred) return null;
 

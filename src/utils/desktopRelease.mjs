@@ -4,7 +4,7 @@ export const DESKTOP_RELEASES_API_URL = `https://api.github.com/repos/${DESKTOP_
 const CHANNELS = new Set(["stable", "beta", "internal"]);
 const RELEASE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,180}$/;
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const INSTALLER = /^HayKasa-Setup-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-x64\.exe$/i;
+const INSTALLER = /^H[ae]yKasa-Setup-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-x64\.exe$/i;
 
 export function normalizeDesktopReleaseChannel(value) {
   const channel = String(value || "").trim().toLowerCase();

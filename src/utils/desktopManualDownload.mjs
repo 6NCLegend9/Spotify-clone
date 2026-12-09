@@ -1,4 +1,4 @@
-import { DESKTOP_INSTALLER_APP_PATH, DESKTOP_INSTALLER_PUBLIC_NAME } from "./desktopInstaller.mjs";
+import { DESKTOP_INSTALLER_APP_PATH, DESKTOP_INSTALLER_LEGACY_NAME } from "./desktopInstaller.mjs";
 import { DESKTOP_RELEASE_REPOSITORY, desktopGithubReleaseDownloadUrl } from "./desktopRelease.mjs";
 
 // Preserve the published installer during the signed-release migration. Pin
@@ -15,8 +15,8 @@ export async function fetchManualDesktopDownload(fetchImpl = globalThis.fetch) {
   if (!response?.ok) return null;
   const release = await response.json();
   if (release?.draft !== false || release.tag_name !== LEGACY_TAG || !Array.isArray(release.assets)) return null;
-  const installerUrl = desktopGithubReleaseDownloadUrl(LEGACY_TAG, DESKTOP_INSTALLER_PUBLIC_NAME);
-  const asset = release.assets.find(item => item?.name === DESKTOP_INSTALLER_PUBLIC_NAME);
+  const installerUrl = desktopGithubReleaseDownloadUrl(LEGACY_TAG, DESKTOP_INSTALLER_LEGACY_NAME);
+  const asset = release.assets.find(item => item?.name === DESKTOP_INSTALLER_LEGACY_NAME);
   if (asset?.state !== "uploaded" || asset.size !== LEGACY_SIZE || asset.digest !== LEGACY_DIGEST
     || asset.browser_download_url !== installerUrl) return null;
   return {

@@ -62,7 +62,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
         window.__qaInstallerFlashes = [];
         if (config.name !== "windows-browser") {
           const forbidden = [".app-navbar a[href='/open-desktop']"];
-          if (config.desktop) forbidden.push("a[download='HayKasa-Setup-x64.exe']");
+          if (config.desktop) forbidden.push("a[download='HeyKasa-Setup-x64.exe']");
           const inspect = node => {
             if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
             if (!node) return;
@@ -94,7 +94,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
           "/api/followedArtists": { success: true, data: [], artists: [] },
           "/api/favourite": { success: true, data: { favourites: [] } },
           "/api/media/resolve": { enabled: false },
-          "/api/desktop/manifest": { published: true, latest: "1.0.3", minimum: "1.0.0", desktopApiVersion: 1, downloadUrl: "/fixtures/HayKasa-Setup-x64.exe", sizeBytes: 20971520, signed: true },
+          "/api/desktop/manifest": { published: true, latest: "1.0.3", minimum: "1.0.0", desktopApiVersion: 1, downloadUrl: "/fixtures/HeyKasa-Setup-x64.exe", sizeBytes: 20971520, signed: true },
           "/api/android/manifest": { available: true, downloadUrl: "/api/android/download", sizeBytes: 5026587, sha256: "a".repeat(64), preview: true, minimumAndroid: "6.0" },
         };
         return route.fulfill({ contentType: "application/json", body: JSON.stringify(fixtures[url.pathname] || { success: true, data: [] }) });
@@ -115,7 +115,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
         await install.waitFor();
         assert.equal(await install.getAttribute("href"), "/open-desktop");
         await windowsDownload.waitFor();
-        assert.equal(await windowsDownload.getAttribute("href"), "/fixtures/HayKasa-Setup-x64.exe");
+        assert.equal(await windowsDownload.getAttribute("href"), "/fixtures/HeyKasa-Setup-x64.exe");
         await navbar.screenshot({ path: path.join(output, "windows-browser-header.png") });
         await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
         await install.waitFor({ state: "detached" });

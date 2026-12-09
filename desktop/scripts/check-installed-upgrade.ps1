@@ -19,7 +19,15 @@ $scratch = Join-Path $env:RUNNER_TEMP ('haykasa-upgrade-' + [guid]::NewGuid().To
 # The per-user one-click installer uses the package name for its folder.
 $install = if ($FreshInstall) { Join-Path $env:LOCALAPPDATA 'Programs/heykasa-desktop' } else { Join-Path $scratch 'Installed HeyKasa' }
 $profile = Join-Path $scratch 'Test Profile'
-$executable = Join-Path $install 'HayKasa.exe'
+# Builds before the rename install HayKasa.exe; newer ones HeyKasa.exe.
+$executable = Join-Path $install 'HeyKasa.exe'
+function Resolve-TestExecutable {
+    foreach ($name in @('HeyKasa.exe', 'HayKasa.exe')) {
+        $candidate = Join-Path $install $name
+        if (Test-Path -LiteralPath $candidate) { return $candidate }
+    }
+    return (Join-Path $install 'HeyKasa.exe')
+}
 New-Item -ItemType Directory -Force -Path $output, $profile | Out-Null
 $report = [ordered]@{
     scope = $(if ($FreshInstall) { 'Fresh unsigned internal NSIS installation on disposable Windows runner' } elseif ($HistoricalBaseline) { 'Published 1.0.0 to unsigned internal NSIS replacement on disposable Windows runner' } else { 'Unsigned internal NSIS old-to-new replacement on disposable Windows runner' })
@@ -30,7 +38,7 @@ $report = [ordered]@{
 
 function Stop-TestApp {
     # Exact owned executable match; never stop another installation by name.
-    Get-CimInstance Win32_Process -Filter "Name = 'HayKasa.exe'" |
+    Get-CimInstance Win32_Process -Filter "Name = 'HeyKasa.exe' OR Name = 'HayKasa.exe'" |
         Where-Object { $_.ExecutablePath -eq $executable } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
@@ -42,6 +50,7 @@ function Install-TestBuild([string]$installer) {
     $setup = Start-Process -FilePath $resolved -ArgumentList $arguments -WindowStyle Hidden -PassThru
     if (-not $setup.WaitForExit(120000)) { $setup.Kill(); throw 'Silent installation exceeded two minutes.' }
     if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)." }
+    $script:executable = Resolve-TestExecutable
     if (-not (Test-Path -LiteralPath $executable)) { throw 'Installer did not write the expected isolated executable.' }
     Stop-TestApp
 }
@@ -62,7 +71,7 @@ function Assert-InstalledShortcuts {
 
 function Uninstall-TestBuild {
     Stop-TestApp
-    $uninstaller = Join-Path $install 'Uninstall HayKasa.exe'
+    $uninstaller = @('Uninstall HeyKasa.exe', 'Uninstall HayKasa.exe') | ForEach-Object { Join-Path $install $_ } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     $process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -PassThru
     if (-not $process.WaitForExit(120000)) {
         $process.Kill()

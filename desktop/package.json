@@ -37,8 +37,8 @@
   },
   "build": {
     "appId": "com.heykasa.desktop",
-    "productName": "HayKasa",
-    "artifactName": "HayKasa-Setup-${version}-${arch}.${ext}",
+    "productName": "HeyKasa",
+    "artifactName": "HeyKasa-Setup-${version}-${arch}.${ext}",
     "asar": true,
     "electronUpdaterCompatibility": ">=2.16",
     "protocols": [

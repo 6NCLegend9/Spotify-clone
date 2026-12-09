@@ -2,7 +2,9 @@ export const ANDROID_RELEASE_REPOSITORY = "6NCLegend9/Spotify-clone";
 export const ANDROID_RELEASE_TAG = "android-preview";
 export const ANDROID_PREVIEW_TAG_PREFIX = "android-preview-";
 export const ANDROID_PREVIEW_METADATA_MARKER = "haykasa-android-preview:v1";
-export const ANDROID_APK_NAME = "HayKasa-Android.apk";
+export const ANDROID_APK_NAME = "HeyKasa-Android.apk";
+// Releases made before the rename used this file name.
+export const ANDROID_APK_LEGACY_NAME = "HayKasa-Android.apk";
 export const ANDROID_DOWNLOAD_PATH = "/api/android/download";
 const releaseBase = `https://github.com/${ANDROID_RELEASE_REPOSITORY}/releases`;
 const isoDate = value => typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && new Date(value).toISOString() === value;
@@ -29,10 +31,10 @@ export function androidDownloadFromRelease(release) {
   const legacy = release.tag_name === ANDROID_RELEASE_TAG;
   const sourceSha = typeof release.tag_name === "string" ? /^android-preview-([a-f0-9]{40})$/.exec(release.tag_name)?.[1] : null;
   if (!legacy && (!sourceSha || release.target_commitish !== sourceSha || release.author?.login !== "github-actions[bot]")) return null;
-  const matches = release.assets.filter(asset => asset?.name === ANDROID_APK_NAME);
+  const matches = release.assets.filter(asset => asset?.name === ANDROID_APK_NAME || asset?.name === ANDROID_APK_LEGACY_NAME);
   if (matches.length !== 1) return null;
   const asset = matches[0];
-  const apkUrl = `${releaseBase}/download/${release.tag_name}/${ANDROID_APK_NAME}`;
+  const apkUrl = `${releaseBase}/download/${release.tag_name}/${asset.name}`;
   if (asset.state !== "uploaded" || asset.browser_download_url !== apkUrl
     || !Number.isSafeInteger(asset.size) || asset.size <= 0 || asset.size > 100 * 1024 * 1024
     || !/^sha256:[a-f0-9]{64}$/.test(asset.digest || "")) return null;

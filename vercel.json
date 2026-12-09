@@ -8,6 +8,11 @@
   },
   "redirects": [
     {
+      "source": "/HeyKasa-Setup-x64.exe",
+      "destination": "/api/desktop/download",
+      "permanent": false
+    },
+    {
       "source": "/HayKasa-Setup-x64.exe",
       "destination": "/api/desktop/download",
       "permanent": false

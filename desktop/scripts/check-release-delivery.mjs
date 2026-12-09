@@ -8,7 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { desktopAppDownloadUrl, DESKTOP_INSTALLER_PUBLIC_NAME } from "../../src/utils/desktopInstaller.mjs";
+import { desktopAppDownloadUrl, DESKTOP_INSTALLER_PUBLIC_NAME, DESKTOP_INSTALLER_LEGACY_NAME } from "../../src/utils/desktopInstaller.mjs";
 import { desktopGithubReleaseDownloadUrl, isSafeDesktopReleaseFile, normalizeDesktopReleaseChannel, DESKTOP_RELEASES_API_URL } from "../../src/utils/desktopRelease.mjs";
 import { fetchVerifiedDesktopGithubRelease, verifyDesktopReleaseEnvelope } from "../../src/utils/desktopReleaseTrust.mjs";
 import { desktopRolloutPercent } from "../../src/utils/desktopRollout.mjs";
@@ -16,7 +16,7 @@ import { desktopRolloutPercent } from "../../src/utils/desktopRollout.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "haykasa-delivery-"));
 const dist = path.join(directory, "desktop/dist");
-const version = "1.2.3", installer = `HayKasa-Setup-${version}-x64.exe`;
+const version = "1.2.3", installer = `HeyKasa-Setup-${version}-x64.exe`;
 const fixtureKey = "fixture-manifest-authentication-key-only";
 const bytes = Buffer.from("Isolated QA bytes; not an executable or signed Windows installer.");
 const hash = crypto.createHash("sha512").update(bytes).digest("base64");
@@ -90,13 +90,13 @@ try {
     .replace(/^import[\s\S]*?from ["'][^"']+["'];\r?\n/gm, "")
     .replace(/^export /gm, "");
   const feed = vm.createContext({
-    Response, console: { error() {} }, DESKTOP_INSTALLER_PUBLIC_NAME,
+    Response, console: { error() {} }, DESKTOP_INSTALLER_PUBLIC_NAME, DESKTOP_INSTALLER_LEGACY_NAME,
     desktopGithubReleaseDownloadUrl, isSafeDesktopReleaseFile,
     normalizeDesktopReleaseChannel, fetchVerifiedDesktopGithubRelease: trust,
   });
   vm.runInContext(`${feedCode}\nglobalThis.getFeed = GET;`, feed);
   const getFeed = file => feed.getFeed(null, { params: Promise.resolve({ channel: "stable", file }) });
-  for (const [file, target] of [["latest.yml", "latest.yml"], [installer, installer], [`${installer}.blockmap`, `${installer}.blockmap`], [DESKTOP_INSTALLER_PUBLIC_NAME, installer]]) {
+  for (const [file, target] of [["latest.yml", "latest.yml"], [installer, installer], [`${installer}.blockmap`, `${installer}.blockmap`], [DESKTOP_INSTALLER_PUBLIC_NAME, installer], [DESKTOP_INSTALLER_LEGACY_NAME, installer]]) {
     const response = await getFeed(file);
     assert.equal(response.status, 307, file);
     assert.equal(response.headers.get("location"), `${baseUrl}${target}`, `${file}: same verified version`);
@@ -112,7 +112,7 @@ try {
   assert.equal(rejected.published, false);
   assert.equal(rejected.signed, false, "An invalid manifest signature cannot become a signed release");
   assert.equal(rejected.manualDownload, null, "No preview or legacy build: nothing is offered");
-  previewDownload = { downloadUrl: "/api/desktop/download", installerUrl: "https://github.com/x/releases/download/desktop-internal-v1.1.0-internal.7/HayKasa-Setup-1.1.0-internal.7-x64.exe",
+  previewDownload = { downloadUrl: "/api/desktop/download", installerUrl: "https://github.com/x/releases/download/desktop-internal-v1.1.0-internal.7/HeyKasa-Setup-1.1.0-internal.7-x64.exe",
     version: "1.1.0-internal.7", sizeBytes: 123, source: "github-internal", signatureVerified: false, preview: true };
   const withPreview = await getManifest();
   assert.equal(withPreview.published, false, "An unsigned preview never becomes the signed stable release");

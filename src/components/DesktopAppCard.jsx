@@ -360,7 +360,7 @@ export default function DesktopAppCard() {
                 href={availableDownload.downloadUrl}
                 className="btn-primary min-h-11 shrink-0 gap-2 px-4"
                 rel="noopener noreferrer"
-                {...(manifest.portable ? {} : { download: "HayKasa-Setup-x64.exe" })}
+                {...(manifest.portable ? {} : { download: "HeyKasa-Setup-x64.exe" })}
               >
                 <FiDownload size="1em" aria-hidden="true" /> {manifest.portable ? "Download portable build" : "Download for Windows"}
               </a>

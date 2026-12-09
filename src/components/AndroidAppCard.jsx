@@ -40,7 +40,7 @@ export default function AndroidAppCard() {
             <p role="status" className="mt-2 text-xs text-[#9aa8b5]">{status === "loading" ? "Checking download…" : !available ? "The Android download is temporarily unavailable. Please try again." : ""}</p>
           </div>
           {available ? (
-            <a href="/api/android/download" download="HayKasa-Android.apk" aria-describedby="android-install-note" onClick={() => setInstallationHelpOpen(true)} className="btn-primary min-h-11 shrink-0 gap-2 px-4"><FiDownload size="1em" aria-hidden="true" />Download for Android</a>
+            <a href="/api/android/download" download="HeyKasa-Android.apk" aria-describedby="android-install-note" onClick={() => setInstallationHelpOpen(true)} className="btn-primary min-h-11 shrink-0 gap-2 px-4"><FiDownload size="1em" aria-hidden="true" />Download for Android</a>
           ) : (
             <button type="button" disabled className="btn-primary min-h-11 shrink-0 gap-2 px-4 opacity-50"><FiDownload size="1em" aria-hidden="true" />{status === "loading" ? "Checking download…" : "Android download unavailable"}</button>
           )}
@@ -56,7 +56,7 @@ export default function AndroidAppCard() {
             <ol className="list-decimal space-y-2 pl-5">
               <li>Open your phone’s <strong className="text-gray-100">Settings → Security and privacy → Auto Blocker</strong>. Samsung requires Auto Blocker to be off for APK installation outside approved stores.</li>
               <li>Under <strong className="text-gray-100">Install unknown apps</strong>, allow the browser or file manager you use to open the downloaded APK. Menu names vary by phone.</li>
-              <li>Open <strong className="text-gray-100">HayKasa-Android.apk</strong> from your downloads and follow Android’s installation prompt. No ZIP extraction or GitHub sign-in is needed.</li>
+              <li>Open <strong className="text-gray-100">HeyKasa-Android.apk</strong> from your downloads and follow Android’s installation prompt. No ZIP extraction or GitHub sign-in is needed.</li>
               <li>After installing, restore your previous installation permissions and Auto Blocker setting.</li>
             </ol>
             <p>HeyKasa cannot change these settings or promise installation on a device that blocks unknown apps.</p>

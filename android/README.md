@@ -144,7 +144,7 @@ Submitting search text records the normalized query for authenticated, nonprivat
 
 ## Public preview download
 
-Settings places **Download for Android** beside the Windows desktop download. `/api/android/download` serves a canonical GitHub Release redirect to the standalone `HayKasa-Android.apk`; no GitHub account or ZIP extraction is needed. Samsung Auto Blocker can prevent sideloading, so the card includes installation guidance and a **Use web app** alternative.
+Settings places **Download for Android** beside the Windows desktop download. `/api/android/download` serves a canonical GitHub Release redirect to the standalone `HeyKasa-Android.apk`; no GitHub account or ZIP extraction is needed. Samsung Auto Blocker can prevent sideloading, so the card includes installation guidance and a **Use web app** alternative.
 
 After this workflow reaches `main`, each successful main Android build with passing APK/unit/lint and both Android 13/16 emulator jobs can publish an immutable `android-preview-<full-source-SHA>` prerelease. The publisher runs trusted main code, validates repository/run/source ancestry, exact jobs and SHA-bound artifact, archive/APK digests, APK signature and tag target. Existing APKs and tags are never overwritten. Manual dispatch requires an explicit successful main run ID. No signing keys belong in release assets or the repository.
 
@@ -162,7 +162,7 @@ If you choose to install the preview manually:
 
 1. Review **Settings → Security and privacy → Auto Blocker** on the phone. Samsung requires this setting to be off to install APKs outside approved stores.
 2. Under **Install unknown apps**, allow the browser or file manager used to open the downloaded APK. Menu names vary across Android versions.
-3. Open `HayKasa-Android.apk` in Downloads and follow Android's installation prompt.
+3. Open `HeyKasa-Android.apk` in Downloads and follow Android's installation prompt.
 4. Restore your previous installation permissions and Auto Blocker setting after installation.
 
 HeyKasa cannot detect this dialog from the website, alter the phone's security settings, or guarantee installation on a restricted device. Store distribution requires a maintained release/upload key, a store developer account, and an approved listing. A Play Store or Galaxy Store download button must only be added after a real listing exists. The public preview can be older than the current source branch; these instructions do not replace its APK or add newer native fixes to it.

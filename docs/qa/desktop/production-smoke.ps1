@@ -21,8 +21,8 @@ try {
     $setup = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$install") -PassThru
     if (-not $setup.WaitForExit(120000)) { $setup.Kill(); throw 'Silent installation exceeded two minutes.' }
     if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)." }
-    $executable = Join-Path $install 'HayKasa.exe'
-    if (-not (Test-Path $executable)) { throw 'The public installer did not create HayKasa.exe at the isolated installation path.' }
+    $executable = Join-Path $install 'HeyKasa.exe'
+    if (-not (Test-Path $executable)) { throw 'The public installer did not create HeyKasa.exe at the isolated installation path.' }
     $version = (Get-Item $executable).VersionInfo
     @{ productVersion = $version.ProductVersion; fileVersion = $version.FileVersion;
        executableSha256 = (Get-FileHash $executable -Algorithm SHA256).Hash.ToLowerInvariant() } |

@@ -90,7 +90,7 @@ for (const inputs of [
 let checkCount = 0, installs = 0, feed;
 const publishedManifest = {
   channel: "stable", latest: automatic.version, minimum: automatic.minimum_version,
-  published: true, signed: true, downloadUrl: "https://example.invalid/HayKasa.exe",
+  published: true, signed: true, downloadUrl: "https://example.invalid/HeyKasa.exe",
   sha512: "a".repeat(86) + "==", sizeBytes: 100,
 };
 let manifest = publishedManifest;

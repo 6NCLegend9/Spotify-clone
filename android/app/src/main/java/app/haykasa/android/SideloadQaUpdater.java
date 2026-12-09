@@ -93,7 +93,7 @@ final class SideloadQaUpdater {
                 sessionId = installer.createSession(params);
                 try (PackageInstaller.Session session = installer.openSession(sessionId)) {
                     try (FileInputStream input = new FileInputStream(apk);
-                         OutputStream output = session.openWrite("HayKasa-Android.apk", 0, apk.length())) {
+                         OutputStream output = session.openWrite("HeyKasa-Android.apk", 0, apk.length())) {
                         byte[] buffer = new byte[8192]; int count;
                         while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
                         session.fsync(output);

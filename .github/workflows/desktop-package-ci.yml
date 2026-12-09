@@ -92,10 +92,10 @@ jobs:
       - name: Verify Windows installer
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path desktop/dist -Filter "HayKasa-Setup-*-x64.exe" | Select-Object -First 1
-          if (-not $installer) { throw "HayKasa-Setup installer was not produced" }
-          $exe = Get-ChildItem -Path desktop/dist -Recurse -Filter "HayKasa.exe" | Select-Object -First 1
-          if (-not $exe) { throw "HayKasa.exe was not produced" }
+          $installer = Get-ChildItem -Path desktop/dist -Filter "HeyKasa-Setup-*-x64.exe" | Select-Object -First 1
+          if (-not $installer) { throw "HeyKasa-Setup installer was not produced" }
+          $exe = Get-ChildItem -Path desktop/dist -Recurse -Filter "HeyKasa.exe" | Select-Object -First 1
+          if (-not $exe) { throw "HeyKasa.exe was not produced" }
           Write-Host "Installer: $($installer.Name) ($([math]::Round($installer.Length / 1MB, 1)) MB)"
           ./desktop/scripts/check-windows-icons.ps1 -ExecutablePaths @($exe.FullName, $installer.FullName)
       - name: Generate and verify shipped Electron SBOM
@@ -114,7 +114,7 @@ jobs:
         env:
           UPGRADE_BASELINE: ${{ matrix.baseline }}
         run: |
-          $after = @(Get-ChildItem desktop/dist -Filter 'HayKasa-Setup-*-x64.exe')
+          $after = @(Get-ChildItem desktop/dist -Filter 'HeyKasa-Setup-*-x64.exe')
           if ($after.Count -ne 1) { throw "Expected exactly one candidate installer" }
           if ($env:UPGRADE_BASELINE -eq 'fresh') {
             ./desktop/scripts/check-installed-upgrade.ps1 -AfterInstaller $after[0].FullName -FreshInstall
@@ -135,7 +135,7 @@ jobs:
         with:
           name: heykasa-desktop-windows-${{ github.sha }}
           path: |
-            desktop/dist/HayKasa-Setup-*-x64.exe
+            desktop/dist/HeyKasa-Setup-*-x64.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
             desktop/dist/release-manifest.json

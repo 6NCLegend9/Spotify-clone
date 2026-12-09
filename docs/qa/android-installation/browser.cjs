@@ -29,7 +29,7 @@ const downloadBoundary = http.createServer((request, response) => {
     downloadRequests++;
     response.writeHead(200, {
       "content-type": "application/vnd.android.package-archive",
-      "content-disposition": 'attachment; filename="HayKasa-Android.apk"',
+      "content-disposition": 'attachment; filename="HeyKasa-Android.apk"',
       "content-length": syntheticApk.length,
       "cache-control": "no-store",
     });
@@ -141,7 +141,7 @@ const results = [];
     await waitHelp(false);
 
     const [apk] = await Promise.all([page.waitForEvent("download"), download.click()]);
-    assert.equal(apk.suggestedFilename(), "HayKasa-Android.apk", "Download preserves the APK filename");
+    assert.equal(apk.suggestedFilename(), "HeyKasa-Android.apk", "Download preserves the APK filename");
     assert.equal(await apk.failure(), null, "Synthetic APK download completes");
     assert.equal(downloadRequests - previousDownloadRequests, 1, "A single click starts one APK download");
     const downloadedBytes = fs.readFileSync(await apk.path());

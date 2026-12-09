@@ -222,7 +222,7 @@ jobs:
         with:
           name: heykasa-desktop-internal-${{ needs.prepare.outputs.version }}
           path: |
-            desktop/dist/HayKasa-Setup-*-x64.exe
+            desktop/dist/HeyKasa-Setup-*-x64.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
             desktop/dist/release-manifest.json
@@ -255,7 +255,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
           files: |
-            release/HayKasa-Setup-*-x64.exe
+            release/HeyKasa-Setup-*-x64.exe
             release/latest.yml
             release/*.blockmap
             release/release-manifest.json
@@ -263,7 +263,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.meta.outputs.tag }}"
           for asset in latest.yml release-manifest.json "$installer" "$installer.blockmap"; do
             curl --fail --location --silent --show-error --retry 5 --retry-delay 2 --output /dev/null "$base/$asset"
@@ -321,12 +321,12 @@ jobs:
       - name: Verify Authenticode signature
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path dist -Filter 'HayKasa-Setup-*-x64.exe' | Select-Object -First 1
+          $installer = Get-ChildItem -Path dist -Filter 'HeyKasa-Setup-*-x64.exe' | Select-Object -First 1
           if (-not $installer) { throw "Signed installer was not produced" }
           $signature = Get-AuthenticodeSignature $installer.FullName
           if ($signature.Status -ne 'Valid') { throw "Installer signature is not valid: $($signature.Status)" }
           if ([string]::IsNullOrWhiteSpace($signature.SignerCertificate.Subject)) { throw "Installer signer identity is missing" }
-          $application = Join-Path (Get-Location) 'dist/win-unpacked/HayKasa.exe'
+          $application = Join-Path (Get-Location) 'dist/win-unpacked/HeyKasa.exe'
           if (-not (Test-Path -LiteralPath $application)) { throw "Packaged application executable is missing" }
           $applicationSignature = Get-AuthenticodeSignature -LiteralPath $application
           if ($applicationSignature.Status -ne 'Valid') { throw "Application signature is not valid: $($applicationSignature.Status)" }
@@ -350,7 +350,7 @@ jobs:
         with:
           name: heykasa-desktop-release-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.channel }}
           path: |
-            desktop/dist/HayKasa-Setup-*-x64.exe
+            desktop/dist/HeyKasa-Setup-*-x64.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
             desktop/dist/release-manifest.json
@@ -391,7 +391,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
           files: |
-            release/HayKasa-Setup-*-x64.exe
+            release/HeyKasa-Setup-*-x64.exe
             release/latest.yml
             release/*.blockmap
             release/release-manifest.json
@@ -400,7 +400,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.meta.outputs.tag }}"
           for asset in latest.yml release-manifest.json "$installer" "$installer.blockmap"; do
             curl --fail --location --silent --show-error --retry 5 --retry-delay 2 --output /dev/null "$base/$asset"
@@ -414,7 +414,7 @@ jobs:
       - name: Release summary
         shell: bash
         run: |
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.meta.outputs.tag }}"
           echo "### HeyKasa Desktop signed release" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: ${{ needs.prepare.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"

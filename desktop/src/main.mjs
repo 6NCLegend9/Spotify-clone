@@ -66,6 +66,13 @@ import { effectiveUpdateChannel, rendererSelectableUpdateChannel } from "./updat
 import { DESKTOP_BUILD_CHANNEL } from "./buildInfo.mjs";
 import { LOCAL_UI_SCHEME, installLocalPages, localPageUrl } from "./localPages.mjs";
 
+
+// The app used to be called HayKasa, and Electron names the data folder after the
+// app. Keep using that folder so an upgrade keeps the sign-in, settings and cache.
+{
+  const legacyUserData = path.join(app.getPath("appData"), "HayKasa");
+  if (fs.existsSync(legacyUserData)) app.setPath("userData", legacyUserData);
+}
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_USER_MODEL_ID = "com.heykasa.desktop";
 const PROTOCOL = "heykasa";
