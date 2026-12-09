@@ -134,7 +134,9 @@ function verify(state) {
         await page.getByRole('heading', { name: 'Your music, your way', exact: true }).waitFor();
       } else {
         assert.equal(personalOnly.halves['for-you'].tracks, 12);
-        assert.equal(personalOnly.tracks.length, 12, 'Made for you excludes listening history and quick access');
+        // Besides the 12 personal picks, only the "New releases for you" shelf may show here.
+        const releasesShown = await page.locator('section.home-rail-wrap', { has: page.getByRole('heading', { name: 'New releases for you', exact: true }) }).locator('[data-home-track]').count();
+        assert.equal(personalOnly.tracks.length - releasesShown, 12, 'Made for you excludes listening history and quick access');
       }
       await page.getByRole('group', { name: 'Home filters', exact: true }).getByRole('button', { name: 'All', exact: true }).click();
       verify(await inspect(page));
