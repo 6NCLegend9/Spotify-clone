@@ -120,7 +120,7 @@ jobs:
             ./desktop/scripts/check-installed-upgrade.ps1 -AfterInstaller $after[0].FullName -FreshInstall
             exit
           }
-          $before = @(Get-ChildItem artifacts/desktop-upgrade-baseline -Filter 'HayKasa-Setup*.exe')
+          $before = @(Get-ChildItem artifacts/desktop-upgrade-baseline -Filter 'H?yKasa-Setup*.exe')
           if ($before.Count -ne 1) { throw "Expected exactly one baseline installer" }
           ./desktop/scripts/check-installed-upgrade.ps1 -BeforeInstaller $before[0].FullName -AfterInstaller $after[0].FullName -HistoricalBaseline:($env:UPGRADE_BASELINE -eq 'historical')
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
