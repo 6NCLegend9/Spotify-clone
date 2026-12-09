@@ -294,7 +294,22 @@ function secondsToIso(totalSeconds) {
 // No-API-key duration lookup via Innertube. oEmbed does not expose duration,
 // so when the official Data API is throttled we ask YouTube's own player
 // endpoint for it. Bounded and defensive: returns 0 (unknown) on any failure.
-async function fetchVideoDurationSeconds(id) {
+// Without a Data API key (or once its daily quota is spent) the player lookup below is
+// refused on hosted servers, so read the length off YouTube's own search listing first:
+// searching for a video id, then for its title, returns that video with its duration.
+async function searchListingDurationSeconds(id, hint = "") {
+  for (const query of [id, hint].filter(Boolean)) {
+    const result = await searchViaInnerTubeHttp(query, "video", 20).catch(() => null);
+    const match = result?.data?.items?.find((item) => item?.id?.videoId === id);
+    const seconds = parseIsoDuration(match?.contentDetails?.duration);
+    if (seconds > 0) return seconds;
+  }
+  return 0;
+}
+
+async function fetchVideoDurationSeconds(id, hint = "") {
+  const listed = await searchListingDurationSeconds(id, hint);
+  if (listed > 0) return listed;
   try {
     const innertube = await getInnertube();
     const info = await Promise.race([
@@ -323,7 +338,7 @@ async function fetchOEmbedVideo(id) {
       return fallback;
     }
     const data = await response.json();
-    const durationSeconds = await fetchVideoDurationSeconds(id);
+    const durationSeconds = await fetchVideoDurationSeconds(id, [data.title, data.author_name].filter(Boolean).join(" "));
     const value = syntheticVideo(id, {
       title: data.title || "",
       channelTitle: data.author_name || "YouTube",

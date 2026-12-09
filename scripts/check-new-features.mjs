@@ -144,6 +144,9 @@ test("suggestions skip TV clips, but a picked song with Scenes in the title stil
   for (const title of ["Stop The Wedding | House M.D.", "Dr. House’s Most Savage Moments (Hugh Laurie Scenes)", "House Diagnosing the Impossible in Season 2"]) {
     assert.equal(isTvClip({ title }), true, title);
   }
+  assert.equal(isTvClip({ title: "House Diagnosing the Impossible in Under 30 Minutes", channel: "MD TV" }), true);
+  assert.equal(isTvClip({ title: "Best moments", channel: "House M.D." }), true);
+  assert.equal(isTvClip({ title: "20 Min", channel: "Lil Uzi Vert" }), false);
   for (const title of ["House Music Sunset Mix in the Desert", "Flux Pavilion - I Can't Stop", "Drake - Scenery (Official Audio)"]) {
     assert.equal(isTvClip({ title }), false, title);
   }

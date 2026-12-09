@@ -57,8 +57,13 @@ const TV_CLIP_PATTERNS = [
   /\b(?:scenes|episodes?|full\s+movie)\b/i,
   /\bseason\s+\d+\b/i,
   /\bM\.\s?D\.(?=\s|$|\))/,
+  /\bdiagnos\w*/i,
+  /\b(?:under|in)\s+\d+\s+minutes\b/i,
+  /\b\d+\s+minutes\s+of\b/i,
 ];
-export const isTvClip = (result) => TV_CLIP_PATTERNS.some((pattern) => pattern.test(String(result?.title || result?.name || "")));
+// The channel counts too: "House M.D." uploads clips whose titles don't mention the show.
+export const isTvClip = (result) => [result?.title || result?.name, result?.channel || result?.channelTitle]
+  .some((text) => TV_CLIP_PATTERNS.some((pattern) => pattern.test(String(text || ""))));
 
 // Discovery (search, radio, recommendations, artist pages) is stricter than
 // playback: a track the user saved or picked keeps playing, but autoplay and
