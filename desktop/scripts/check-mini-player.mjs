@@ -46,7 +46,7 @@ function harness(hasTrack = true) {
     session: { fromPartition: () => ({}) }, app: { isPackaged: true }, logger: null,
     dialog: { showErrorBox: (...args) => errors.push(args) },
     installAppearanceProtocol() {}, installLocalPages() {}, localPageUrl: name => `heykasa-ui://bundled/${name}`, denyGuestContents() {}, installPopupGuard() {},
-    resolvedAppearance: () => null, updateTrayMenu() {}, updateThumbar() {}, refreshAppearanceAccent() {},
+    resolvedAppearance: () => null, updateTrayMenu() {}, updateThumbar() {}, refreshAppearanceAccent() {}, syncMediaKeys() {},
     setTimeout: callback => { timers.set(++timerId, callback); return timerId; },
     clearTimeout: id => timers.delete(id),
   });
@@ -170,5 +170,20 @@ for (const crash of [false, true]) {
   for (const expire of [...h.timers.values()]) expire();
   assert.equal(w.destroyed, true); assert.equal(w.visible, false);
   assert.equal(h.errors.length, 1, "A stalled renderer produces an error instead of a blank controller");
+}
+{
+  // Media keys are taken only while a song is loaded, and each key sends its own command.
+  const keys = new Map(), sent = [];
+  const context = vm.createContext({
+    globalShortcut: { isRegistered: key => keys.has(key), register: (key, run) => keys.set(key, run), unregister: key => keys.delete(key) },
+    sendPlaybackCommand: command => sent.push(command),
+  });
+  const start = source.indexOf("const MEDIA_KEYS");
+  vm.runInContext(`let playbackState = { hasTrack: false }; ${source.slice(start, source.indexOf("function broadcastPlayback(", start))}`, context);
+  vm.runInContext("syncMediaKeys()", context); assert.equal(keys.size, 0);
+  vm.runInContext("playbackState.hasTrack = true; syncMediaKeys(); syncMediaKeys()", context); assert.equal(keys.size, 3);
+  for (const run of keys.values()) run();
+  assert.deepEqual(sent, ["play-pause", "skip", "prev"]);
+  vm.runInContext("playbackState.hasTrack = false; syncMediaKeys()", context); assert.equal(keys.size, 0);
 }
 console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure and renderer crash");

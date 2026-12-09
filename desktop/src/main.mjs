@@ -6,6 +6,7 @@ import {
   app,
   BrowserWindow,
   dialog,
+  globalShortcut,
   ipcMain,
   Menu,
   net,
@@ -75,6 +76,8 @@ import { LOCAL_UI_SCHEME, installLocalPages, localPageUrl } from "./localPages.m
 }
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_USER_MODEL_ID = "com.heykasa.desktop";
+// HeyKasa handles media keys itself (see syncMediaKeys); stop Chromium acting on them too.
+app.commandLine.appendSwitch("disable-features", "HardwareMediaKeyHandling");
 const PROTOCOL = "heykasa";
 const APPEARANCE_PROTOCOL = "heykasa-media";
 const DESKTOP_PARTITION = "persist:heykasa";
@@ -707,6 +710,7 @@ async function createMainWindow() {
     if (window !== mainWindow || quitting || !playbackState.hasTrack) return;
     playbackState = sanitizePlaybackState(null);
     broadcastPlayback();
+    syncMediaKeys();
   });
 
   window.once("ready-to-show", () => window.show());
@@ -728,6 +732,7 @@ async function createMainWindow() {
     if (window !== mainWindow || quitting) return;
     playbackState = sanitizePlaybackState(null);
     broadcastPlayback();
+    syncMediaKeys();
     console.error(JSON.stringify({
       level: "error",
       event: "renderer_crash",
@@ -755,6 +760,20 @@ function sendPlaybackCommand(command) {
   if (!isPlaybackCommand(command) || !canMessageRenderer()) return false;
   mainWindow.webContents.send("heykasa:playback:command", command);
   return true;
+}
+
+// The song plays inside YouTube's embedded frame, and Chromium hands keyboard media keys to
+// that frame, so they controlled the video instead of the HeyKasa queue. Take the keys here.
+// shortcut: other apps don't get media keys while HeyKasa has a song loaded; move to a
+// frame-level media session if that becomes a problem.
+const MEDIA_KEYS = { MediaPlayPause: "play-pause", MediaNextTrack: "skip", MediaPreviousTrack: "prev" };
+function syncMediaKeys() {
+  const wanted = playbackState.hasTrack === true;
+  if (wanted === globalShortcut.isRegistered("MediaPlayPause")) return;
+  for (const [key, command] of Object.entries(MEDIA_KEYS)) {
+    if (wanted) globalShortcut.register(key, () => sendPlaybackCommand(command));
+    else globalShortcut.unregister(key);
+  }
 }
 
 function broadcastPlayback() {
@@ -1180,6 +1199,7 @@ function registerIpcHandlers() {
   secureHandle("heykasa:playback:report", (state) => {
     playbackState = sanitizePlaybackState(state);
     broadcastPlayback();
+    syncMediaKeys();
     return playbackState;
   });
   ipcMain.handle("heykasa:mini:state", (event) => {
