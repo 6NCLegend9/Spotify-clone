@@ -37,7 +37,7 @@ export default function Home() {
   const quickItems = madeForYou ? [] : songsOnly ? content.quickItems.filter((item) => item.type === "track") : content.quickItems;
   const showPersonal = content.forYou.tracks.length > 0 || (!songsOnly && content.forYou.playlists.length > 0);
   const showExplore = !madeForYou && (content.explore.tracks.length > 0 || (!songsOnly && content.explore.playlists.length > 0));
-  const hasVisibleContent = quickItems.length > 0 || (!madeForYou && content.history.length > 0) || showPersonal || showExplore;
+  const hasVisibleContent = quickItems.length > 0 || content.newReleases.length > 0 || (!madeForYou && content.history.length > 0) || showPersonal || showExplore;
   return (
     <div className="page-home">
       <div className="home-wash" aria-hidden="true" />
@@ -51,6 +51,7 @@ export default function Home() {
           {!loading && error && (
             <UserMessage title={error.title} message={error.message} onRetry={retry} busy={refreshing} {...(hasVisibleContent ? { tone: "warning", compact: true } : {})} />
           )}
+          {!loading && <TrackRail title="New releases for you" videos={content.newReleases} />}
           {!loading && !madeForYou && <TrackRail title="Jump back in" seeAllHref="/recently-played" videos={content.history} />}
           {!loading && showPersonal && (
             <section aria-labelledby="home-for-you-title" data-home-section="for-you" className="min-w-0">

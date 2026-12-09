@@ -154,12 +154,11 @@ export function composeHomePage({ status, history = [], playlists = [], releases
   // Memories must never take recordings already allocated to discovery.
   const baseTaste = uniqueHomeTracks(forYou.tracks || [], recent).slice(0, 12);
   const exploreTracks = uniqueHomeTracks(explore.tracks || [], [...recent, ...baseTaste]).slice(0, 12);
-  const tasteCandidates = uniqueHomeTracks([
-    ...releases.slice(0, 4).map((track) => ({ ...track, kicker: "New from an artist you follow" })),
-    ...(forYou.tracks || []),
-  ], [...recent, ...exploreTracks]);
-  const memories = uniqueHomeTracks(anniversary, [...recent, ...exploreTracks]).slice(0, 3);
-  const tasteTracks = uniqueHomeTracks([...memories, ...tasteCandidates], [...recent, ...exploreTracks]).slice(0, 12);
+  // New songs from followed artists get their own shelf near the top, as on Spotify's home,
+  // instead of being mixed into the taste row. One already recommended below stays there.
+  const newReleases = uniqueHomeTracks(releases, [...recent, ...exploreTracks, ...baseTaste]).slice(0, 12);
+  const memories = uniqueHomeTracks(anniversary, [...recent, ...exploreTracks, ...newReleases]).slice(0, 3);
+  const tasteTracks = uniqueHomeTracks([...memories, ...(forYou.tracks || [])], [...recent, ...exploreTracks, ...newReleases]).slice(0, 12);
   const anniversaryIds = new Set(memories.map((track) => track.id));
   // A public weekly chart is not a personalization signal. Highlight matches in
   // the existing exploration selection without replacing its genres or artists.
@@ -170,6 +169,7 @@ export function composeHomePage({ status, history = [], playlists = [], releases
   return {
     quickItems,
     history: recent.slice(quickTracks.length, quickTracks.length + 8),
+    newReleases,
     anniversary: tasteTracks.filter((track) => anniversaryIds.has(track.id)),
     weekly: exploreTracks.filter((track) => weeklyIds.has(track.id)),
     forYou: { ...forYou, tracks: tasteTracks, mainTracks: tasteTracks.filter((track) => !anniversaryIds.has(track.id)), playlists: tastePlaylists },

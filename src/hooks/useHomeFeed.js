@@ -232,7 +232,8 @@ export default function useHomeFeed() {
     const onHistoryChanged = (event) => {
       if (event.detail?.owner !== owner) return;
       pendingHistoryChanges.push(event.detail);
-      if (event.detail.entry) setHistory((current) => prependHistory(current, event.detail.entry));
+      // A song played from Home is not applied to the page: that re-fetched and reshuffled every
+      // shelf mid-visit. Like Spotify's home, it shows up the next time Home opens.
       if (event.detail.removedId) setHistory((current) => current.filter((track) => track.id !== event.detail.removedId));
     };
     window.addEventListener(HISTORY_CHANGED, onHistoryChanged);

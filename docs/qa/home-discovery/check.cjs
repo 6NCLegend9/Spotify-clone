@@ -204,8 +204,9 @@ async function highlightCheck() {
     const refreshed = await get(`?seen=${seen.join(',')}&seenPlaylists=${seenPlaylists.join(',')}`);
     fixtures[name] = { initial: response.body, refreshed: refreshed.body };
   }
-  const composed = discovery.composeHomePage({ status: 'authenticated', history: [...pool.slice(0, 20), pool[0]], releases: [pool[2], ...pool.slice(20, 24)], playlists: [{ _id: 'library1', name: 'Mine' }], forYou: { tracks: pool.slice(18, 45), playlists: [{ id: 'PLone', title: 'Same' }] }, explore: { tracks: pool.slice(20, 70), playlists: [{ id: 'PLtwo', title: 'Same' }, { id: 'PLthree', title: 'Different' }] } });
-  const entirePage = [...composed.quickItems.filter(t => t.type === 'track'), ...composed.history, ...composed.forYou.tracks, ...composed.explore.tracks];
+  const composed = discovery.composeHomePage({ status: 'authenticated', history: [...pool.slice(0, 20), pool[0]], releases: [pool[2], ...pool.slice(20, 24), pool[75]], playlists: [{ _id: 'library1', name: 'Mine' }], forYou: { tracks: pool.slice(18, 45), playlists: [{ id: 'PLone', title: 'Same' }] }, explore: { tracks: pool.slice(20, 70), playlists: [{ id: 'PLtwo', title: 'Same' }, { id: 'PLthree', title: 'Different' }] } });
+  const entirePage = [...composed.quickItems.filter(t => t.type === 'track'), ...composed.history, ...composed.newReleases, ...composed.forYou.tracks, ...composed.explore.tracks];
+  assert.deepEqual(composed.newReleases.map(t => t.id), [pool[75].id], 'Releases not already on the page get their own shelf');
   assert.equal(new Set(entirePage.map(t => t.id)).size, entirePage.length, 'Whole page including quick access, history, releases and both halves has no repeated IDs');
   assert.equal(new Set(entirePage.map(identities.canonicalSongIdentity)).size, entirePage.length, 'No repeated recordings anywhere on homepage');
   assert.equal(composed.forYou.tracks.length, composed.explore.tracks.length);
