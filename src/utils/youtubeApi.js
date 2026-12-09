@@ -1077,7 +1077,7 @@ async function youtubeFetchUncached(endpoint, params, fetchOptions) {
       // YouTube Music for songs first. Dated and paged searches keep the video search.
       if (type === "video" && params.videoCategoryId === "10" && !params.publishedAfter && !params.pageToken) {
         const songs = await searchMusicSongs(params.q || "", maxResults);
-        if (songs.length) return { ok: true, status: 200, data: { items: songs } };
+        if (songs.length) return { ok: true, status: 200, source: "music", data: { items: songs } };
       }
       return await firstSuccessfulSearch([
         () => searchViaInnerTubeHttp(params.q || "", type, maxResults),

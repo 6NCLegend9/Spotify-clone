@@ -85,8 +85,9 @@ async function searchYouTube(query, reason, extra = {}, { fresh = false } = {}) 
     safeSearch: "moderate",
     ...(fresh ? { order: "date", publishedAfter: cutoff } : {}),
   };
-  const { ok, data } = await youtubeFetch("search", params, { next: { revalidate: 3600 } });
-  if (!ok) return [];
+  const { ok, data, source } = await youtubeFetch("search", params, { next: { revalidate: 3600 } });
+  // The plain video search ("fallback") has no music filter: Home takes songs or nothing.
+  if (!ok || source === "fallback") return [];
   const videos = (Array.isArray(data?.items) ? data.items : [])
     .filter((item) => item?.id?.videoId)
     .filter((item) => !fresh || Date.parse(item?.snippet?.publishedAt) >= Date.parse(cutoff))
