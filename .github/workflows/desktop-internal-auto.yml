@@ -35,7 +35,9 @@ jobs:
             echo "desktop/package.json version is not semantic: $base" >&2
             exit 1
           fi
-          version="${base}-internal.${GITHUB_RUN_NUMBER}"
+          # Start above the hand-published test builds (up to internal.9003): the app never
+          # installs a lower version, so a small run number would look like a downgrade.
+          version="${base}-internal.$((GITHUB_RUN_NUMBER + 10000))"
           echo "Publishing unsigned internal desktop build $version from $GITHUB_SHA"
           gh workflow run desktop-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f channel=internal -f version="$version" -f minimum_version=1.0.0
