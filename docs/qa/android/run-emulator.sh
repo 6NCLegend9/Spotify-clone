@@ -115,6 +115,11 @@ if [[ ! "$qa_commit" =~ ^[a-f0-9]{40}$ ]]; then echo "Invalid QA source commit."
     qa_adb logcat -d -b crash > "$qa_root/artifacts/android-emulator/crash-logcat.txt" 2>&1 || true
     qa_adb logcat -d -t 2000 -s AndroidRuntime:E chromium:E libc:F DEBUG:F ActivityManager:W \
       > "$qa_root/artifacts/android-emulator/fatal-logcat.txt" 2>&1 || true
+    # Also in the job log, so the cause is readable without downloading the artifact.
+    echo "--- device crash log (last 150 lines) ---" >&2
+    tail -n 150 "$qa_root/artifacts/android-emulator/crash-logcat.txt" >&2 || true
+    echo "--- fatal lines (last 60) ---" >&2
+    tail -n 60 "$qa_root/artifacts/android-emulator/fatal-logcat.txt" >&2 || true
     exit 1
   }
 bash "$qa_root/docs/qa/android/run-native-compatibility.sh"
