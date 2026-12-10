@@ -23,6 +23,7 @@ final class WebMirrorPlayer extends SimpleBasePlayer {
         COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_METADATA, COMMAND_GET_TIMELINE).build();
     private final Consumer<String> command;
     private State state = new State.Builder().setAvailableCommands(COMMANDS).build();
+    private boolean hasTrack;
 
     WebMirrorPlayer(Looper looper, Consumer<String> command) {
         super(looper);
@@ -30,6 +31,7 @@ final class WebMirrorPlayer extends SimpleBasePlayer {
     }
 
     void update(boolean hasTrack, boolean playing, String title, String artist, String artwork, long durationMs, long positionMs) {
+        this.hasTrack = hasTrack;
         if (!hasTrack) {
             state = new State.Builder().setAvailableCommands(COMMANDS).build();
             invalidateState();
@@ -50,7 +52,7 @@ final class WebMirrorPlayer extends SimpleBasePlayer {
         invalidateState();
     }
 
-    boolean hasTrack() { return !state.playlist.isEmpty(); }
+    boolean hasTrack() { return hasTrack; }
     boolean isPlayingNow() { return hasTrack() && state.playWhenReady; }
 
     @Override protected State getState() { return state; }
