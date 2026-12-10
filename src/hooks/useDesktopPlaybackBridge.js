@@ -46,18 +46,34 @@ export default function useDesktopPlaybackBridge() {
   // The app sends card buttons back as the same window events the Windows app uses.
   useEffect(() => {
     const bridge = androidMediaBridge();
-    if (!bridge) return;
-    bridge.postMessage(JSON.stringify({
-      action: "nowPlaying",
-      hasTrack: Boolean(video?.id),
-      playing: Boolean(isPlaying && video?.id),
-      title: String(video?.title || "").slice(0, 200),
-      artist: String(video?.channel || "").slice(0, 200),
-      artwork: String(video?.thumbnail || "").slice(0, 500),
-      durationMs: Math.round((Number(video?.duration) || 0) * 1000),
-      positionMs: Math.round((Number(store.getState().player.position) || 0) * 1000),
-    }));
-  }, [isPlaying, store, video]);
+    if (!bridge) return undefined;
+    let sent = null;
+    const send = () => {
+      const positionMs = Math.round((Number(store.getState().player.position) || 0) * 1000);
+      const playing = Boolean(isPlaying && video?.id);
+      sent = { positionMs, playing, at: Date.now() };
+      bridge.postMessage(JSON.stringify({
+        action: "nowPlaying",
+        hasTrack: Boolean(video?.id),
+        playing,
+        canPlay,
+        canSkip,
+        canPrev,
+        title: String(video?.title || "").slice(0, 200),
+        artist: String(video?.channel || "").slice(0, 200),
+        artwork: String(video?.thumbnail || "").slice(0, 500),
+        durationMs: Math.round((Number(video?.duration) || 0) * 1000),
+        positionMs,
+      }));
+    };
+    send();
+    // The card moves its seek bar on its own; only a seek or a stall needs a new report.
+    return store.subscribe(() => {
+      const actual = (Number(store.getState().player.position) || 0) * 1000;
+      const expected = sent.positionMs + (sent.playing ? Date.now() - sent.at : 0);
+      if (Math.abs(actual - expected) > 2500) send();
+    });
+  }, [canPlay, canPrev, canSkip, isPlaying, store, video]);
 
   useEffect(() => {
     const api = desktopPlaybackApi();

@@ -55,6 +55,7 @@ import { requestJson } from "@/services/http";
 import { applyLatestOutputVolume, armVolumeRestore, youtubePlaybackVolume, bandsForPreset } from "@/utils/eqPresets";
 import { THUMB_FALLBACK } from "@/utils/imageOptimize";
 import {
+  ANDROID_VISIBILITY_EVENT,
   DESKTOP_PLAY_PAUSE_EVENT,
   DESKTOP_PREV_EVENT,
   DESKTOP_SKIP_EVENT,
@@ -312,6 +313,7 @@ function YouTubePlayer() {
   const isPlayingRef = useRef(isPlaying);
   const savedProgressRef = useRef({ identity: null, position: 0 });
   const isJamGuestRef = useRef(isJamGuest);
+  const androidHiddenRef = useRef(false);
   const jamRef = useRef(jam);
   const seekGuardRef = useRef({ seeking: false, until: 0, target: null, videoId: null });
   const nearEndStreakRef = useRef(0);
@@ -1329,6 +1331,11 @@ function YouTubePlayer() {
         },
         onStateChange: (event) => {
           if (!isCurrent()) return;
+          // Off screen in the Android app: whatever started it (autoplay, Jam sync, recovery), stop it.
+          if (androidHiddenRef.current && event.data === MEDIA_PLAYER_STATES.PLAYING) {
+            event.target.pauseVideo();
+            return;
+          }
           if (event.data === MEDIA_PLAYER_STATES.PLAYING) {
             if (!hasUnmutedOnce) {
               hasUnmutedOnce = true;
@@ -2600,9 +2607,31 @@ function YouTubePlayer() {
   handlePlayPauseRef.current = handlePlayPause;
 
   useEffect(() => {
-    const toggle = () => handlePlayPauseRef.current();
+    // detail.playing makes it an explicit play or pause, so a late event can't flip it the wrong way.
+    const toggle = (event) => {
+      const wanted = event.detail?.playing;
+      if (typeof wanted === "boolean" && wanted === Boolean(store.getState().player.isPlaying)) return;
+      if (wanted === true && androidHiddenRef.current) return;
+      handlePlayPauseRef.current();
+    };
+    const visibility = (event) => {
+      androidHiddenRef.current = event.detail?.hidden === true;
+      if (!androidHiddenRef.current) return;
+      getActivePlayer()?.pauseVideo?.();
+      if (!isJamGuestRef.current && store.getState().player.isPlaying) {
+        userPausedRef.current = true;
+        isPlayingRef.current = false;
+        pageHiddenWhilePlayingRef.current = false;
+        dispatch(playPause(false));
+      }
+    };
     window.addEventListener(DESKTOP_PLAY_PAUSE_EVENT, toggle);
-    return () => window.removeEventListener(DESKTOP_PLAY_PAUSE_EVENT, toggle);
+    window.addEventListener(ANDROID_VISIBILITY_EVENT, visibility);
+    return () => {
+      window.removeEventListener(DESKTOP_PLAY_PAUSE_EVENT, toggle);
+      window.removeEventListener(ANDROID_VISIBILITY_EVENT, visibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleRetryPlayback = async () => {

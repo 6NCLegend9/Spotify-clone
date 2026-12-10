@@ -11,54 +11,59 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.util.function.Consumer;
+import org.json.JSONObject;
 
 /**
  * Mirrors the website's YouTube player in the system media card (notification shade and
  * lock screen). It plays nothing itself: the card's buttons are sent back to the page as
- * "play-pause", "skip" and "prev", the same commands the Windows app uses.
+ * "play", "pause", "skip" and "prev"; MainActivity decides which may run.
  */
+@androidx.media3.common.util.UnstableApi
 final class WebMirrorPlayer extends SimpleBasePlayer {
-    private static final Commands COMMANDS = new Commands.Builder().addAll(
-        COMMAND_PLAY_PAUSE, COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_PREVIOUS,
-        COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_METADATA, COMMAND_GET_TIMELINE).build();
-    private final Consumer<String> command;
-    private State state = new State.Builder().setAvailableCommands(COMMANDS).build();
+    private static final Commands EMPTY = new Commands.Builder().build();
+    // Replaced on every update, so a recreated Activity's callback is the one the card uses.
+    private Consumer<String> command = name -> {};
+    private State state = new State.Builder().setAvailableCommands(EMPTY).build();
     private boolean hasTrack;
 
-    WebMirrorPlayer(Looper looper, Consumer<String> command) {
-        super(looper);
-        this.command = command;
-    }
+    WebMirrorPlayer(Looper looper) { super(looper); }
 
-    void update(boolean hasTrack, boolean playing, String title, String artist, String artwork, long durationMs, long positionMs) {
-        this.hasTrack = hasTrack;
+    void update(JSONObject now, Consumer<String> command) {
+        this.command = command;
+        hasTrack = now.optBoolean("hasTrack");
         if (!hasTrack) {
-            state = new State.Builder().setAvailableCommands(COMMANDS).build();
+            state = new State.Builder().setAvailableCommands(EMPTY).build();
             invalidateState();
             return;
         }
+        boolean playing = now.optBoolean("playing");
+        long durationMs = now.optLong("durationMs"), positionMs = Math.max(0, now.optLong("positionMs"));
+        String title = now.optString("title"), artist = now.optString("artist"), artwork = now.optString("artwork");
+        Commands.Builder commands = new Commands.Builder().addAll(COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_METADATA, COMMAND_GET_TIMELINE);
+        if (playing || now.optBoolean("canPlay")) commands.add(COMMAND_PLAY_PAUSE);
+        if (now.optBoolean("canSkip")) commands.add(COMMAND_SEEK_TO_NEXT);
+        if (now.optBoolean("canPrev")) commands.add(COMMAND_SEEK_TO_PREVIOUS);
         MediaMetadata metadata = new MediaMetadata.Builder().setTitle(title).setArtist(artist)
             .setArtworkUri(artwork.startsWith("https://") ? Uri.parse(artwork) : null).build();
         MediaItem item = new MediaItem.Builder().setMediaId(title + "\u0000" + artist).setMediaMetadata(metadata).build();
         state = new State.Builder()
-            .setAvailableCommands(COMMANDS)
+            .setAvailableCommands(commands.build())
             .setPlaylist(ImmutableList.of(new MediaItemData.Builder(item.mediaId).setMediaItem(item)
                 .setDurationUs(durationMs > 0 ? durationMs * 1000 : C.TIME_UNSET).build()))
             .setPlaybackState(Player.STATE_READY)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setContentPositionMs(playing ? PositionSupplier.getExtrapolating(Math.max(0, positionMs), 1f)
-                : PositionSupplier.getConstant(Math.max(0, positionMs)))
+            .setContentPositionMs(playing ? PositionSupplier.getExtrapolating(positionMs, 1f) : PositionSupplier.getConstant(positionMs))
             .build();
         invalidateState();
     }
 
     boolean hasTrack() { return hasTrack; }
-    boolean isPlayingNow() { return hasTrack() && state.playWhenReady; }
+    boolean isPlayingNow() { return hasTrack && state.playWhenReady; }
 
     @Override protected State getState() { return state; }
 
     @Override protected ListenableFuture<?> handleSetPlayWhenReady(boolean playWhenReady) {
-        if (playWhenReady != state.playWhenReady) command.accept("play-pause");
+        command.accept(playWhenReady ? "play" : "pause");
         return Futures.immediateVoidFuture();
     }
 

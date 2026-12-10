@@ -310,9 +310,8 @@ public final class PlaybackService extends MediaSessionService {
     }
     /** Shows the website's YouTube track in the system media card while no native player owns the session. */
     void showWebNowPlaying(JSONObject now, java.util.function.Consumer<String> command) {
-        if (webMirror == null) webMirror = new WebMirrorPlayer(handler.getLooper(), command);
-        webMirror.update(now.optBoolean("hasTrack"), now.optBoolean("playing"), now.optString("title"), now.optString("artist"),
-            now.optString("artwork"), now.optLong("durationMs"), now.optLong("positionMs"));
+        if (webMirror == null) webMirror = new WebMirrorPlayer(handler.getLooper());
+        webMirror.update(now, command);
         if (activeId != null) return;
         Player target = webMirror.hasTrack() ? webMirror : idleWrapper;
         if (session.getPlayer() != target) session.setPlayer(target);

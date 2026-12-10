@@ -76,39 +76,48 @@ public final class MainActivity extends Activity {
         createWebView();
         showWebsite();
     }
-    private boolean resumed, webPlaying;
+    private boolean visible, webPlaying;
     private void nowPlaying(JSONObject now) {
         webPlaying = now.optBoolean("playing");
         // YouTube's player must stay on screen to play, so the screen stays on while a song plays.
         if (webPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (webPlaying && !webOnScreen()) setWebHidden(true);
         Runnable run = () -> playback.showWebNowPlaying(now, this::webCommand);
         if (playback != null) run.run(); else if (waiting.size() < 20) waiting.add(run);
     }
-    /** A media-card button: "play-pause", "skip" or "prev", handled by the page like the Windows app's commands. */
+    /** True only while the website itself is what the user sees. */
+    private boolean webOnScreen() { return visible && web != null && web.isShown(); }
+    /** Tells the page whether it may play: YouTube's player may only play while it is shown. */
+    private void setWebHidden(boolean hidden) {
+        if (web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('heykasa:android-visibility',{detail:{hidden:" + hidden + "}}))", null);
+    }
+    /** A media-card button: "play", "pause", "skip" or "prev". Only Pause works while the site is off screen. */
     private void webCommand(String name) {
         runOnUiThread(() -> {
-            // Out of view only Pause is honoured; starting audio there would be a background player.
-            if (web == null || (!resumed && !(webPlaying && "play-pause".equals(name)))) return;
-            web.evaluateJavascript("window.dispatchEvent(new Event('heykasa:desktop-" + name + "'))", null);
+            if (web == null || (!"pause".equals(name) && !webOnScreen())) return;
+            String event = "play".equals(name) || "pause".equals(name)
+                ? "new CustomEvent('heykasa:desktop-play-pause',{detail:{playing:" + "play".equals(name) + "}})"
+                : "new Event('heykasa:desktop-" + name + "')";
+            web.evaluateJavascript("window.dispatchEvent(" + event + ")", null);
         });
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        visible = true;
+        setWebHidden(false);
     }
     @Override public void onResume() {
         super.onResume();
-        resumed = true;
         if (updater != null) updater.checkForUpdates();
     }
     @Override public void onPause() {
-        resumed = false;
         if (updater != null) updater.onPause();
         super.onPause();
     }
     @Override protected void onStop() {
-        // YouTube's player may only play while it is on screen, so leaving the app pauses it.
-        if (webPlaying && web != null) {
-            webPlaying = false;
-            web.evaluateJavascript("window.dispatchEvent(new Event('heykasa:desktop-play-pause'))", null);
-        }
+        visible = false;
+        setWebHidden(true);
         super.onStop();
     }
     private String installedVersion() {
@@ -307,6 +316,7 @@ public final class MainActivity extends Activity {
         return true;
     }
     private void discardWebView() {
+        if (web != null) nowPlaying(new JSONObject());
         retireMediaAttachment();
         WebView previous = web;
         web = null;
@@ -322,6 +332,7 @@ public final class MainActivity extends Activity {
     }
     private void showWebsite() {
         if (web == null) createWebView();
+        if (visible) setWebHidden(false);
         // Size the WebView itself to the safe area. WebView padding does not
         // shrink CSS viewport units or fixed-position controls on Android 15+.
         showContent(web);
@@ -331,6 +342,7 @@ public final class MainActivity extends Activity {
         showError(message, R.string.try_again);
     }
     private void showError(int message, int action) {
+        setWebHidden(true);
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(32, 48, 32, 32); box.setBackgroundColor(0xff060d1b);
         TextView text = new TextView(this); text.setText(message); text.setTextColor(0xfff1f5ff); text.setTextSize(18); box.addView(text);
         Button retry = new Button(this); retry.setId(android.R.id.button1); retry.setText(action); retry.setOnClickListener(v -> showWebsite()); box.addView(retry);
