@@ -44,6 +44,9 @@ for entry in \
   checkout="$compat_root/v$version"
   mkdir -p "$checkout" "$compat_artifacts/v$version"
   git archive "$baseline" android | tar -x -C "$checkout"
+  # Download source only, not the tested build: Maven Central rate-limits CI runners (HTTP 429).
+  sed -i "s#repositories { google(); mavenCentral() } }#repositories { google(); maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }; mavenCentral() } }#" "$checkout/android/settings.gradle"
+  grep -q 'maven-central.storage-download' "$checkout/android/settings.gradle"
   test_dir="$checkout/android/app/src/androidTest/java/app/haykasa/android"
   cp "$qa_root/android/app/src/androidTest/java/app/haykasa/android/NativeCompatibilityTest.java" "$test_dir/"
   mkdir -p "$checkout/android/app/build/generated/qaAssets"
