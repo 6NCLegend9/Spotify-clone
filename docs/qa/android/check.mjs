@@ -260,4 +260,7 @@ const ytPlayer = await read("src/components/MusicPlayer/YouTubePlayer.jsx");
 assert.match(ytPlayer, /if \(androidHiddenRef\.current\) return;\s*const hidden = isPageHidden\(\);/, "Recovery and Jam sync can't resume a hidden player");
 assert.match(ytPlayer, /androidHiddenRef\.current && event\.data === MEDIA_PLAYER_STATES\.PLAYING/, "Any deck that starts while hidden is paused");
 assert.match(ytPlayer, /applyAndroidVisibility\(window\.__heykasaAndroidHidden === true\)/, "A late listener reads the stored visibility");
-console.log("Android media card checks passed: off-screen play blocked, explicit play/pause, card shows paused when hidden.");
+assert.match(activity, /ACTION_AUDIO_BECOMING_NOISY[\s\S]*webCommand\("pause"\)|webCommand\("pause"\); \} \/\/ headphones unplugged/, "Unplugging headphones pauses");
+assert.match(activity, /MODE_IN_CALL[^\n]*webCommand\("pause"\)/, "A call pauses");
+assert.doesNotMatch(activity, /requestAudioFocus/, "The app must not take audio focus from its own WebView player");
+console.log("Android media card checks passed: off-screen play blocked, explicit play/pause, card shows paused when hidden, unplug and calls pause.");

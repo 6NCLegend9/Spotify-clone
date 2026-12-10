@@ -4,10 +4,13 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.BroadcastReceiver;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
@@ -85,16 +88,46 @@ public final class MainActivity extends Activity {
             try { now.put("playing", false); } catch (org.json.JSONException ignored) {}
             postWebVisibility();
         }
-        webPlaying = now.optBoolean("playing");
-        // YouTube's player must stay on screen to play, so the screen stays on while a song plays.
-        if (webPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setWebPlaying(now.optBoolean("playing"));
         Runnable run = () -> {
             // A report queued until the service binds may be stale: re-check visibility when it runs.
             if (!webOnScreen()) try { now.put("playing", false); } catch (org.json.JSONException ignored) {}
             playback.showWebNowPlaying(now, this::webCommand);
         };
         if (playback != null) run.run(); else if (waiting.size() < 20) waiting.add(run);
+    }
+    private final BroadcastReceiver becomingNoisy = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { webCommand("pause"); } // headphones unplugged
+    };
+    // An incoming or ongoing call pauses the music. Audio focus is left to the WebView: a second focus
+    // holder in this app could take focus from the WebView's own player and pause it.
+    // shortcut: below Android 12 there is no mode listener, so calls don't pause there; add a phone-state check if needed.
+    private Object callModeListener;
+    /** Keep-screen-on, headphone unplug and call pause all follow the website's player. */
+    private void setWebPlaying(boolean playing) {
+        if (playing == webPlaying) return;
+        webPlaying = playing;
+        AudioManager audio = (AudioManager)getSystemService(Context.AUDIO_SERVICE);
+        if (playing) {
+            // YouTube's player must stay on screen to play, so the screen stays on while a song plays.
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            IntentFilter noisy = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(becomingNoisy, noisy, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(becomingNoisy, noisy);
+            if (audio != null && Build.VERSION.SDK_INT >= 31) {
+                AudioManager.OnModeChangedListener listener = mode -> {
+                    if (mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION) webCommand("pause");
+                };
+                audio.addOnModeChangedListener(getMainExecutor(), listener);
+                callModeListener = listener;
+            }
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            unregisterReceiver(becomingNoisy);
+            if (audio != null && Build.VERSION.SDK_INT >= 31 && callModeListener != null)
+                audio.removeOnModeChangedListener((AudioManager.OnModeChangedListener)callModeListener);
+            callModeListener = null;
+        }
     }
     /** True only while the website itself is what the user sees. */
     private boolean webOnScreen() { return visible && web != null && webShown; }
@@ -103,8 +136,7 @@ public final class MainActivity extends Activity {
         postWebVisibility();
         if (webOnScreen() || !webPlaying) return;
         // Don't wait for the page's next report (it may never come): the card and screen stop now.
-        webPlaying = false;
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setWebPlaying(false);
         if (playback != null) playback.pauseWebNowPlaying();
     }
     private void postWebVisibility() {
@@ -428,6 +460,7 @@ public final class MainActivity extends Activity {
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed() { goBackOrFinish(); }
     @Override public void onDestroy() {
+        setWebPlaying(false);
         if (updater != null) updater.close();
         waiting.clear();
         if (fileResult != null) { fileResult.onReceiveValue(null); fileResult = null; }
