@@ -47,11 +47,14 @@ export default function useDesktopPlaybackBridge() {
   useEffect(() => {
     const bridge = androidMediaBridge();
     if (!bridge) return undefined;
+    const readPosition = () => Math.round((Number(store.getState().player.position) || 0) * 1000);
     let sent = null;
-    const send = () => {
-      const positionMs = Math.round((Number(store.getState().player.position) || 0) * 1000);
+    let lastPosition = readPosition();
+    let lastMove = Date.now();
+    const send = (buffering = false) => {
+      const positionMs = readPosition();
       const playing = Boolean(isPlaying && video?.id);
-      sent = { positionMs, playing, at: Date.now() };
+      sent = { positionMs, playing, buffering, at: Date.now() };
       bridge.postMessage(JSON.stringify({
         action: "nowPlaying",
         hasTrack: Boolean(video?.id),
@@ -64,15 +67,29 @@ export default function useDesktopPlaybackBridge() {
         artwork: String(video?.thumbnail || "").slice(0, 500),
         durationMs: Math.round((Number(video?.duration) || 0) * 1000),
         positionMs,
+        buffering,
       }));
     };
     send();
     // The card moves its seek bar on its own; only a seek or a stall needs a new report.
-    return store.subscribe(() => {
-      const actual = (Number(store.getState().player.position) || 0) * 1000;
-      const expected = sent.positionMs + (sent.playing ? Date.now() - sent.at : 0);
-      if (Math.abs(actual - expected) > 2500) send();
+    const unsubscribe = store.subscribe(() => {
+      const actual = readPosition();
+      if (actual !== lastPosition) {
+        lastPosition = actual;
+        lastMove = Date.now();
+        if (sent.buffering) return send();
+      }
+      const expected = sent.positionMs + (sent.playing && !sent.buffering ? Date.now() - sent.at : 0);
+      if (Math.abs(actual - expected) > 2500) send(sent.buffering);
     });
+    // Playing but the position hasn't moved: show buffering with a frozen seek bar.
+    const stallTimer = isPlaying ? window.setInterval(() => {
+      if (!sent.buffering && Date.now() - lastMove > 3000) send(true);
+    }, 1000) : null;
+    return () => {
+      unsubscribe();
+      if (stallTimer) window.clearInterval(stallTimer);
+    };
   }, [canPlay, canPrev, canSkip, isPlaying, store, video]);
 
   useEffect(() => {

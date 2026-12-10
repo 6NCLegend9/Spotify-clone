@@ -19,7 +19,7 @@ function verify(rawSource) {
   };
   const context = {
     key: 'A', generation: 0, videoId: 'synthetic01', playerParams: new Map(), isCurrent: () => true,
-    activeDeckRef: { current: 'A' }, userPausedRef: { current: true }, isPlayingRef: { current: false },
+    activeDeckRef: { current: 'A' }, userPausedRef: { current: true }, isPlayingRef: { current: false }, androidHiddenRef: { current: false },
     store: { getState: () => ({ player: { isPlaying: playing } }) },
     dispatch(action) { playing = action; dispatches++; }, playPause: value => value,
     clearActiveBufferTimers() {}, setPlayerError(value) { error = typeof value === 'function' ? value(error) : value; },

@@ -313,7 +313,7 @@ function YouTubePlayer() {
   const isPlayingRef = useRef(isPlaying);
   const savedProgressRef = useRef({ identity: null, position: 0 });
   const isJamGuestRef = useRef(isJamGuest);
-  const androidHiddenRef = useRef(false);
+  const androidHiddenRef = useRef(typeof window !== "undefined" && window.__heykasaAndroidHidden === true);
   const jamRef = useRef(jam);
   const seekGuardRef = useRef({ seeking: false, until: 0, target: null, videoId: null });
   const nearEndStreakRef = useRef(0);
@@ -2618,6 +2618,7 @@ function YouTubePlayer() {
     const applyAndroidVisibility = (hidden) => {
       androidHiddenRef.current = hidden;
       if (!hidden) return;
+      isPlayingRef.current = false; // so cancelling a crossfade or recovery doesn't call Play
       abortCrossfade();
       cancelFade();
       Object.values(deckPlayerRefs).forEach((deck) => deck.current?.pauseVideo?.());

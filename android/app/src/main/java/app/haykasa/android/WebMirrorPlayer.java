@@ -36,7 +36,7 @@ final class WebMirrorPlayer extends SimpleBasePlayer {
             invalidateState();
             return;
         }
-        boolean playing = now.optBoolean("playing");
+        boolean playing = now.optBoolean("playing"), buffering = now.optBoolean("buffering");
         long durationMs = now.optLong("durationMs"), positionMs = Math.max(0, now.optLong("positionMs"));
         String title = now.optString("title"), artist = now.optString("artist"), artwork = now.optString("artwork");
         Commands.Builder commands = new Commands.Builder().addAll(COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_METADATA, COMMAND_GET_TIMELINE);
@@ -50,10 +50,17 @@ final class WebMirrorPlayer extends SimpleBasePlayer {
             .setAvailableCommands(commands.build())
             .setPlaylist(ImmutableList.of(new MediaItemData.Builder(item.mediaId).setMediaItem(item)
                 .setDurationUs(durationMs > 0 ? durationMs * 1000 : C.TIME_UNSET).build()))
-            .setPlaybackState(Player.STATE_READY)
+            .setPlaybackState(buffering ? Player.STATE_BUFFERING : Player.STATE_READY)
             .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
-            .setContentPositionMs(playing ? PositionSupplier.getExtrapolating(positionMs, 1f) : PositionSupplier.getConstant(positionMs))
+            .setContentPositionMs(playing && !buffering ? PositionSupplier.getExtrapolating(positionMs, 1f) : PositionSupplier.getConstant(positionMs))
             .build();
+        invalidateState();
+    }
+
+    void pauseHere() {
+        if (!hasTrack || !state.playWhenReady) return;
+        state = state.buildUpon().setPlayWhenReady(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setPlaybackState(Player.STATE_READY).setContentPositionMs(getContentPosition()).build();
         invalidateState();
     }
 

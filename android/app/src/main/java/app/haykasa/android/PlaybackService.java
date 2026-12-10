@@ -319,6 +319,8 @@ public final class PlaybackService extends MediaSessionService {
             try { startService(new Intent(this, PlaybackService.class)); } catch (IllegalStateException ignored) {}
         }
     }
+    /** The website's player was hidden: show it paused at its current position. */
+    void pauseWebNowPlaying() { if (webMirror != null) webMirror.pauseHere(); }
     void releasePlayer(String id) {
         NativePlaybackQueue queue = queues.remove(id);
         if (queue != null) queue.release();

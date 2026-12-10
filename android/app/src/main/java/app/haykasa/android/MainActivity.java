@@ -34,6 +34,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import java.util.Collections;
@@ -77,11 +78,12 @@ public final class MainActivity extends Activity {
         showWebsite();
     }
     private boolean visible, webShown, webPlaying;
+    private ScriptHandler visibilityScript;
     private void nowPlaying(JSONObject now) {
         if (now.optBoolean("playing") && !webOnScreen()) {
             // The card shows what is heard: off screen the player is paused, whatever the page intends.
             try { now.put("playing", false); } catch (org.json.JSONException ignored) {}
-            syncWebVisibility();
+            postWebVisibility();
         }
         webPlaying = now.optBoolean("playing");
         // YouTube's player must stay on screen to play, so the screen stays on while a song plays.
@@ -94,9 +96,23 @@ public final class MainActivity extends Activity {
     private boolean webOnScreen() { return visible && web != null && webShown; }
     /** Tells the page whether it may play: YouTube's player may only play while it is shown. Kept on window for late listeners. */
     private void syncWebVisibility() {
+        postWebVisibility();
+        if (webOnScreen() || !webPlaying) return;
+        // Don't wait for the page's next report (it may never come): the card and screen stop now.
+        webPlaying = false;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (playback != null) playback.pauseWebNowPlaying();
+    }
+    private void postWebVisibility() {
+        if (web == null) return;
         boolean hidden = !webOnScreen();
-        if (web != null) web.evaluateJavascript("window.__heykasaAndroidHidden=" + hidden
-            + ";window.dispatchEvent(new CustomEvent('heykasa:android-visibility',{detail:{hidden:" + hidden + "}}))", null);
+        String flag = "window.__heykasaAndroidHidden=" + hidden + ";";
+        // Also set at document start, so a page loading off screen never starts visible.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            if (visibilityScript != null) visibilityScript.remove();
+            visibilityScript = WebViewCompat.addDocumentStartJavaScript(web, flag, Collections.singleton(MediaPolicy.ORIGIN));
+        }
+        web.evaluateJavascript(flag + "window.dispatchEvent(new CustomEvent('heykasa:android-visibility',{detail:{hidden:" + hidden + "}}))", null);
     }
     /** A media-card button: "play", "pause", "skip" or "prev". Only Pause works while the site is off screen. */
     private void webCommand(String name) {
@@ -328,6 +344,7 @@ public final class MainActivity extends Activity {
         retireMediaAttachment();
         WebView previous = web;
         web = null;
+        visibilityScript = null;
         if (previous == null) return;
         if (previous.getParent() instanceof ViewGroup) ((ViewGroup)previous.getParent()).removeView(previous);
         previous.destroy();
