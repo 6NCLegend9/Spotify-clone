@@ -103,6 +103,14 @@ public final class MainActivity extends Activity {
         if (updater != null) updater.onPause();
         super.onPause();
     }
+    @Override protected void onStop() {
+        // YouTube's player may only play while it is on screen, so leaving the app pauses it.
+        if (webPlaying && web != null) {
+            webPlaying = false;
+            web.evaluateJavascript("window.dispatchEvent(new Event('heykasa:desktop-play-pause'))", null);
+        }
+        super.onStop();
+    }
     private String installedVersion() {
         try {
             String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
