@@ -76,11 +76,30 @@ public final class MainActivity extends Activity {
         createWebView();
         showWebsite();
     }
+    private boolean resumed, webPlaying;
+    private void nowPlaying(JSONObject now) {
+        webPlaying = now.optBoolean("playing");
+        // YouTube's player must stay on screen to play, so the screen stays on while a song plays.
+        if (webPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        Runnable run = () -> playback.showWebNowPlaying(now, this::webCommand);
+        if (playback != null) run.run(); else if (waiting.size() < 20) waiting.add(run);
+    }
+    /** A media-card button: "play-pause", "skip" or "prev", handled by the page like the Windows app's commands. */
+    private void webCommand(String name) {
+        runOnUiThread(() -> {
+            // Out of view only Pause is honoured; starting audio there would be a background player.
+            if (web == null || (!resumed && !(webPlaying && "play-pause".equals(name)))) return;
+            web.evaluateJavascript("window.dispatchEvent(new Event('heykasa:desktop-" + name + "'))", null);
+        });
+    }
     @Override public void onResume() {
         super.onResume();
+        resumed = true;
         if (updater != null) updater.checkForUpdates();
     }
     @Override public void onPause() {
+        resumed = false;
         if (updater != null) updater.onPause();
         super.onPause();
     }
@@ -239,6 +258,7 @@ public final class MainActivity extends Activity {
                     if (view != web || !isMainFrame || !MediaPolicy.ORIGIN.equals(origin.toString()) || message.getData() == null || message.getData().length() > 65536) return;
                     try {
                         JSONObject command = new JSONObject(message.getData());
+                        if ("nowPlaying".equals(command.optString("action"))) { nowPlaying(command); return; }
                         if (message.getData().length() > 12288 && !"configureQueue".equals(command.optString("action"))) return;
                         Object attachment = mediaAttachment;
                         Runnable run = () -> {

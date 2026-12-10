@@ -50,6 +50,7 @@ public final class PlaybackService extends MediaSessionService {
     private DefaultMediaSourceFactory sourceFactory;
     private MediaSession session;
     private boolean destroying;
+    private WebMirrorPlayer webMirror;
     private static final java.util.concurrent.atomic.AtomicInteger sessionIds = new java.util.concurrent.atomic.AtomicInteger(1000);
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -307,6 +308,18 @@ public final class PlaybackService extends MediaSessionService {
             sink.send(json.toString());
         } catch (Exception ignored) { /* Never log signed media URLs or session cookies. */ }
     }
+    /** Shows the website's YouTube track in the system media card while no native player owns the session. */
+    void showWebNowPlaying(JSONObject now, java.util.function.Consumer<String> command) {
+        if (webMirror == null) webMirror = new WebMirrorPlayer(handler.getLooper(), command);
+        webMirror.update(now.optBoolean("hasTrack"), now.optBoolean("playing"), now.optString("title"), now.optString("artist"),
+            now.optString("artwork"), now.optLong("durationMs"), now.optLong("positionMs"));
+        if (activeId != null) return;
+        Player target = webMirror.hasTrack() ? webMirror : idleWrapper;
+        if (session.getPlayer() != target) session.setPlayer(target);
+        if (webMirror.isPlayingNow()) {
+            try { startService(new Intent(this, PlaybackService.class)); } catch (IllegalStateException ignored) {}
+        }
+    }
     void releasePlayer(String id) {
         NativePlaybackQueue queue = queues.remove(id);
         if (queue != null) queue.release();
@@ -332,6 +345,8 @@ public final class PlaybackService extends MediaSessionService {
         for (String id : players.keySet().toArray(new String[0])) releasePlayer(id);
     }
     @Override public void onTaskRemoved(Intent rootIntent) {
+        // The website's player dies with the task, so its card must not stay behind.
+        if (webMirror != null && session.getPlayer() == webMirror) session.setPlayer(idleWrapper);
         Player current = session.getPlayer();
         diagnostic("task-removed play=" + current.getPlayWhenReady());
         int state = current.getPlaybackState();
@@ -345,6 +360,6 @@ public final class PlaybackService extends MediaSessionService {
     @Override public void onDestroy() {
         diagnostic("service-destroy");
         destroying = true;
-        handler.removeCallbacksAndMessages(null); releaseAll(); session.release(); idleWrapper.release(); super.onDestroy();
+        handler.removeCallbacksAndMessages(null); releaseAll(); session.release(); idleWrapper.release(); if (webMirror != null) webMirror.release(); super.onDestroy();
     }
 }

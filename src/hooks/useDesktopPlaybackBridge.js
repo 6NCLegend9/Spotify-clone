@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useSelector } from "react-redux";
+import { useSelector, useStore } from "react-redux";
 import { useJam } from "@/components/Jam/JamProvider";
 import { DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_PREV_EVENT, DESKTOP_SKIP_EVENT } from "@/utils/jam.mjs";
 
@@ -11,7 +11,13 @@ function desktopPlaybackApi() {
   return playback && typeof playback.report === "function" ? playback : null;
 }
 
+function androidMediaBridge() {
+  const bridge = typeof window === "undefined" ? null : window.HayKasaAndroidMedia;
+  return typeof bridge?.postMessage === "function" ? bridge : null;
+}
+
 export default function useDesktopPlaybackBridge() {
+  const store = useStore();
   const jam = useJam();
   const video = useSelector((state) => state.player.youtubeVideo);
   const isPlaying = useSelector((state) => state.player.isPlaying);
@@ -35,6 +41,23 @@ export default function useDesktopPlaybackBridge() {
     });
     return undefined;
   }, [canPlay, canPrev, canSkip, isPlaying, video]);
+
+  // Android app: the system media card and keep-screen-on follow the page's player.
+  // The app sends card buttons back as the same window events the Windows app uses.
+  useEffect(() => {
+    const bridge = androidMediaBridge();
+    if (!bridge) return;
+    bridge.postMessage(JSON.stringify({
+      action: "nowPlaying",
+      hasTrack: Boolean(video?.id),
+      playing: Boolean(isPlaying && video?.id),
+      title: String(video?.title || "").slice(0, 200),
+      artist: String(video?.channel || "").slice(0, 200),
+      artwork: String(video?.thumbnail || "").slice(0, 500),
+      durationMs: Math.round((Number(video?.duration) || 0) * 1000),
+      positionMs: Math.round((Number(store.getState().player.position) || 0) * 1000),
+    }));
+  }, [isPlaying, store, video]);
 
   useEffect(() => {
     const api = desktopPlaybackApi();
