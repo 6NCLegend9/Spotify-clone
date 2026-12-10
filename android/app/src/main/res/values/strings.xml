@@ -5,6 +5,8 @@
     <string name="error_website">HeyKasa could not load the page. Try again in a moment.</string>
     <string name="error_no_browser">No browser is available to open this link.</string>
     <string name="error_no_email">No email app is available to open this link.</string>
+    <string name="error_webview_update">HeyKasa needs a newer Android System WebView to play music. Update it, then reopen HeyKasa.</string>
+    <string name="webview_update">Update WebView</string>
     <string name="error_renderer">HeyKasa\'s page stopped. Try again to reopen the app.</string>
     <string name="error_player_update">Player update required\n\nReload HeyKasa to use the latest player. Your current music and notification controls remain available.</string>
     <string name="reload_player">Reload player</string>

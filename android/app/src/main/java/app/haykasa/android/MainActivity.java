@@ -144,7 +144,6 @@ public final class MainActivity extends Activity {
         boolean hidden = !webOnScreen();
         String flag = "window.__heykasaAndroidHidden=" + hidden + ";";
         // Also set at document start, so a page loading off screen never starts visible.
-        // shortcut: WebViews without DOCUMENT_START_SCRIPT (before ~2021) rely on the event and onPageFinished; block playback there if one is ever supported again.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             if (visibilityScript != null) visibilityScript.remove();
             visibilityScript = WebViewCompat.addDocumentStartJavaScript(web, flag, Collections.singleton(MediaPolicy.ORIGIN));
@@ -394,6 +393,12 @@ public final class MainActivity extends Activity {
         waiting.clear();
     }
     private void showWebsite() {
+        // The player may only run while shown; without document-start scripts a page loading off screen
+        // can't be told it is hidden in time, so ask for a WebView update instead (WebView from about 2021).
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            showError(R.string.error_webview_update, R.string.webview_update, v -> openWebViewUpdate());
+            return;
+        }
         if (web == null) createWebView();
         // Size the WebView itself to the safe area. WebView padding does not
         // shrink CSS viewport units or fixed-position controls on Android 15+.
@@ -403,10 +408,21 @@ public final class MainActivity extends Activity {
     private void showError(int message) {
         showError(message, R.string.try_again);
     }
+    private void openWebViewUpdate() {
+        Uri store = Uri.parse("market://details?id=com.google.android.webview");
+        try { startActivity(new Intent(Intent.ACTION_VIEW, store)); }
+        catch (ActivityNotFoundException noStore) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"))); }
+            catch (ActivityNotFoundException ignored) { Toast.makeText(this, R.string.error_no_browser, Toast.LENGTH_LONG).show(); }
+        }
+    }
     private void showError(int message, int action) {
+        showError(message, action, v -> showWebsite());
+    }
+    private void showError(int message, int action, View.OnClickListener onAction) {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(32, 48, 32, 32); box.setBackgroundColor(0xff060d1b);
         TextView text = new TextView(this); text.setText(message); text.setTextColor(0xfff1f5ff); text.setTextSize(18); box.addView(text);
-        Button retry = new Button(this); retry.setId(android.R.id.button1); retry.setText(action); retry.setOnClickListener(v -> showWebsite()); box.addView(retry);
+        Button retry = new Button(this); retry.setId(android.R.id.button1); retry.setText(action); retry.setOnClickListener(onAction); box.addView(retry);
         retry.setMinHeight((int)Math.ceil(48 * getResources().getDisplayMetrics().density));
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.addView(box);
         showContent(scroll);

@@ -262,5 +262,6 @@ assert.match(ytPlayer, /androidHiddenRef\.current && event\.data === MEDIA_PLAYE
 assert.match(ytPlayer, /applyAndroidVisibility\(window\.__heykasaAndroidHidden === true\)/, "A late listener reads the stored visibility");
 assert.match(activity, /ACTION_AUDIO_BECOMING_NOISY[\s\S]*webCommand\("pause"\)|webCommand\("pause"\); \} \/\/ headphones unplugged/, "Unplugging headphones pauses");
 assert.match(activity, /MODE_IN_CALL[^\n]*webCommand\("pause"\)/, "A call pauses");
+assert.match(activity, /if \(!WebViewFeature\.isFeatureSupported\(WebViewFeature\.DOCUMENT_START_SCRIPT\)\) \{\s*showError\(R\.string\.error_webview_update/, "WebViews that cannot start hidden get an update screen, not the player");
 assert.doesNotMatch(activity, /requestAudioFocus/, "The app must not take audio focus from its own WebView player");
 console.log("Android media card checks passed: off-screen play blocked, explicit play/pause, card shows paused when hidden, unplug and calls pause.");
