@@ -14,7 +14,6 @@ import { useNav } from "./Layout/AppShell";
 import Searchbar from "./Searchbar";
 import UpdatesBell from "./UpdatesBell";
 import ItemMenu from "./ItemMenu";
-import { canUseArcade } from "@/utils/arcadeAccess";
 import useInstalledApp from "@/hooks/useInstalledApp";
 import styles from "./Layout/KasaShell.module.css";
 
@@ -89,7 +88,7 @@ const Navbar = () => {
             { label: "Friends", onSelect: () => router.push("/friends") },
             { label: "Following", onSelect: () => router.push("/following") },
             { label: "Settings", onSelect: () => router.push("/settings") },
-            canUseArcade(session?.user?.email) && { label: "Beat Arcade", onSelect: () => router.push("/arcade") },
+            session?.user?.arcade === true && { label: "Beat Arcade", onSelect: () => router.push("/arcade") },
             { label: "Log out", onSelect: () => signOut({ callbackUrl: "/" }) },
           ]}>
             {imageUrl && !imageFailed ? <img src={imageUrl} alt="" onError={() => setImageFailed(true)} /> : <span aria-hidden="true">{userName.charAt(0).toUpperCase()}</span>}

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useSelector, useStore } from "react-redux";
 import { useJam } from "@/components/Jam/JamProvider";
 import { DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_PREV_EVENT, DESKTOP_SKIP_EVENT } from "@/utils/jam.mjs";
+import { nowPlayingUpdate } from "@/utils/androidNowPlaying.mjs";
 
 function desktopPlaybackApi() {
   if (typeof window === "undefined") return null;
@@ -20,7 +21,8 @@ export default function useDesktopPlaybackBridge() {
   const store = useStore();
   const jam = useJam();
   const video = useSelector((state) => state.player.youtubeVideo);
-  const isPlaying = useSelector((state) => state.player.isPlaying);
+  // A Jam guest's own pause (localHold) silences their speaker while the Jam plays on.
+  const isPlaying = useSelector((state) => state.player.isPlaying && !state.player.localHold);
   const isJamGuest = jam?.role === "guest" && Boolean(jam.code);
   const canPlay = Boolean(video?.id) && !isJamGuest;
   const canSkip = Boolean(video?.id) && (!isJamGuest || jam?.hasAux === true);
@@ -72,20 +74,19 @@ export default function useDesktopPlaybackBridge() {
     };
     send();
     // The card moves its seek bar on its own; only a seek or a stall needs a new report.
+    const check = (moved) => {
+      const now = Date.now();
+      const update = nowPlayingUpdate({ sent, positionMs: lastPosition, moved, sinceMoveMs: now - lastMove, now });
+      if (update) send(update === "buffering");
+    };
     const unsubscribe = store.subscribe(() => {
-      const actual = readPosition();
-      if (actual !== lastPosition) {
-        lastPosition = actual;
-        lastMove = Date.now();
-        if (sent.buffering) return send();
-      }
-      const expected = sent.positionMs + (sent.playing && !sent.buffering ? Date.now() - sent.at : 0);
-      if (Math.abs(actual - expected) > 2500) send(sent.buffering);
+      const position = readPosition();
+      if (position === lastPosition) return;
+      lastPosition = position;
+      lastMove = Date.now();
+      check(true);
     });
-    // Playing but the position hasn't moved: show buffering with a frozen seek bar.
-    const stallTimer = isPlaying ? window.setInterval(() => {
-      if (!sent.buffering && Date.now() - lastMove > 3000) send(true);
-    }, 1000) : null;
+    const stallTimer = isPlaying ? window.setInterval(() => check(false), 1000) : null;
     return () => {
       unsubscribe();
       if (stallTimer) window.clearInterval(stallTimer);

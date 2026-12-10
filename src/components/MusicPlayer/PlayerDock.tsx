@@ -25,7 +25,7 @@ export function Transport(props: PlayerDockProps) {
   return <div className={styles.transport}>
     <PlayerIconButton label="Shuffle" active={props.shuffle} disabled={props.disabled} onClick={props.onShuffle}><Shuffle size={18} /></PlayerIconButton>
     <PlayerIconButton label="Previous song" disabled={props.disabled} onClick={props.onPrevious}><SkipBack size={21} /></PlayerIconButton>
-    <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.disabled} onClick={props.onPlayPause} className={styles.playButton}>{props.playing ? <Pause size={23} fill="currentColor" /> : <Play size={23} fill="currentColor" />}</PlayerIconButton>
+    <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.playDisabled ?? props.disabled} onClick={props.onPlayPause} className={styles.playButton}>{props.playing ? <Pause size={23} fill="currentColor" /> : <Play size={23} fill="currentColor" />}</PlayerIconButton>
     <PlayerIconButton label="Next song" disabled={props.nextDisabled ?? props.disabled} onClick={props.onNext}><SkipForward size={21} /></PlayerIconButton>
     <PlayerIconButton label={props.repeatOne ? "Repeat one: turn repeat off" : props.repeat ? "Repeat queue: repeat one song" : "Repeat off: repeat queue"} active={props.repeat} disabled={props.disabled} onClick={props.onRepeat}>{props.repeatOne ? <Repeat1 size={18} /> : <Repeat size={18} />}</PlayerIconButton>
   </div>;
@@ -88,7 +88,7 @@ export default function PlayerDock(props: PlayerDockProps) {
       </div>
       <div className={styles.mobile}>
         <PlayerIconButton label="Previous song" disabled={props.disabled} onClick={props.onPrevious} className={`${styles.mobileButton} ${styles.mobilePrevious}`}><SkipBack size={20} /></PlayerIconButton>
-        <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.disabled} onClick={props.onPlayPause} className={`${styles.mobileButton} ${styles.playButton}`}>
+        <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.playDisabled ?? props.disabled} onClick={props.onPlayPause} className={`${styles.mobileButton} ${styles.playButton}`}>
           {props.playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
         </PlayerIconButton>
         <PlayerIconButton label="Next song" disabled={props.nextDisabled ?? props.disabled} onClick={props.onNext} className={styles.mobileButton}><SkipForward size={20} /></PlayerIconButton>

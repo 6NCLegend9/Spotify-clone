@@ -35,6 +35,7 @@ import {
   addToQueue,
   appendToQueue,
   setPlaybackPosition,
+  setLocalHold,
   editQueue,
   undoQueueEdit,
   expireQueueUndo,
@@ -160,7 +161,7 @@ function YouTubePlayer() {
   repeatRef.current = repeat;
   const { data: session, status } = useSession();
   const jam = useJam();
-  const { youtubeVideo: rawVideo, youtubeQueue: rawQueue, isPlaying, restorePosition, playbackOwner, queueUndo, queueManualEnd, queueMode, playbackContext, shuffleEnabled: shuffle, history: playbackHistory } = useSelector(
+  const { youtubeVideo: rawVideo, youtubeQueue: rawQueue, isPlaying, restorePosition, playbackOwner, queueUndo, queueManualEnd, queueMode, playbackContext, shuffleEnabled: shuffle, history: playbackHistory, localHold } = useSelector(
     (state) => state.player,
   );
   const backgroundAccountRef = useRef(false);
@@ -208,6 +209,7 @@ function YouTubePlayer() {
   const letterShortcutsEnabled = keyboardShortcuts !== false;
   const isJamGuest = jam?.role === "guest" && Boolean(jam.code);
   const jamLocked = isJamGuest && jam?.hasAux !== true;
+  const guestHeld = isJamGuest && localHold === true; // the guest may press Play to undo their own pause
   const userPausedRef = useRef(false);
   const waitingForProviderRef = useRef(null);
   const pageHiddenWhilePlayingRef = useRef(false);
@@ -314,6 +316,8 @@ function YouTubePlayer() {
   const savedProgressRef = useRef({ identity: null, position: 0 });
   const isJamGuestRef = useRef(isJamGuest);
   const androidHiddenRef = useRef(typeof window !== "undefined" && window.__heykasaAndroidHidden === true);
+  // Off screen in the Android app, or a Jam guest's own pause: nothing may start the player.
+  const playbackHeld = () => androidHiddenRef.current || store.getState().player.localHold === true;
   const jamRef = useRef(jam);
   const seekGuardRef = useRef({ seeking: false, until: 0, target: null, videoId: null });
   const nearEndStreakRef = useRef(0);
@@ -462,7 +466,7 @@ function YouTubePlayer() {
     // Native owns recovery and system intent. A renderer watchdog/visibility
     // callback must not turn its stale state into a new ordered Play command.
     if (player?.orderedTransport && !explicitUserAction) return;
-    if (androidHiddenRef.current) return;
+    if (playbackHeld()) return;
     const hidden = isPageHidden();
     if (shouldDeferYoutubeResume({ hidden, explicitUserAction, provider: player?.provider, authenticated: backgroundAccountRef.current })) {
       markBackgroundPlayback();
@@ -1333,7 +1337,7 @@ function YouTubePlayer() {
         onStateChange: (event) => {
           if (!isCurrent()) return;
           // Off screen in the Android app: whatever started it (autoplay, Jam sync, recovery), stop it.
-          if (androidHiddenRef.current && event.data === MEDIA_PLAYER_STATES.PLAYING) {
+          if (playbackHeld() && event.data === MEDIA_PLAYER_STATES.PLAYING) {
             event.target.pauseVideo();
             return;
           }
@@ -2393,6 +2397,12 @@ function YouTubePlayer() {
     };
   }, []);
 
+  // Leaving the Jam ends a guest's own pause.
+  useEffect(() => {
+    if (!isJamGuest && store.getState().player.localHold) dispatch(setLocalHold(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isJamGuest]);
+
   useEffect(() => {
     getActivePlayer()?.setRepeatOne?.(!isJamGuest && repeatMode === "one");
     if (getActivePlayer()?.nativeRepeatOne && endFadeOccurrenceRef.current) {
@@ -2583,7 +2593,13 @@ function YouTubePlayer() {
   };
 
   const handlePlayPause = () => {
-    if (isJamGuestRef.current) return;
+    if (isJamGuestRef.current) {
+      // A guest can only undo their own pause; the Jam's play state belongs to the host.
+      if (!store.getState().player.localHold) return;
+      dispatch(setLocalHold(false));
+      if (store.getState().player.isPlaying) resumePlayer(getActivePlayer(), { explicitUserAction: true });
+      return;
+    }
     abortCrossfade();
     cancelFade();
     const player = getActivePlayer();
@@ -2613,6 +2629,12 @@ function YouTubePlayer() {
       const wanted = event.detail?.playing;
       if (typeof wanted === "boolean" && wanted === Boolean(store.getState().player.isPlaying)) return;
       if (wanted === true && androidHiddenRef.current) return;
+      if (wanted === false && isJamGuestRef.current) {
+        // Headphones unplugged or a call: stop this guest's speaker without pausing the Jam.
+        dispatch(setLocalHold(true));
+        Object.values(deckPlayerRefs).forEach((deck) => deck.current?.pauseVideo?.());
+        return;
+      }
       handlePlayPauseRef.current();
     };
     const applyAndroidVisibility = (hidden) => {
@@ -3126,8 +3148,8 @@ function YouTubePlayer() {
         </div>
       )}
       <PlayerDock
-        track={video} playing={isPlaying} position={currentTime} duration={duration}
-        disabled={isJamGuest} nextDisabled={jamLocked} shuffle={shuffle} repeat={repeat} repeatOne={repeatMode === "one"}
+        track={video} playing={isPlaying && !guestHeld} position={currentTime} duration={duration}
+        disabled={isJamGuest} playDisabled={isJamGuest && !guestHeld} nextDisabled={jamLocked} shuffle={shuffle} repeat={repeat} repeatOne={repeatMode === "one"}
         onShuffle={toggleShuffle} onRepeat={() => setRepeatMode((value) => value === "off" ? "queue" : value === "queue" ? "one" : "off")}
         onPlayPause={handlePlayPause} onPrevious={handlePrev} onNext={() => handleNext()}
         onSeek={seekOnCurrentTrack} favourite={<FavouriteTrackButton track={video} className="!h-12 !w-12" />}
@@ -3161,7 +3183,7 @@ function YouTubePlayer() {
         playbackClock={playbackClock}
         onLyrics={syncedLyrics !== false ? toggleLyrics : undefined}
       />
-      {pipFloat && !videoVisible && <FloatingPlayer track={video} playing={isPlaying} disabled={isJamGuest} onPlayPause={handlePlayPause} onNext={() => handleNext()} onClose={closePictureInPicture} />}
+      {pipFloat && !videoVisible && <FloatingPlayer track={video} playing={isPlaying && !guestHeld} disabled={isJamGuest} playDisabled={isJamGuest && !guestHeld} onPlayPause={handlePlayPause} onNext={() => handleNext()} onClose={closePictureInPicture} />}
       {pipWindow && pipMountRef.current && (
         <ClockedPictureInPictureWindow
           clock={playbackClock}

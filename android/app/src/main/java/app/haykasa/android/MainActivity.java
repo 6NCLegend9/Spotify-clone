@@ -82,6 +82,7 @@ public final class MainActivity extends Activity {
     }
     private boolean visible, webShown, webPlaying;
     private ScriptHandler visibilityScript;
+    private Boolean scriptHidden; // the value visibilityScript sets, so it is only replaced on a change
     private void nowPlaying(JSONObject now) {
         if (now.optBoolean("playing") && !webOnScreen()) {
             // The card shows what is heard: off screen the player is paused, whatever the page intends.
@@ -144,9 +145,10 @@ public final class MainActivity extends Activity {
         boolean hidden = !webOnScreen();
         String flag = "window.__heykasaAndroidHidden=" + hidden + ";";
         // Also set at document start, so a page loading off screen never starts visible.
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) && !Boolean.valueOf(hidden).equals(scriptHidden)) {
             if (visibilityScript != null) visibilityScript.remove();
             visibilityScript = WebViewCompat.addDocumentStartJavaScript(web, flag, Collections.singleton(MediaPolicy.ORIGIN));
+            scriptHidden = hidden;
         }
         web.evaluateJavascript(flag + "window.dispatchEvent(new CustomEvent('heykasa:android-visibility',{detail:{hidden:" + hidden + "}}))", null);
     }
@@ -386,6 +388,7 @@ public final class MainActivity extends Activity {
         WebView previous = web;
         web = null;
         visibilityScript = null;
+        scriptHidden = null;
         if (previous == null) return;
         if (previous.getParent() instanceof ViewGroup) ((ViewGroup)previous.getParent()).removeView(previous);
         previous.destroy();

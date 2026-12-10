@@ -18,7 +18,6 @@ import {
   X as IoClose,
 } from "lucide-react";
 
-import { canUseArcade } from "@/utils/arcadeAccess";
 
 import { useNav } from "../Layout/AppShell";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -45,7 +44,7 @@ const Sidebar = () => {
     ["Your Year", "/your-year", yearIcon],
     ["Following", "/following", FiUsers],
     ["Friends", "/friends", friendsIcon],
-    ...(canUseArcade(session?.user?.email) ? [["Beat Arcade", "/arcade", MdSportsEsports]] : []),
+    ...(session?.user?.arcade === true ? [["Beat Arcade", "/arcade", MdSportsEsports]] : []),
     ["Settings", "/settings", FiSettings],
   ];
   return (

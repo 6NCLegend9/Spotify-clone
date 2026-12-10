@@ -5,8 +5,8 @@ import { Pause, Play, SkipForward, X } from "lucide-react";
 import ArtistNameLink from "@/components/ArtistNameLink";
 import type { PlayerTrack } from "./player.types";
 
-export default function FloatingPlayer({ track, playing, disabled, onPlayPause, onNext, onClose }: {
-  track: PlayerTrack; playing: boolean; disabled?: boolean;
+export default function FloatingPlayer({ track, playing, disabled, playDisabled = disabled, onPlayPause, onNext, onClose }: {
+  track: PlayerTrack; playing: boolean; disabled?: boolean; playDisabled?: boolean;
   onPlayPause: () => void; onNext: () => void; onClose: () => void;
 }) {
   const buttonClass = "grid h-12 w-12 shrink-0 place-items-center rounded hover:bg-[var(--navy-raised)] focus-visible:outline focus-visible:outline-[var(--accent)] disabled:opacity-40";
@@ -17,7 +17,7 @@ export default function FloatingPlayer({ track, playing, disabled, onPlayPause, 
       <button type="button" aria-label="Close floating player" title="Close floating player" className={buttonClass} onClick={onClose}><X size={20} /></button>
     </div>
     <div className="mt-2 flex justify-center gap-2">
-      <button type="button" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} disabled={disabled} className={buttonClass} onClick={onPlayPause}>{playing ? <Pause /> : <Play />}</button>
+      <button type="button" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} disabled={playDisabled} className={buttonClass} onClick={onPlayPause}>{playing ? <Pause /> : <Play />}</button>
       <button type="button" aria-label="Next song" title="Next song" disabled={disabled} className={buttonClass} onClick={onNext}><SkipForward /></button>
     </div>
   </section>, document.body);

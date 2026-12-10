@@ -257,8 +257,10 @@ assert.match(activity, /now\.put\("playing", false\)/, "Off screen the card show
 const mirror = await read("android/app/src/main/java/app/haykasa/android/WebMirrorPlayer.java");
 assert.match(mirror, /command\.accept\(playWhenReady \? "play" : "pause"\)/, "The card sends explicit play/pause, never a toggle");
 const ytPlayer = await read("src/components/MusicPlayer/YouTubePlayer.jsx");
-assert.match(ytPlayer, /if \(androidHiddenRef\.current\) return;\s*const hidden = isPageHidden\(\);/, "Recovery and Jam sync can't resume a hidden player");
-assert.match(ytPlayer, /androidHiddenRef\.current && event\.data === MEDIA_PLAYER_STATES\.PLAYING/, "Any deck that starts while hidden is paused");
+assert.match(ytPlayer, /if \(playbackHeld\(\)\) return;\s*const hidden = isPageHidden\(\);/, "Recovery and Jam sync can't resume a hidden or held player");
+assert.match(ytPlayer, /const playbackHeld = \(\) => androidHiddenRef\.current \|\| store\.getState\(\)\.player\.localHold === true;/, "Hidden and a guest's own pause both hold the player");
+assert.match(ytPlayer, /if \(wanted === false && isJamGuestRef\.current\) \{\s*\/\/[^\n]*\n\s*dispatch\(setLocalHold\(true\)\);/, "Unplug and calls pause a Jam guest's speaker");
+assert.match(ytPlayer, /playbackHeld\(\) && event\.data === MEDIA_PLAYER_STATES\.PLAYING/, "Any deck that starts while hidden or held is paused");
 assert.match(ytPlayer, /applyAndroidVisibility\(window\.__heykasaAndroidHidden === true\)/, "A late listener reads the stored visibility");
 assert.match(activity, /ACTION_AUDIO_BECOMING_NOISY[\s\S]*webCommand\("pause"\)|webCommand\("pause"\); \} \/\/ headphones unplugged/, "Unplugging headphones pauses");
 assert.match(activity, /MODE_IN_CALL[^\n]*webCommand\("pause"\)/, "A call pauses");

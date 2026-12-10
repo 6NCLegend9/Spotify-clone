@@ -39,6 +39,9 @@ const initialState = {
   shuffleEnabled: false,
   unshuffledQueueEntryIds: [],
   playbackIntentRevision: 0,
+  // A Jam guest's own pause (headphones unplugged, a call): only their speaker stops,
+  // the Jam goes on. Transient, never restored.
+  localHold: false,
 };
 
 // Pending asynchronous Play requests yield to newer playback commands from any
@@ -254,7 +257,12 @@ const playerSlice = createSlice({
         playbackOwner: action.payload?.owner || null,
         restorePosition: youtubeVideo ? snapshot.position : null,
         playbackIntentRevision: (state.playbackIntentRevision || 0) + 1,
+        localHold: false,
       };
+    },
+
+    setLocalHold: (state, action) => {
+      state.localHold = action.payload === true;
     },
 
     setPlaybackPosition: (state, action) => {
@@ -702,6 +710,7 @@ export const {
   nextSong,
   prevSong,
   playPause,
+  setLocalHold,
   setYoutubeVideo,
   replaceCurrentYoutubeTrack,
   playPreviousFromHistory,
