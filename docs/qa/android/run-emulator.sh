@@ -109,5 +109,12 @@ if [[ ! "$qa_commit" =~ ^[a-f0-9]{40}$ ]]; then echo "Invalid QA source commit."
   -Pandroid.testInstrumentationRunnerArguments.qaCurrentWeb=1 \
   -Pandroid.testInstrumentationRunnerArguments.qaSkipLive="${HAYKASA_QA_SKIP_LIVE:-0}" \
   -Pandroid.testInstrumentationRunnerArguments.qaCommit="$qa_commit" \
-  connectedDebugAndroidTest
+  connectedDebugAndroidTest || {
+    # The run sometimes dies with "Process crashed" and no cause. Keep the device's crash
+    # buffer and fatal lines (stack traces only, from this isolated emulator) as evidence.
+    qa_adb logcat -d -b crash > "$qa_root/artifacts/android-emulator/crash-logcat.txt" 2>&1 || true
+    qa_adb logcat -d -t 2000 -s AndroidRuntime:E chromium:E libc:F DEBUG:F ActivityManager:W \
+      > "$qa_root/artifacts/android-emulator/fatal-logcat.txt" 2>&1 || true
+    exit 1
+  }
 bash "$qa_root/docs/qa/android/run-native-compatibility.sh"

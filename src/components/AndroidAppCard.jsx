@@ -36,7 +36,7 @@ export default function AndroidAppCard() {
           <div>
             <p className="text-sm font-semibold text-gray-100">Android 6.0+ · Preview{available && size ? ` · ${size}` : ""}</p>
             {available && <p className="mt-1 text-xs text-[#9aa8b5]" data-testid="android-preview-build">{build ? `Build ${build}${buildDate ? ` · ${buildDate} UTC` : ""}` : "Legacy preview · Build information unavailable"}</p>}
-            <p id="android-install-note" className="mt-2 text-xs leading-5 text-[#9aa8b5]">This preview APK is installed outside an app store. Samsung Auto Blocker can prevent installation with “Unknown app blocked”. You can use the web app without installing an APK.</p>
+            <p id="android-install-note" className="mt-2 text-xs leading-5 text-[#9aa8b5]">This preview APK is installed outside an app store. Samsung Auto Blocker can prevent installation with “Unknown app blocked”. You can use the web app without installing an APK. If you installed an earlier HayKasa or HeyKasa APK, uninstall it first: it was signed with a different key, so Android will not install this one over it. Your library stays in your account.</p>
             <p role="status" className="mt-2 text-xs text-[#9aa8b5]">{status === "loading" ? "Checking download…" : !available ? "The Android download is temporarily unavailable. Please try again." : ""}</p>
           </div>
           {available ? (
