@@ -105,21 +105,32 @@ if [[ "$qa_server_ready" -ne 1 ]]; then echo "Current-source QA server did not s
 qa_adb reverse tcp:3011 tcp:3011
 qa_commit="${GITHUB_SHA:-$(git -C "$qa_root" rev-parse HEAD)}"
 if [[ ! "$qa_commit" =~ ^[a-f0-9]{40}$ ]]; then echo "Invalid QA source commit." >&2; exit 1; fi
-"$qa_root/android/gradlew" -p "$qa_root/android" --no-daemon \
-  -Pandroid.testInstrumentationRunnerArguments.qaCurrentWeb=1 \
-  -Pandroid.testInstrumentationRunnerArguments.qaSkipLive="${HAYKASA_QA_SKIP_LIVE:-0}" \
-  -Pandroid.testInstrumentationRunnerArguments.qaCommit="$qa_commit" \
-  connectedDebugAndroidTest || {
-    # The run sometimes dies with "Process crashed" and no cause. Keep the device's crash
-    # buffer and fatal lines (stack traces only, from this isolated emulator) as evidence.
-    qa_adb logcat -d -b crash > "$qa_root/artifacts/android-emulator/crash-logcat.txt" 2>&1 || true
-    qa_adb logcat -d -t 2000 -s AndroidRuntime:E chromium:E libc:F DEBUG:F ActivityManager:W \
-      > "$qa_root/artifacts/android-emulator/fatal-logcat.txt" 2>&1 || true
-    # Also in the job log, so the cause is readable without downloading the artifact.
-    echo "--- device crash log (last 150 lines) ---" >&2
-    tail -n 150 "$qa_root/artifacts/android-emulator/crash-logcat.txt" >&2 || true
-    echo "--- fatal lines (last 60) ---" >&2
-    tail -n 60 "$qa_root/artifacts/android-emulator/fatal-logcat.txt" >&2 || true
+qa_instrumentation() {
+  "$qa_root/android/gradlew" -p "$qa_root/android" --no-daemon \
+    -Pandroid.testInstrumentationRunnerArguments.qaCurrentWeb=1 \
+    -Pandroid.testInstrumentationRunnerArguments.qaSkipLive="${HAYKASA_QA_SKIP_LIVE:-0}" \
+    -Pandroid.testInstrumentationRunnerArguments.qaCommit="$qa_commit" \
+    connectedDebugAndroidTest
+}
+qa_adb logcat -c || true
+if ! qa_instrumentation; then
+  # Keep the device's crash buffer and fatal lines (stack traces only, from this isolated
+  # emulator) as evidence, and print them so the cause is readable in the job log.
+  qa_adb logcat -d -b crash > "$qa_root/artifacts/android-emulator/crash-logcat.txt" 2>&1 || true
+  qa_adb logcat -d -t 2000 -s AndroidRuntime:E chromium:E libc:F DEBUG:F ActivityManager:W \
+    > "$qa_root/artifacts/android-emulator/fatal-logcat.txt" 2>&1 || true
+  echo "--- device crash log (last 150 lines, minidump omitted) ---" >&2
+  grep -v "F crashpad:" "$qa_root/artifacts/android-emulator/crash-logcat.txt" | tail -n 150 >&2 || true
+  # The Android 13 image ships an old system WebView (Chromium 109) whose renderer sometimes
+  # segfaults in its own native code on the first page. That is Google's process, not the
+  # app, so that one case gets a single retry. Any other failure fails the run at once.
+  if grep -q ">>> com.google.android.webview:sandboxed_process" "$qa_root/artifacts/android-emulator/crash-logcat.txt" \
+    && ! grep -q ">>> app.haykasa" "$qa_root/artifacts/android-emulator/crash-logcat.txt"; then
+    echo "System WebView renderer crashed; retrying the instrumentation once." >&2
+    qa_adb logcat -c || true
+    qa_instrumentation
+  else
     exit 1
-  }
+  fi
+fi
 bash "$qa_root/docs/qa/android/run-native-compatibility.sh"
