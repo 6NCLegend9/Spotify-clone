@@ -33,13 +33,16 @@ final class SideloadQaUpdater {
 
     SideloadQaUpdater(Activity activity, boolean qa) { this.activity = activity; this.qa = qa; }
 
-    void check() {
+    void check() { check(false); }
+
+    /** Quiet: only an available update is shown; "none", unavailable and errors stay silent. */
+    void check(boolean quiet) {
         if (busy) return;
         busy = true;
         new Thread(() -> {
             try {
                 JSONObject manifest = new JSONObject(new String(read((qa ? BASE + "manifest.json" : PRODUCTION + "api/android/manifest"), 8192), java.nio.charset.StandardCharsets.UTF_8));
-                if (!qa && !manifest.optBoolean("available")) { show("Android update information is unavailable."); return; }
+                if (!qa && !manifest.optBoolean("available")) { if (!quiet) show("Android update information is unavailable."); return; }
                 long code = qa ? manifest.getLong("versionCode") : -1;
                 String hash = manifest.getString("sha256").toLowerCase(Locale.ROOT);
                 if (!hash.matches("[0-9a-f]{64}") || (qa && !"update.apk".equals(manifest.getString("file"))))
@@ -47,6 +50,9 @@ final class SideloadQaUpdater {
                 if (!qa && (manifest.getLong("sizeBytes") <= 0 || manifest.getLong("sizeBytes") > MAX_APK))
                     throw new IllegalArgumentException("Invalid Android update size");
                 PackageInfo current = packageInfo(activity.getPackageName(), false);
+                // The published APK is the one already installed: skip the 4 MB download.
+                if (!qa && hash.equals(sha256(new File(activity.getApplicationInfo().sourceDir))))
+                    { if (!quiet) show("No newer Android update is available."); return; }
                 if (qa && code <= version(current)) { show("No newer QA update is available."); return; }
                 File dir = new File(activity.getCacheDir(), "updates");
                 if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot prepare update cache");
@@ -59,7 +65,7 @@ final class SideloadQaUpdater {
                 try (FileOutputStream out = new FileOutputStream(apk)) { out.write(bytes); }
                 PackageInfo candidate = packageInfo(apk.getAbsolutePath(), true);
                 if (!qa && candidate != null) code = version(candidate);
-                if (code <= version(current)) { show("No newer Android update is available."); return; }
+                if (code <= version(current)) { if (!quiet) show("No newer Android update is available."); return; }
                 if (candidate == null || !activity.getPackageName().equals(candidate.packageName)
                         || version(candidate) != code || signer(current).length == 0
                         || !Arrays.equals(signer(current), signer(candidate)))
@@ -71,7 +77,7 @@ final class SideloadQaUpdater {
                     .setNegativeButton("Later", null)
                     .setPositiveButton("Continue", (dialog, which) -> install(apk)).show());
             } catch (Exception error) {
-                show("Android update unavailable: " + error.getMessage());
+                if (!quiet) show("Android update unavailable: " + error.getMessage());
             } finally { busy = false; }
         }, "qa-updater").start();
     }
@@ -109,6 +115,15 @@ final class SideloadQaUpdater {
                 show("Android installer could not start: " + error.getMessage());
             }
         }, "qa-install").start();
+    }
+
+    private static String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new FileInputStream(file)) {
+            byte[] buffer = new byte[65536]; int count;
+            while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+        }
+        return hex(digest.digest());
     }
 
     private void show(String message) { activity.runOnUiThread(() -> {

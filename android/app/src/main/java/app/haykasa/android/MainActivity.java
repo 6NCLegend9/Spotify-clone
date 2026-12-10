@@ -67,6 +67,7 @@ public final class MainActivity extends Activity {
         updater = new PlayAppUpdater(this);
         if (BuildConfig.SIDELOAD_UPDATES && !PlayAppUpdater.isPlayInstallation(this))
             qaUpdater = new SideloadQaUpdater(this, BuildConfig.QA_UPDATE_CHANNEL);
+        if (qaUpdater != null && !BuildConfig.QA_UPDATE_CHANNEL && state == null) qaUpdater.check(true);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBackOrFinish);
         getWindow().setStatusBarColor(0xff060d1b);
         getWindow().setNavigationBarColor(0xff060d1b);
@@ -139,7 +140,8 @@ public final class MainActivity extends Activity {
     private void showContent(View view) {
         content.removeAllViews();
         content.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (qaUpdater != null) {
+        // Only QA builds get the floating button; it covers the site's header. Website builds check quietly at start.
+        if (qaUpdater != null && BuildConfig.QA_UPDATE_CHANNEL) {
             Button qa = new Button(this);
             qa.setText(BuildConfig.QA_UPDATE_CHANNEL ? R.string.qa_update_button : R.string.update_check_button);
             qa.setContentDescription(getString(BuildConfig.QA_UPDATE_CHANNEL ? R.string.qa_update_description : R.string.update_check_description));
