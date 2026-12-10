@@ -38,14 +38,16 @@ final class DataUrlDownload {
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
         values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-        Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        Uri uri;
+        try { uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values); }
+        catch (RuntimeException providerFailed) { return false; } // e.g. storage provider unavailable
         if (uri == null) return false;
         try (OutputStream out = resolver.openOutputStream(uri)) {
             if (out == null) throw new IOException("No output stream");
             out.write(bytes);
             return true;
-        } catch (IOException failed) {
-            resolver.delete(uri, null, null);
+        } catch (IOException | RuntimeException failed) {
+            try { resolver.delete(uri, null, null); } catch (RuntimeException ignored) { /* nothing more to clean */ }
             return false;
         }
     }
