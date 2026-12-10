@@ -89,7 +89,11 @@ public final class MainActivity extends Activity {
         // YouTube's player must stay on screen to play, so the screen stays on while a song plays.
         if (webPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        Runnable run = () -> playback.showWebNowPlaying(now, this::webCommand);
+        Runnable run = () -> {
+            // A report queued until the service binds may be stale: re-check visibility when it runs.
+            if (!webOnScreen()) try { now.put("playing", false); } catch (org.json.JSONException ignored) {}
+            playback.showWebNowPlaying(now, this::webCommand);
+        };
         if (playback != null) run.run(); else if (waiting.size() < 20) waiting.add(run);
     }
     /** True only while the website itself is what the user sees. */
@@ -108,6 +112,7 @@ public final class MainActivity extends Activity {
         boolean hidden = !webOnScreen();
         String flag = "window.__heykasaAndroidHidden=" + hidden + ";";
         // Also set at document start, so a page loading off screen never starts visible.
+        // shortcut: WebViews without DOCUMENT_START_SCRIPT (before ~2021) rely on the event and onPageFinished; block playback there if one is ever supported again.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             if (visibilityScript != null) visibilityScript.remove();
             visibilityScript = WebViewCompat.addDocumentStartJavaScript(web, flag, Collections.singleton(MediaPolicy.ORIGIN));
