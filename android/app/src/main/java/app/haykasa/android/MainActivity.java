@@ -76,21 +76,27 @@ public final class MainActivity extends Activity {
         createWebView();
         showWebsite();
     }
-    private boolean visible, webPlaying;
+    private boolean visible, webShown, webPlaying;
     private void nowPlaying(JSONObject now) {
+        if (now.optBoolean("playing") && !webOnScreen()) {
+            // The card shows what is heard: off screen the player is paused, whatever the page intends.
+            try { now.put("playing", false); } catch (org.json.JSONException ignored) {}
+            syncWebVisibility();
+        }
         webPlaying = now.optBoolean("playing");
         // YouTube's player must stay on screen to play, so the screen stays on while a song plays.
         if (webPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (webPlaying && !webOnScreen()) setWebHidden(true);
         Runnable run = () -> playback.showWebNowPlaying(now, this::webCommand);
         if (playback != null) run.run(); else if (waiting.size() < 20) waiting.add(run);
     }
     /** True only while the website itself is what the user sees. */
-    private boolean webOnScreen() { return visible && web != null && web.isShown(); }
-    /** Tells the page whether it may play: YouTube's player may only play while it is shown. */
-    private void setWebHidden(boolean hidden) {
-        if (web != null) web.evaluateJavascript("window.dispatchEvent(new CustomEvent('heykasa:android-visibility',{detail:{hidden:" + hidden + "}}))", null);
+    private boolean webOnScreen() { return visible && web != null && webShown; }
+    /** Tells the page whether it may play: YouTube's player may only play while it is shown. Kept on window for late listeners. */
+    private void syncWebVisibility() {
+        boolean hidden = !webOnScreen();
+        if (web != null) web.evaluateJavascript("window.__heykasaAndroidHidden=" + hidden
+            + ";window.dispatchEvent(new CustomEvent('heykasa:android-visibility',{detail:{hidden:" + hidden + "}}))", null);
     }
     /** A media-card button: "play", "pause", "skip" or "prev". Only Pause works while the site is off screen. */
     private void webCommand(String name) {
@@ -105,7 +111,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         visible = true;
-        setWebHidden(false);
+        syncWebVisibility();
     }
     @Override public void onResume() {
         super.onResume();
@@ -117,7 +123,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStop() {
         visible = false;
-        setWebHidden(true);
+        syncWebVisibility();
         super.onStop();
     }
     private String installedVersion() {
@@ -176,6 +182,8 @@ public final class MainActivity extends Activity {
     private void showContent(View view) {
         content.removeAllViews();
         content.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        webShown = view == web;
+        syncWebVisibility();
         // Only QA builds get the floating button; it covers the site's header. Website builds check quietly at start.
         if (qaUpdater != null && BuildConfig.QA_UPDATE_CHANNEL) {
             Button qa = new Button(this);
@@ -243,6 +251,7 @@ public final class MainActivity extends Activity {
                 return handleNavigation(view, url);
             }
             @Override public void onPageFinished(WebView view, String url) {
+                if (view == web) syncWebVisibility();
                 if (view == web && returningHome && MediaPolicy.isWebsite(url) && "/".equals(Uri.parse(url).getPath())) {
                     web.clearHistory(); returningHome = false;
                 }
@@ -316,7 +325,6 @@ public final class MainActivity extends Activity {
         return true;
     }
     private void discardWebView() {
-        if (web != null) nowPlaying(new JSONObject());
         retireMediaAttachment();
         WebView previous = web;
         web = null;
@@ -325,6 +333,7 @@ public final class MainActivity extends Activity {
         previous.destroy();
     }
     private void retireMediaAttachment() {
+        nowPlaying(new JSONObject()); // a new page (or none) reports its own track
         if (playback != null) playback.detachAttachment(mediaAttachment);
         mediaAttachment = new Object();
         playerUpdateRequired = false;
@@ -332,7 +341,6 @@ public final class MainActivity extends Activity {
     }
     private void showWebsite() {
         if (web == null) createWebView();
-        if (visible) setWebHidden(false);
         // Size the WebView itself to the safe area. WebView padding does not
         // shrink CSS viewport units or fixed-position controls on Android 15+.
         showContent(web);
@@ -342,7 +350,6 @@ public final class MainActivity extends Activity {
         showError(message, R.string.try_again);
     }
     private void showError(int message, int action) {
-        setWebHidden(true);
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(32, 48, 32, 32); box.setBackgroundColor(0xff060d1b);
         TextView text = new TextView(this); text.setText(message); text.setTextColor(0xfff1f5ff); text.setTextSize(18); box.addView(text);
         Button retry = new Button(this); retry.setId(android.R.id.button1); retry.setText(action); retry.setOnClickListener(v -> showWebsite()); box.addView(retry);

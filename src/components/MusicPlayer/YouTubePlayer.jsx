@@ -462,6 +462,7 @@ function YouTubePlayer() {
     // Native owns recovery and system intent. A renderer watchdog/visibility
     // callback must not turn its stale state into a new ordered Play command.
     if (player?.orderedTransport && !explicitUserAction) return;
+    if (androidHiddenRef.current) return;
     const hidden = isPageHidden();
     if (shouldDeferYoutubeResume({ hidden, explicitUserAction, provider: player?.provider, authenticated: backgroundAccountRef.current })) {
       markBackgroundPlayback();
@@ -2614,10 +2615,12 @@ function YouTubePlayer() {
       if (wanted === true && androidHiddenRef.current) return;
       handlePlayPauseRef.current();
     };
-    const visibility = (event) => {
-      androidHiddenRef.current = event.detail?.hidden === true;
-      if (!androidHiddenRef.current) return;
-      getActivePlayer()?.pauseVideo?.();
+    const applyAndroidVisibility = (hidden) => {
+      androidHiddenRef.current = hidden;
+      if (!hidden) return;
+      abortCrossfade();
+      cancelFade();
+      Object.values(deckPlayerRefs).forEach((deck) => deck.current?.pauseVideo?.());
       if (!isJamGuestRef.current && store.getState().player.isPlaying) {
         userPausedRef.current = true;
         isPlayingRef.current = false;
@@ -2625,6 +2628,9 @@ function YouTubePlayer() {
         dispatch(playPause(false));
       }
     };
+    const visibility = (event) => applyAndroidVisibility(event.detail?.hidden === true);
+    // The app may have reported before this listener existed.
+    applyAndroidVisibility(window.__heykasaAndroidHidden === true);
     window.addEventListener(DESKTOP_PLAY_PAUSE_EVENT, toggle);
     window.addEventListener(ANDROID_VISIBILITY_EVENT, visibility);
     return () => {

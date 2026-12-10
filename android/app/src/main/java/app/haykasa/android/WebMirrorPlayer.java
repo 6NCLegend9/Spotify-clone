@@ -40,7 +40,7 @@ final class WebMirrorPlayer extends SimpleBasePlayer {
         long durationMs = now.optLong("durationMs"), positionMs = Math.max(0, now.optLong("positionMs"));
         String title = now.optString("title"), artist = now.optString("artist"), artwork = now.optString("artwork");
         Commands.Builder commands = new Commands.Builder().addAll(COMMAND_GET_CURRENT_MEDIA_ITEM, COMMAND_GET_METADATA, COMMAND_GET_TIMELINE);
-        if (playing || now.optBoolean("canPlay")) commands.add(COMMAND_PLAY_PAUSE);
+        if (now.optBoolean("canPlay")) commands.add(COMMAND_PLAY_PAUSE); // Jam guests get no Pause, as in the app
         if (now.optBoolean("canSkip")) commands.add(COMMAND_SEEK_TO_NEXT);
         if (now.optBoolean("canPrev")) commands.add(COMMAND_SEEK_TO_PREVIOUS);
         MediaMetadata metadata = new MediaMetadata.Builder().setTitle(title).setArtist(artist)

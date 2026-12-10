@@ -246,3 +246,18 @@ assert.equal(receivedFrames.at(-1), malformedFrame);
 assert.equal(diagnosticContext.qaNativeFrames.length, 64);
 assert.throws(() => diagnosticContext.HayKasaAndroidMedia.onmessage({ data: "{}", throwConsumer: true }), /Actual consumer failure/);
 console.log("Native fixture diagnostic checks passed: original delivery/errors, bounded frames, selected intent/state and no credential capture; no device or source claim.");
+
+// YouTube's player may only play while shown (Developer Policies III.I.9): the media card and lifecycle must not start it off screen.
+const read = (path) => readFile(new URL(`../../../${path}`, import.meta.url), "utf8");
+const activity = await read("android/app/src/main/java/app/haykasa/android/MainActivity.java");
+assert.match(activity, /if \(web == null \|\| \(!"pause"\.equals\(name\) && !webOnScreen\(\)\)\) return;/, "Only Pause may run while the site is off screen");
+assert.match(activity, /protected void onStop\(\) \{\s*visible = false;\s*syncWebVisibility\(\);/, "Leaving the screen must tell the page it is hidden");
+assert.match(activity, /webShown = view == web;\s*syncWebVisibility\(\);/, "Error screens hide the player too");
+assert.match(activity, /now\.put\("playing", false\)/, "Off screen the card shows paused");
+const mirror = await read("android/app/src/main/java/app/haykasa/android/WebMirrorPlayer.java");
+assert.match(mirror, /command\.accept\(playWhenReady \? "play" : "pause"\)/, "The card sends explicit play/pause, never a toggle");
+const ytPlayer = await read("src/components/MusicPlayer/YouTubePlayer.jsx");
+assert.match(ytPlayer, /if \(androidHiddenRef\.current\) return;\s*const hidden = isPageHidden\(\);/, "Recovery and Jam sync can't resume a hidden player");
+assert.match(ytPlayer, /androidHiddenRef\.current && event\.data === MEDIA_PLAYER_STATES\.PLAYING/, "Any deck that starts while hidden is paused");
+assert.match(ytPlayer, /applyAndroidVisibility\(window\.__heykasaAndroidHidden === true\)/, "A late listener reads the stored visibility");
+console.log("Android media card checks passed: off-screen play blocked, explicit play/pause, card shows paused when hidden.");
