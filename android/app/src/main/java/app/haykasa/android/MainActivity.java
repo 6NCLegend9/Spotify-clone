@@ -102,9 +102,9 @@ public final class MainActivity extends Activity {
     };
     // An incoming or ongoing call pauses the music. Audio focus is left to the WebView: a second focus
     // holder in this app could take focus from the WebView's own player and pause it.
-    // shortcut: below Android 12 there is no mode listener, so calls don't pause there; add a phone-state check if needed.
-    private Object callModeListener;
+    private Object callModeListener; // OnModeChangedListener (Android 12+) or PhoneStateListener (older)
     /** Keep-screen-on, headphone unplug and call pause all follow the website's player. */
+    @SuppressWarnings("deprecation") // PhoneStateListener is the call-state API before Android 12
     private void setWebPlaying(boolean playing) {
         if (playing == webPlaying) return;
         webPlaying = playing;
@@ -121,12 +121,28 @@ public final class MainActivity extends Activity {
                 };
                 audio.addOnModeChangedListener(getMainExecutor(), listener);
                 callModeListener = listener;
+            } else if (Build.VERSION.SDK_INT < 31) {
+                // Before Android 12, call state needs no permission (only the caller's number would).
+                android.telephony.TelephonyManager phone = (android.telephony.TelephonyManager)getSystemService(Context.TELEPHONY_SERVICE);
+                android.telephony.PhoneStateListener listener = new android.telephony.PhoneStateListener() {
+                    @Override public void onCallStateChanged(int state, String number) {
+                        if (state != android.telephony.TelephonyManager.CALL_STATE_IDLE) webCommand("pause");
+                    }
+                };
+                if (phone != null) {
+                    phone.listen(listener, android.telephony.PhoneStateListener.LISTEN_CALL_STATE);
+                    callModeListener = listener;
+                }
             }
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             unregisterReceiver(becomingNoisy);
             if (audio != null && Build.VERSION.SDK_INT >= 31 && callModeListener != null)
                 audio.removeOnModeChangedListener((AudioManager.OnModeChangedListener)callModeListener);
+            else if (Build.VERSION.SDK_INT < 31 && callModeListener != null) {
+                android.telephony.TelephonyManager phone = (android.telephony.TelephonyManager)getSystemService(Context.TELEPHONY_SERVICE);
+                if (phone != null) phone.listen((android.telephony.PhoneStateListener)callModeListener, android.telephony.PhoneStateListener.LISTEN_NONE);
+            }
             callModeListener = null;
         }
     }
