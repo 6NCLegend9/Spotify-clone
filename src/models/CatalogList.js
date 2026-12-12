@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import catalogDb from "./catalogDb.js";
 
 // Lists rebuilt nightly from the catalog: top songs, per genre, per decade, new releases.
 const schema = new mongoose.Schema(
@@ -15,4 +16,4 @@ const schema = new mongoose.Schema(
   { timestamps: true, versionKey: false },
 );
 
-export default mongoose.models.catalogList || mongoose.model("catalogList", schema, "catalogLists");
+export default catalogDb.models.catalogList || catalogDb.model("catalogList", schema, "catalogLists");

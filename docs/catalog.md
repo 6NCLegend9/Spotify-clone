@@ -63,7 +63,7 @@ Same page, **Variables** tab > **New repository variable**.
 
 | Name | Value |
 |---|---|
-| `CATALOG_DB_NAME` | The database name the **Preview** website uses (its `DB_NAME` in Vercel). Start with Preview. |
+| `CATALOG_DB_NAME` | The database name the **Production** website uses (its `DB_NAME` in Vercel, for example `musicon`). |
 | `CATALOG_MAX_SONGS` | Optional cap on songs. Leave it unset for 1,000,000. |
 
 Do not leave `CATALOG_DB_NAME` empty. The jobs would then write to whatever database the connection string names.
@@ -135,7 +135,9 @@ Later imports update these indexes on their own.
 ### 4.1 Preview first
 
 1. Vercel > the project > **Settings** > **Environment Variables**.
-2. Check that `DB_NAME` for **Preview** is the same database as `CATALOG_DB_NAME`.
+2. Preview has its own database (its `DB_NAME`), which has no catalog. Add `CATALOG_DB_NAME` = the production
+   database name (the GitHub variable from 2.4). Tick **Preview** only. Preview then reads the songs, artists and lists
+   from production, and still keeps its own accounts, libraries and song requests.
 3. Add `CATALOG_SOURCE` = `database`. Tick **Preview** only.
 4. **Deployments** > newest Preview of `feat/pr42-ytdlp-migration` > **⋯** > **Redeploy**. Variable changes only reach new deployments.
 
@@ -148,16 +150,15 @@ Sign in on the Preview site and check each item:
 - **Radio:** start radio from a song. It mixes songs by the same artist and of the same genre.
 - **Lists:** home page cards, and `/youtube-playlist/top`, show songs.
 - **Library:** liked songs and playlists still show titles. Songs not in the catalog yet still show a title from YouTube's public oEmbed, which is not stored.
-- **Request button:** search for something missing and press **Request this song**. You should see "Requested. We look for new songs every night, so check back in a day or two." Each user can request 20 songs a day. Before the merge the request is saved but not answered (see 2.5).
+- **Request button:** search for something missing and press **Request this song**. You should see "Requested. We look for new songs every night, so check back in a day or two." Each user can request 20 songs a day. On Preview the request is saved in Preview's own database, which the nightly job does not read, so it is not answered there.
 - **Broken video:** if a video was removed, the player shows "Trying another upload of …" and plays another video of the same song.
 
 ### 4.3 Production
 
 Production runs this code only after PR #42 is merged to `main`.
 
-1. If Production's `DB_NAME` is a different database: set `CATALOG_DB_NAME` to it, run the import again (section 3), and check its summary and search indexes.
-2. Vercel: add `CATALOG_SOURCE` = `database` for **Production**.
-3. Redeploy the newest Production deployment. Repeat the tests from 4.2 on the live site.
+1. Vercel: add `CATALOG_SOURCE` = `database` for **Production**. Production needs no `CATALOG_DB_NAME`: the catalog is already in its database.
+2. Redeploy the newest Production deployment. Repeat the tests from 4.2 on the live site.
 
 ### 4.4 Roll back
 
@@ -242,7 +243,7 @@ Running it again is safe: it then finds 0 to clean.
 | Log: `kept N stale catalogSongs …` | Over 10% fewer songs than last time: a bad dump, or you lowered `CATALOG_MAX_SONGS` | Bad dump: wait for the next run. Lower cap on purpose: one run needs `CATALOG_ALLOW_SHRINK=1`. The workflow does not pass it today; ask your coding agent. |
 | Import fails while connecting to MongoDB | Network Access blocks GitHub, or wrong user or password | Check 2.2, update the secret, run again. |
 | Log: `search index … not set` | The import could not create the index | Create it in Atlas from `search-indexes.json` (3.4). |
-| Site search shows no songs | Index missing or not **Ready**, or Vercel `DB_NAME` is not `CATALOG_DB_NAME` | Check 3.4 and 4.1. Search results are cached up to 15 minutes. |
+| Site search shows no songs | Index missing or not **Ready**, or the site reads another database (Preview without Vercel `CATALOG_DB_NAME`) | Check 3.4 and 4.1. Search results are cached up to 15 minutes. |
 | Site still looks like YouTube mode (no "Can't find the song you want?") | Not redeployed, wrong environment ticked, or value not exactly `database` | Fix the variable, redeploy. |
 | No **Run workflow** button | The workflow is not on `main` yet | Push a change to an import file (2.5), or merge. |
 | Requests stay open for days | Requests job not running yet (before merge), YouTube quota used up, or the user's 3 searches a night used. An open request is tried again 7 days after its last try. | Check **Actions** > **Catalog requests** and its last log line. |

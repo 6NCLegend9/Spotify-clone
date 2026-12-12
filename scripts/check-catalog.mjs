@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { dumpRow, youtubeChannel, youtubeVideoId } from "./catalog/youtubeLinks.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("YouTube video links in every form MusicBrainz and Wikidata use", () => {
   for (const url of [
@@ -179,4 +184,16 @@ test("a song plays its first video YouTube has not confirmed dead", async () => 
   assert.equal(catalogTrack({ _id: "aaaaaaaaaaa", title: "x", alternates: ["bbbbbbbbbbb"], dead: ["aaaaaaaaaaa"] }).id, "bbbbbbbbbbb");
   // A library asking for a dead video still gets that song, so it can show and swap it.
   assert.equal(catalogTrack({ _id: "aaaaaaaaaaa", title: "x", alternates: ["bbbbbbbbbbb"], dead: ["aaaaaaaaaaa"] }, "aaaaaaaaaaa").id, "aaaaaaaaaaa");
+});
+
+test("CATALOG_DB_NAME moves only the catalog collections to that database", () => {
+  const script = `
+    const name = async (file) => (await import(file)).default.db.name;
+    console.log(JSON.stringify([await name("./src/models/CatalogSong.js"), await name("./src/models/CatalogArtist.js"),
+      await name("./src/models/CatalogList.js"), await name("./src/models/CatalogMiss.js"), await name("./src/models/SongRequest.js")]));`;
+  const run = (env) => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, env: { ...process.env, CATALOG_DB_NAME: "", ...env } }).toString());
+  const [song, artist, list, miss, request] = run({ CATALOG_DB_NAME: "production_catalog" });
+  assert.deepEqual([song, artist, list, miss], Array(4).fill("production_catalog"));
+  assert.notEqual(request, "production_catalog", "song requests stay with the user data");
+  assert.notEqual(run({})[0], "production_catalog");
 });

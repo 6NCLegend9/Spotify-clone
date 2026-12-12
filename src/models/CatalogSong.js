@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import catalogDb from "./catalogDb.js";
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -53,4 +54,4 @@ schema.index({ popularity: -1 });
 schema.index({ genres: 1, popularity: -1 });
 schema.index({ source: 1, fetchedAt: 1 });
 
-export default mongoose.models.catalogSong || mongoose.model("catalogSong", schema, "catalogSongs");
+export default catalogDb.models.catalogSong || catalogDb.model("catalogSong", schema, "catalogSongs");

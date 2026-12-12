@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import catalogDb from "./catalogDb.js";
 
 const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -23,4 +24,4 @@ schema.index({ youtubeChannelId: 1 }, { sparse: true });
 schema.index({ popularity: -1 });
 schema.index({ genres: 1, popularity: -1 });
 
-export default mongoose.models.catalogArtist || mongoose.model("catalogArtist", schema, "catalogArtists");
+export default catalogDb.models.catalogArtist || catalogDb.model("catalogArtist", schema, "catalogArtists");
