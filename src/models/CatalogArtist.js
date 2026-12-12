@@ -1,0 +1,23 @@
+import mongoose from "mongoose";
+
+const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const schema = new mongoose.Schema(
+  {
+    _id: { type: String, match: MBID }, // MusicBrainz artist ID
+    name: { type: String, required: true, maxlength: 200 },
+    aliases: { type: [String], default: [], validate: (values) => values.length <= 20 },
+    genres: { type: [String], default: [], validate: (values) => values.length <= 20 },
+    popularity: { type: Number, min: 0, default: 0 },
+    songCount: { type: Number, min: 0, default: 0 },
+    similar: { type: [{ type: String, match: MBID }], default: [], validate: (values) => values.length <= 50 },
+    // From MusicBrainz, so old /artist/UC... links and followed artists still find the artist.
+    youtubeChannelId: { type: String, match: /^UC[A-Za-z0-9_-]{22}$/ },
+  },
+  { timestamps: true, versionKey: false },
+);
+
+schema.index({ youtubeChannelId: 1 }, { sparse: true });
+schema.index({ popularity: -1 });
+
+export default mongoose.models.catalogArtist || mongoose.model("catalogArtist", schema, "catalogArtists");
