@@ -25,9 +25,17 @@ jobs:
       - name: Check core logic, build and launch on iPhone Simulator
         run: bash ios/check.sh
       - name: Save offline launch screenshot
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: heykasa-ios-home
           path: ios/build/Home.png
           if-no-files-found: error
           retention-days: 7
+      - name: Save simulator failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: heykasa-ios-test-results
+          path: ios/build/TapDerivedData/Logs/Test/*.xcresult
+          retention-days: 3

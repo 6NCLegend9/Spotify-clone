@@ -94,7 +94,12 @@ struct RootView: View {
 
 private extension View {
     func sectionVisible(_ visible: Bool) -> some View {
-        opacity(visible ? 1 : 0).allowsHitTesting(visible).accessibilityHidden(!visible)
+        // Keep tab state while placing the active scroll view above all hidden
+        // UIKit scroll containers, including their accessibility hit regions.
+        opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .accessibilityHidden(!visible)
+            .zIndex(visible ? 1 : 0)
     }
 }
 

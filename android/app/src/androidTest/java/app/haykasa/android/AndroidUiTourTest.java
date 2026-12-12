@@ -127,7 +127,10 @@ public class AndroidUiTourTest {
             main(() -> { web.clearCache(true); QaCurrentWeb.install(web); });
             record(new org.json.JSONObject().put("webMode", QaCurrentWeb.mode()).put("sourceCommit", QaCurrentWeb.sourceCommit()).toString());
             navigate(web, "/");
-            js(web, "window.__guestCheck='pending';fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json()).then(s=>window.__guestCheck=s?.user?'authenticated':'guest').catch(()=>window.__guestCheck='error')");
+            String expectedSource = QaCurrentWeb.localGuestSession()
+                ? "if(r.headers.get('x-haykasa-qa-commit')!==" + org.json.JSONObject.quote(QaCurrentWeb.sourceCommit()) + ")throw Error('wrong build');" : "";
+            js(web, "window.__guestCheck='pending';fetch('/api/auth/session',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('session unavailable');"
+                + expectedSource + "return r.json()}).then(s=>window.__guestCheck=s?.user?'authenticated':'guest').catch(()=>window.__guestCheck='error')");
             require(web, "window.__guestCheck !== 'pending'");
             assertEquals("Fresh emulator must not display another account", "\"guest\"", js(web, "window.__guestCheck"));
             // A header alone is not a loaded homepage: require content or a finished empty/error state.
@@ -182,7 +185,7 @@ public class AndroidUiTourTest {
             click(web, ".app-tabbar a[href='/']");
             require(web, "location.pathname==='/'");
             assertEquals("Home tab reflects active route", "true", js(web, "document.querySelector('.app-tabbar a[href=\"/\"]').getAttribute('aria-current')==='page'"));
-            record(new org.json.JSONObject().put("tour", "complete").put("webMode", QaCurrentWeb.mode()).put("sourceCommit", QaCurrentWeb.sourceCommit()).put("currentBuildRequests", QaCurrentWeb.requestCount()).put("currentBuildMainDocuments", QaCurrentWeb.mainDocumentCount()).put("scope", "Guest UI; live public APIs; no credentials, account writes or provider playback submitted").toString());
+            record(new org.json.JSONObject().put("tour", "complete").put("webMode", QaCurrentWeb.mode()).put("sourceCommit", QaCurrentWeb.sourceCommit()).put("currentBuildRequests", QaCurrentWeb.requestCount()).put("currentBuildMainDocuments", QaCurrentWeb.mainDocumentCount()).put("scope", "Guest UI; no credentials, account writes or provider playback submitted").toString());
             } catch (Exception | AssertionError failure) {
                 try { screenshot("99-failure"); record("{\"tour\":\"failed\",\"category\":" + org.json.JSONObject.quote(failure.getClass().getSimpleName()) + "}"); }
                 catch (Exception | AssertionError ignored) { /* Preserve the original assertion if evidence collection fails. */ }

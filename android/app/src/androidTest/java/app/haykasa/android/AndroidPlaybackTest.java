@@ -265,6 +265,33 @@ public class AndroidPlaybackTest {
             });
         }
     }
+    // Both launch and recovery create a WebView and start loading before a
+    // test can attach its client. Replay that exact URL through the CI build.
+    private void waitForWebsite(WebView web) throws Exception {
+        if (QaCurrentWeb.enabled()) {
+            AtomicReference<String> destination = new AtomicReference<>();
+            for (int i = 0; i < 100 && destination.get() == null; i++) {
+                main(() -> {
+                    String url = web.getUrl();
+                    if (url != null && !"about:blank".equals(url)) destination.set(url);
+                });
+                if (destination.get() == null) Thread.sleep(100);
+            }
+            assertNotNull("Activity must initiate navigation", destination.get());
+            assertTrue("Activity must load HeyKasa", MediaPolicy.isWebsite(destination.get()));
+            assertEquals("/", android.net.Uri.parse(destination.get()).getPath());
+            int before = QaCurrentWeb.mainDocumentCount();
+            main(() -> {
+                web.stopLoading();
+                web.clearCache(true);
+                QaCurrentWeb.install(web);
+                web.loadUrl(destination.get());
+            });
+            for (int i = 0; i < 100 && QaCurrentWeb.mainDocumentCount() <= before; i++) Thread.sleep(100);
+            assertTrue("Website must come from this runner build", QaCurrentWeb.mainDocumentCount() > before);
+        }
+        waitJs(web, "!!document.querySelector('.app-tabbar a[href=\"/search\"]')");
+    }
     @Test public void actualRendererCrashKeepsTheAppAliveAndCanRecover() throws Exception {
         AtomicReference<WebView> original = new AtomicReference<>(), replacement = new AtomicReference<>();
         try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
@@ -290,7 +317,7 @@ public class AndroidPlaybackTest {
             }
             assertNotNull("The app survives renderer death and offers Retry", replacement.get());
             assertNotSame(original.get(), replacement.get());
-            waitJs(replacement.get(), "!!document.querySelector('.app-tabbar a[href=\"/search\"]')");
+            waitForWebsite(replacement.get());
             screenshot("renderer-crash-recovered");
         }
     }
@@ -302,7 +329,7 @@ public class AndroidPlaybackTest {
                 catch (Exception e) { throw new RuntimeException(e); }
             });
             WebView web = ref.get();
-            try { waitJs(web, "!!document.querySelector('.app-tabbar a[href=\"/search\"]')"); }
+            try { waitForWebsite(web); }
             finally { screenshot("website-home-guest"); }
             waitJs(web, "!!document.querySelector('.home-header h1')");
             screenshot("website-home-ready");

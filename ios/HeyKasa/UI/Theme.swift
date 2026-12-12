@@ -132,6 +132,7 @@ struct Chips: View {
     let scope: String
     let labels: [String]
     @Binding var selection: Int
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 44
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 7) {
@@ -141,13 +142,16 @@ struct Chips: View {
                             .foregroundStyle(selection == i ? Color.deep : .paper)
                             .padding(.horizontal, 15).frame(minHeight: 35)
                             .background(selection == i ? Color.lagoon : .white.opacity(0.09), in: Capsule())
-                            .frame(minHeight: 44).contentShape(Rectangle())
+                            .frame(height: max(44, rowHeight)).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                         .accessibilityIdentifier("\(scope).filter.\(i)")
                         .accessibilityAddTraits(selection == i ? .isSelected : [])
                 }
             }
-        }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(height: max(44, rowHeight))
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .scrollIndicators(.hidden)
     }
 }
 

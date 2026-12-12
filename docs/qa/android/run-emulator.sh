@@ -82,6 +82,37 @@ wait_for_device_storage
 qa_adb shell svc power stayon true
 qa_adb shell input keyevent KEYCODE_WAKEUP
 qa_adb shell wm dismiss-keyguard
+wait_for_emulator_home() {
+  # An Android 13 cold boot can leave a Pixel Launcher ANR over the test
+  # activity. Wait for a responsive home window before injecting any keys.
+  [[ "$(qa_adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || return 0
+  local windows attempt stable=0 restarted=0
+  qa_adb shell input keyevent KEYCODE_HOME
+  for ((attempt=0; attempt<30; attempt++)); do
+    windows=$(qa_adb shell dumpsys window)
+    if grep -Eiq 'Application Not Responding: (com.google.android.apps.nexuslauncher|com.android.launcher3)' <<<"$windows"; then
+      stable=0
+      if [[ "$restarted" == 0 ]]; then
+        echo "Restarting the unresponsive home launcher on the disposable emulator."
+        if grep -Fq 'Application Not Responding: com.google.android.apps.nexuslauncher' <<<"$windows"; then
+          qa_adb shell am force-stop com.google.android.apps.nexuslauncher
+        else
+          qa_adb shell am force-stop com.android.launcher3
+        fi
+        qa_adb shell input keyevent KEYCODE_HOME
+        restarted=1
+      fi
+    elif grep -Eq 'mCurrentFocus=.*(nexuslauncher|launcher3|Launcher)' <<<"$windows"; then
+      stable=$((stable + 1))
+      if [[ "$stable" -ge 3 ]]; then return 0; fi
+    else
+      stable=0
+    fi
+    sleep 1
+  done
+  echo "Android emulator home window did not acquire focus before instrumentation." >&2
+  return 1
+}
 qa_adb shell rm -rf /sdcard/Download/haykasa-emulator-qa
 qa_adb logcat -b main -b crash -c
 if [[ ! -f "$qa_root/.next/BUILD_ID" ]]; then
@@ -89,8 +120,8 @@ if [[ ! -f "$qa_root/.next/BUILD_ID" ]]; then
   exit 1
 fi
 # The androidTest-only interceptor serves this exact compiled web source while
-# preserving the APK's production origin. APIs and YouTube remain live remote
-# requests; this is explicitly staging evidence, never a production deployment.
+# preserving the APK's production origin. Non-live jobs also check the local
+# NextAuth guest session. Live qualification still uses the deployed APIs.
 NEXTAUTH_URL=https://heykasa.vercel.app NEXTAUTH_SECRET=isolated-android-qa-secret JWT_SECRET=isolated-android-qa-secret \
   node "$qa_root/node_modules/next/dist/bin/next" start --hostname 127.0.0.1 --port 3011 \
   > "$qa_root/artifacts/android-emulator/current-web-server.log" 2>&1 &
@@ -106,6 +137,7 @@ qa_adb reverse tcp:3011 tcp:3011
 qa_commit="${GITHUB_SHA:-$(git -C "$qa_root" rev-parse HEAD)}"
 if [[ ! "$qa_commit" =~ ^[a-f0-9]{40}$ ]]; then echo "Invalid QA source commit." >&2; exit 1; fi
 qa_instrumentation() {
+  wait_for_emulator_home || return 1
   "$qa_root/android/gradlew" -p "$qa_root/android" --no-daemon \
     -Pandroid.testInstrumentationRunnerArguments.qaCurrentWeb=1 \
     -Pandroid.testInstrumentationRunnerArguments.qaSkipLive="${HAYKASA_QA_SKIP_LIVE:-0}" \

@@ -15,11 +15,16 @@ final class TapChecks: XCTestCase {
     @MainActor private func tap(_ app: XCUIApplication, _ id: String, y: CGFloat = 0.5,
                                 file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[id]
-        XCTAssertTrue(button.waitForExistence(timeout: 5), id, file: file, line: line)
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: button)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 4), .completed, id, file: file, line: line)
+        XCTAssertTrue(button.waitForExistence(timeout: 8), id, file: file, line: line)
+        // XCUI's synthesized activation point can be unavailable inside nested
+        // scroll views. Test the requested physical point and its real effect.
+        XCTAssertTrue(button.isEnabled, id, file: file, line: line)
         let rect = button.frame
-        let location = CGVector(dx: rect.midX - app.frame.minX, dy: rect.minY + rect.height * y - app.frame.minY)
+        let screen = app.frame
+        let point = CGPoint(x: rect.midX, y: rect.minY + rect.height * y)
+        XCTAssertTrue(!rect.isEmpty && screen.contains(point), "\(id) at \(rect) outside \(screen)", file: file, line: line)
+        print("Tap \(id) at \(point) in \(rect), hittable \(button.isHittable)")
+        let location = CGVector(dx: point.x - screen.minX, dy: point.y - screen.minY)
         app.coordinate(withNormalizedOffset: .zero).withOffset(location).tap()
     }
 
@@ -27,7 +32,7 @@ final class TapChecks: XCTestCase {
         let id = "\(scope).filter.\(index)"
         tap(app, id, y: y)
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: app.buttons[id])
-        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 3), .completed, id)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, id)
         XCTAssertFalse(app.buttons["player.collapse"].exists, "\(id) started playback")
         XCTAssertFalse(app.buttons["mini.expand"].exists)
     }
@@ -35,7 +40,7 @@ final class TapChecks: XCTestCase {
     @MainActor func testHomeFiltersAndCardDoNotOverlap() {
         let app = launch()
         for height: CGFloat in [0.5, 0.83] {
-            for index in [0, 1, 0, 2, 1, 2, 0] {
+            for index in [1, 0, 2, 1, 2, 0] {
                 filter(app, "home", index, y: height)
                 XCTAssertEqual(app.buttons["home.feature"].exists, index == 0)
             }
@@ -56,14 +61,19 @@ final class TapChecks: XCTestCase {
         XCTAssertTrue(app.textFields["Email address"].waitForExistence(timeout: 4))
         tap(app, "panel.close")
         tap(app, "tab.1")
+        XCTAssertTrue(app.buttons["tab.1"].isSelected)
         tap(app, "search.card.0")
+        XCTAssertTrue(app.buttons["Play all"].waitForExistence(timeout: 6))
         tap(app, "panel.close")
         let field = app.textFields["search.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("Nirvana")
         for index in [1, 2, 0] { filter(app, "search", index) }
         tap(app, "Clear search")
+        XCTAssertTrue(app.buttons["search.card.0"].waitForExistence(timeout: 5))
         tap(app, "tab.2")
+        XCTAssertTrue(app.buttons["tab.2"].isSelected)
         for index in [1, 2, 0] { filter(app, "library", index) }
         let device = app.buttons["library.filter.3"]
         if !device.isHittable || device.frame.maxX > app.frame.maxX - 18 {

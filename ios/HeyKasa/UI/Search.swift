@@ -88,18 +88,19 @@ struct SearchScreen: View {
                         store.rememberSearch(terms)
                     }
                 } label: {
-                    ZStack(alignment: .topLeading) {
-                        Rectangle().fill(Color(hex: hues[i % hues.count]).gradient)
-                        GeometryReader { proxy in
+                    Text(title).font(.kasa(18, bold: true)).lineLimit(2).minimumScaleFactor(0.76)
+                        .multilineTextAlignment(.leading).shadow(radius: 3).padding(13)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: 102, alignment: .top)
+                        .background(alignment: .bottomTrailing) {
                             Group {
                                 if let card { RemoteArt(url: card.thumbnail, size: 77) }
                                 else { Image(systemName: "music.note.list").font(.system(size: 56)).opacity(0.4) }
                             }.rotationEffect(.degrees(23)).shadow(color: .black.opacity(0.36), radius: 8)
-                                .position(x: proxy.size.width-23, y: 84)
-                        }.allowsHitTesting(false).accessibilityHidden(true)
-                        Text(title).font(.kasa(18, bold: true)).lineLimit(2).minimumScaleFactor(0.76)
-                            .multilineTextAlignment(.leading).shadow(radius: 3).padding(13)
-                    }.frame(height: 102).clipShape(RoundedRectangle(cornerRadius: 13))
+                                .offset(x: 15, y: 20).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                        .background(Color(hex: hues[i % hues.count]).gradient)
+                        .clipShape(RoundedRectangle(cornerRadius: 13))
                         .contentShape(.interaction, RoundedRectangle(cornerRadius: 13))
                 }.buttonStyle(.plain).accessibilityIdentifier("search.card.\(i)")
             }
