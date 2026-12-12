@@ -106,6 +106,39 @@ test("nightly lists: top, genres, decades and new releases with artist variety",
   assert.equal(Object.keys(lists).some((id) => !/^[a-z0-9:-]{1,60}$/.test(id)), false);
 });
 
+test("Browse genres get a list beyond the top-genre cap, with capitalised titles", async () => {
+  const { buildLists } = await import("./catalog/catalogBuild.mjs");
+  const song = (id, genres) => ({ _id: id, artists: [{ name: id, mbid: id }], album: { year: 2001 }, genres });
+  const songs = [
+    song("s1", ["shoegaze"]), song("s2", ["shoegaze"]), song("s3", ["shoegaze"]),
+    song("s4", ["noise"]), song("s5", ["noise"]),
+    song("s6", ["r&b"]), song("s7", ["k-pop"]), song("s8", ["hip hop"]),
+  ];
+  const titles = Object.fromEntries(buildLists(songs, { year: 2026, genreLists: 1 }).filter((list) => list.kind === "genre").map((list) => [list._id, list.title]));
+  // shoegaze is the top genre; noise is past the cap; the Browse genres are added; jazz has no songs, so no list.
+  assert.deepEqual(titles, { "genre:shoegaze": "Shoegaze", "genre:r-b": "R&B", "genre:k-pop": "K-Pop", "genre:hip-hop": "Hip Hop" });
+});
+
+test("every Browse tile opens a list the nightly build makes, by a list name catalog search matches", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { BROWSE_GENRES, buildLists } = await import("./catalog/catalogBuild.mjs");
+  const { escapeRegex } = await import("../src/utils/catalogShape.mjs");
+  const source = readFileSync(new URL("../src/components/Search/BrowseAll.jsx", import.meta.url), "utf8");
+  const queries = [...source.matchAll(/\bquery: "([^"]+)"/g)].map(([, query]) => query);
+  assert.ok(queries.length >= 16, `found ${queries.length} tile queries`);
+  // Only list names: MusicBrainz genres the build always lists, "top songs", "new releases" or a decade.
+  for (const query of queries) {
+    assert.ok(BROWSE_GENRES.includes(query) || ["top songs", "new releases"].includes(query) || /^\d{4}s$/.test(query), query);
+  }
+  const songs = [
+    ...BROWSE_GENRES.map((genre, index) => ({ _id: `g${index}`, artists: [{ name: genre, mbid: genre }], album: { year: 2026 }, genres: [genre] })),
+    { _id: "old", artists: [{ name: "Old", mbid: "old" }], album: { year: 1995 }, genres: [] },
+  ];
+  const titles = buildLists(songs, { year: 2026, genreLists: 0 }).map((list) => list.title);
+  // The same match searchLists makes: the title contains the query, any case.
+  for (const query of queries) assert.ok(titles.some((title) => new RegExp(escapeRegex(query), "i").test(title)), `${query} matches one of ${titles}`);
+});
+
 test("song requests: word matching, MusicBrainz links and YouTube durations", async () => {
   const { isoSeconds, recordingVideos, refreshBefore, wordMatch, words } = await import("./catalog/catalogBuild.mjs");
   assert.deepEqual(words("Beyoncé – Halo (Live)"), ["beyonce", "halo", "live"]);
@@ -134,6 +167,8 @@ test("catalog search keeps the search page's length filter and newest order", as
   assert.equal(songSearchPipeline("song").at(0).$search.compound.filter, undefined);
   assert.deepEqual(songSearchPipeline("song", 20, { order: "date" }).slice(1, 4), [{ $limit: 200 }, { $sort: { "album.year": -1 } }, { $limit: 20 }]);
   assert.deepEqual(songSearchPipeline("song", 20, { duration: "bogus" })[0].$search.compound.filter, undefined);
+  assert.deepEqual(songSearchPipeline("song", 20, { duration: "medium" })[0].$search.compound.filter, [{ range: { path: "durationSec", gte: 240 } }]);
+  assert.equal(songSearchPipeline("song", 20, { duration: "long" })[0].$search.compound.filter, undefined);
 });
 
 test("a song plays its first video YouTube has not confirmed dead", async () => {

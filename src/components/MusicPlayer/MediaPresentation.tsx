@@ -614,7 +614,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
           </section>}
           {mobile && <section className={styles.detailCard} aria-label="Track information">
             <h3>Track information</h3><dl><dt>Title</dt><dd>{props.track.title}</dd>
-            {props.track.channel && <><dt>Artist / channel</dt><dd>{props.track.channel}</dd></>}
+            {props.track.channel && <><dt>Artist</dt><dd>{props.track.channel}</dd></>}
             {playbackContext?.name && <><dt>Playing from</dt><dd>{playbackContext.name}</dd></>}
             </dl>
           </section>}

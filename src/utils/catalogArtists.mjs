@@ -13,8 +13,8 @@ export function groupAlbums(songs) {
   for (const song of songs || []) {
     const { mbid, title, year } = song?.album || {};
     if (!isMbid(mbid) || !title || albums.has(mbid)) continue;
-    // The catalog has no release type, so every release shows as an album.
-    albums.set(mbid, { id: mbid, title, type: "album", year: year ? String(year) : "", thumbnail: videoThumbnail(song._id) });
+    // The catalog has no release type (album, single or EP): an empty type shows no label.
+    albums.set(mbid, { id: mbid, title, type: "", year: year ? String(year) : "", thumbnail: videoThumbnail(song._id) });
   }
   return [...albums.values()];
 }
@@ -26,7 +26,7 @@ export function albumFromSongs(id, songs) {
   const artists = tracks[0].artists.filter((artist) => tracks.every((track) => track.artists.some((other) => other.channelId === artist.channelId)));
   const { title, year } = songs[0].album;
   return {
-    album: { id, title, description: "", artists, thumbnail: tracks[0].thumbnail, year: year ? String(year) : "", type: "album" },
+    album: { id, title, description: "", artists, thumbnail: tracks[0].thumbnail, year: year ? String(year) : "", type: "" },
     tracks,
   };
 }
@@ -56,7 +56,8 @@ export function followedReleaseRows(songs, followIdOf, minYear) {
       channel: track.channel,
       // The follow's stored ID, so notification follow times still match it.
       channelId: followIdOf.get(credit.mbid),
-      publishedAt: track.publishedAt,
+      // The day the song entered HeyKasa: the album year alone would date every release 1 January.
+      publishedAt: song.createdAt ? new Date(song.createdAt).toISOString() : "",
       thumbnail: track.thumbnail,
       artistThumbnail: "",
       seedQuery: credit.name,
@@ -97,7 +98,16 @@ async function relatedArtists(page, limit = 12) {
   return others.map((other) => ({ id: other._id, name: other.name }));
 }
 
-const header = (page) => ({ id: page.artist.id, title: page.artist.name, description: "", thumbnail: page.artist.thumbnail, banner: "" });
+const header = (page) => ({ id: page.artist.id, title: page.artist.name, description: "", thumbnail: page.artist.thumbnail, banner: "", genres: page.artist.genres });
+
+// An old /artist/UC… link gets only the header: the page moves to the MBID page and loads the rest once, there.
+async function movedArtist(channelId) {
+  await dbConnect();
+  const artist = await CatalogArtist.findOne({ youtubeChannelId: channelId }, { name: 1, genres: 1 }).lean();
+  if (!artist) return null;
+  const thumbnail = (await pictures([artist._id])).get(artist._id);
+  return header({ artist: { id: artist._id, name: artist.name, genres: artist.genres || [], thumbnail } });
+}
 
 /** Old UC ids (follows, links) map to MBIDs through catalogArtists.youtubeChannelId; MBIDs map to themselves. */
 export async function catalogArtistIds(ids) {
@@ -110,6 +120,10 @@ export async function catalogArtistIds(ids) {
 
 /** /api/youtube-channel for an artist (MBID or old UC id), or null. artist.id is always the MBID. */
 export async function artistChannel(id) {
+  if (!isMbid(id)) {
+    const artist = await movedArtist(id);
+    return artist && { artist, tracks: [], nextPageToken: "" };
+  }
   // shortcut: the 50 most popular songs and no further pages; add an offset page token if artists need more.
   const page = await artistPage(id, { limit: 50 });
   return page && { artist: header(page), tracks: page.tracks, nextPageToken: "" };
@@ -117,6 +131,10 @@ export async function artistChannel(id) {
 
 /** /api/artist-sections for an artist: top songs, releases and related artists, or null. */
 export async function artistSections(id) {
+  if (!isMbid(id)) {
+    const artist = await movedArtist(id);
+    return artist && { artist, popularTracks: [], releases: [], playlists: [], musicVideos: [], relatedArtists: [] };
+  }
   const page = await artistPage(id);
   if (!page) return null;
   const [albumSongs, related] = await Promise.all([
@@ -161,6 +179,6 @@ export async function catalogFollowedArtists(meta) {
 export async function catalogFollowedReleases(artists, minYear) {
   const mbidOf = await catalogArtistIds((artists || []).map((artist) => artist?.channelId));
   const followIdOf = new Map([...mbidOf].map(([followId, mbid]) => [mbid, followId]));
-  const top = await topSongsByArtist([...followIdOf.keys()], 2, { ...SONG_FIELDS, popularity: 1 }, { "album.year": { $gte: minYear } });
+  const top = await topSongsByArtist([...followIdOf.keys()], 2, { ...SONG_FIELDS, popularity: 1, createdAt: 1 }, { "album.year": { $gte: minYear } });
   return followedReleaseRows([...top.values()].flat(), followIdOf, minYear);
 }

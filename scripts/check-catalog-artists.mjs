@@ -29,12 +29,12 @@ const db = {
     { _id: C, name: "Artist C", aliases: [], genres: ["rock"], popularity: 80, similar: [A] },
   ],
   catalogSongs: [
-    song("aaaaaaaaaa1", [["Artist A", A]], 50, { title: "First", mbid: R1, year: 2025 }),
+    song("aaaaaaaaaa1", [["Artist A", A]], 50, { title: "First", mbid: R1, year: 2025 }, { createdAt: new Date("2026-06-01T00:00:00Z") }),
     song("aaaaaaaaaa2", [["Artist A", A], ["Artist B", B]], 40, { title: "First", mbid: R1, year: 2025 }),
     song("aaaaaaaaaa3", [["Artist A", A]], 60, { title: "Second", mbid: R2, year: 2019 }),
     song("aaaaaaaaaa4", [["Artist A", A]], 10),
     song("aaaaaaaaaa5", [["Artist A", A]], 99, { title: "First", mbid: R1, year: 2025 }, { broken: true }),
-    song("bbbbbbbbbb1", [["Artist B", B]], 70, { title: "Third", mbid: "bbbbbbbb-0000-4000-8000-000000000003", year: 2026 }),
+    song("bbbbbbbbbb1", [["Artist B", B]], 70, { title: "Third", mbid: "bbbbbbbb-0000-4000-8000-000000000003", year: 2026 }, { createdAt: new Date("2026-12-10T08:00:00Z") }),
     song("bbbbbbbbbb2", [["Artist B", B]], 20),
     song("bbbbbbbbbb3", [["Artist B", B]], 5),
   ],
@@ -175,25 +175,27 @@ test("an exported follow keeps a MusicBrainz artist ID", () => {
   assert.deepEqual(plan.followedArtistsMeta.map((artist) => artist.channelId), [A]);
 });
 
-test("albums group by release MBID, most popular first, pictured by their top song", () => {
+test("albums group by release MBID, most popular first, pictured by their top song; no made-up release type", () => {
   const songs = [db.catalogSongs[2], db.catalogSongs[0], db.catalogSongs[1], db.catalogSongs[3], { _id: "x", album: { title: "No id" } }];
   assert.deepEqual(catalogArtists.groupAlbums(songs), [
-    { id: R2, title: "Second", type: "album", year: "2019", thumbnail: thumb("aaaaaaaaaa3") },
-    { id: R1, title: "First", type: "album", year: "2025", thumbnail: thumb("aaaaaaaaaa1") },
+    { id: R2, title: "Second", type: "", year: "2019", thumbnail: thumb("aaaaaaaaaa3") },
+    { id: R1, title: "First", type: "", year: "2025", thumbnail: thumb("aaaaaaaaaa1") },
   ]);
   const { album, tracks } = catalogArtists.albumFromSongs(R1, [db.catalogSongs[0], db.catalogSongs[1]]);
-  assert.deepEqual(album, { id: R1, title: "First", description: "", artists: [{ name: "Artist A", channelId: A }], thumbnail: thumb("aaaaaaaaaa1"), year: "2025", type: "album" });
+  assert.deepEqual(album, { id: R1, title: "First", description: "", artists: [{ name: "Artist A", channelId: A }], thumbnail: thumb("aaaaaaaaaa1"), year: "2025", type: "" });
   assert.deepEqual(tracks.map((track) => track.id), ["aaaaaaaaaa1", "aaaaaaaaaa2"]);
   assert.equal(catalogArtists.albumFromSongs(R1, []), null);
 });
 
-test("release rows: recent songs by followed artists, most popular first, credited to the stored follow ID", () => {
+test("release rows: recent songs by followed artists, most popular first, credited to the stored follow ID, dated when they entered HeyKasa", () => {
   const rows = catalogArtists.followedReleaseRows([...db.catalogSongs, db.catalogSongs[0]], new Map([[A, UC_A], [B, B]]), 2025);
   assert.deepEqual(rows.map((row) => [row.id, row.channelId]), [
     ["aaaaaaaaaa5", UC_A], ["bbbbbbbbbb1", B], ["aaaaaaaaaa1", UC_A], ["aaaaaaaaaa2", UC_A],
   ]);
   assert.deepEqual(Object.keys(rows[1]), ["id", "title", "channel", "channelId", "publishedAt", "thumbnail", "artistThumbnail", "seedQuery", "genre"]);
-  assert.equal(rows[1].publishedAt, "2026");
+  // createdAt, not the album year ("2026" would read as 1 January).
+  assert.equal(rows[1].publishedAt, "2026-12-10T08:00:00.000Z");
+  assert.equal(rows[3].publishedAt, "", "no createdAt: no made-up date");
 });
 
 test("stored follows keep only the artist ID and name", () => {
@@ -203,17 +205,15 @@ test("stored follows keep only the artist ID and name", () => {
 });
 
 // --- Routes in catalog mode: same response shapes, no YouTube ---
-test("artist sections: header, top songs, albums and same-genre artists; old UC links answer with the MBID", async () => {
+test("artist sections: header with genres, top songs, albums and same-genre artists", async () => {
   catalogMode();
-  for (const id of [A, UC_A]) {
-    const { status: code, body } = await get("../src/app/api/artist-sections/route.js", `/api/artist-sections?id=${id}`);
-    assert.equal(code, 200, JSON.stringify(body));
-    assert.deepEqual(body.artist, { id: A, title: "Artist A", description: "", thumbnail: thumb("aaaaaaaaaa3"), banner: "" });
-    assert.deepEqual(body.popularTracks.map((track) => track.id), ["aaaaaaaaaa3", "aaaaaaaaaa1", "aaaaaaaaaa2", "aaaaaaaaaa4"]);
-    assert.deepEqual(body.releases.map((release) => release.id), [R2, R1]);
-    assert.deepEqual(body.relatedArtists, [{ id: B, title: "Artist B", thumbnail: thumb("bbbbbbbbbb1") }]);
-    assert.deepEqual([body.playlists, body.musicVideos], [[], []]);
-  }
+  const { status: code, body } = await get("../src/app/api/artist-sections/route.js", `/api/artist-sections?id=${A}`);
+  assert.equal(code, 200, JSON.stringify(body));
+  assert.deepEqual(body.artist, { id: A, title: "Artist A", description: "", thumbnail: thumb("aaaaaaaaaa3"), banner: "", genres: ["pop"] });
+  assert.deepEqual(body.popularTracks.map((track) => track.id), ["aaaaaaaaaa3", "aaaaaaaaaa1", "aaaaaaaaaa2", "aaaaaaaaaa4"]);
+  assert.deepEqual(body.releases.map((release) => [release.id, release.type, release.year]), [[R2, "", "2019"], [R1, "", "2025"]]);
+  assert.deepEqual(body.relatedArtists, [{ id: B, title: "Artist B", thumbnail: thumb("bbbbbbbbbb1") }]);
+  assert.deepEqual([body.playlists, body.musicVideos], [[], []]);
   // C lists A as similar, so similar wins over genre.
   assert.deepEqual((await get("../src/app/api/artist-sections/route.js", `/api/artist-sections?id=${C}`)).body.relatedArtists.map((artist) => artist.id), [A]);
   assert.equal((await get("../src/app/api/artist-sections/route.js", "/api/artist-sections?id=evil")).status, 400);
@@ -223,11 +223,26 @@ test("artist sections: header, top songs, albums and same-genre artists; old UC 
   assert.deepEqual(youtubeCalls, []);
 });
 
+test("old UC links answer with only the artist's header, so the page moves to the MBID page and loads once", async () => {
+  catalogMode();
+  const artist = { id: A, title: "Artist A", description: "", thumbnail: thumb("aaaaaaaaaa3"), banner: "", genres: ["pop"] };
+  assert.deepEqual((await get("../src/app/api/artist-sections/route.js", `/api/artist-sections?id=${UC_A}`)).body,
+    { artist, popularTracks: [], releases: [], playlists: [], musicVideos: [], relatedArtists: [] });
+  assert.deepEqual((await get("../src/app/api/youtube-channel/route.js", `/api/youtube-channel?id=${UC_A}&name=Old`)).body, { artist, tracks: [], nextPageToken: "" });
+  // Per route: the artist and their picture. No song lists, albums or related artists.
+  assert.deepEqual(calls, ["catalogArtists", "catalogArtists", "catalogArtists", "catalogArtists"]);
+  // A UC link the catalog can't map is a 404 (the page shows "We don't have this artist yet", not Try again).
+  for (const route of ["artist-sections", "youtube-channel"]) {
+    assert.equal((await get(`../src/app/api/${route}/route.js`, `/api/${route}?id=UC${"z".repeat(22)}`)).status, 404, route);
+  }
+  assert.deepEqual(youtubeCalls, []);
+});
+
 test("artist songs, also played and releases come from the catalog", async () => {
   catalogMode();
-  const channel = await get("../src/app/api/youtube-channel/route.js", `/api/youtube-channel?id=${UC_A}&name=Old`);
+  const channel = await get("../src/app/api/youtube-channel/route.js", `/api/youtube-channel?id=${A}`);
   assert.equal(channel.status, 200);
-  assert.equal(channel.body.artist.id, A);
+  assert.deepEqual(channel.body.artist, { id: A, title: "Artist A", description: "", thumbnail: thumb("aaaaaaaaaa3"), banner: "", genres: ["pop"] });
   assert.equal(channel.body.nextPageToken, "");
   assert.deepEqual(channel.body.tracks.map((track) => track.channelId), [A, A, A, A]);
   assert.equal((await get("../src/app/api/youtube-channel/route.js", `/api/youtube-channel?id=${B.replace("2", "9")}`)).status, 404);
@@ -237,6 +252,7 @@ test("artist songs, also played and releases come from the catalog", async () =>
 
   const album = await get("../src/app/api/youtube-album/route.js", `/api/youtube-album?id=${R1}`);
   assert.equal(album.body.album.title, "First");
+  assert.deepEqual([album.body.album.type, album.body.album.year], ["", "2025"]);
   assert.deepEqual(album.body.tracks.map((track) => track.id), ["aaaaaaaaaa1", "aaaaaaaaaa2"]);
   assert.equal((await get("../src/app/api/youtube-album/route.js", "/api/youtube-album?id=MPREb_abcdef")).status, 400);
   assert.equal((await get("../src/app/api/youtube-album/route.js", `/api/youtube-album?id=${A}`)).status, 404);
@@ -304,9 +320,18 @@ test("followed releases: last year's and this year's songs by followed artists, 
     followedArtists: ["Legacy"],
     followedArtistsMeta: [{ name: "Artist A", channelId: UC_A }, { name: "Artist B", channelId: B }, { name: "Gone", channelId: "UC" + "z".repeat(22) }],
   };
-  const releases = await loadFollowedReleases(userData, Date.UTC(2026, 11, 12));
-  assert.deepEqual(releases.map((release) => [release.id, release.channelId]), [["bbbbbbbbbb1", B], ["aaaaaaaaaa1", UC_A], ["aaaaaaaaaa2", UC_A]]);
+  const now = Date.UTC(2026, 11, 12);
+  const releases = await loadFollowedReleases(userData, now);
+  assert.deepEqual(releases.map((release) => [release.id, release.channelId, release.publishedAt]), [
+    ["bbbbbbbbbb1", B, "2026-12-10T08:00:00.000Z"], ["aaaaaaaaaa1", UC_A, "2026-06-01T00:00:00.000Z"], ["aaaaaaaaaa2", UC_A, ""],
+  ]);
   assert.deepEqual(await loadFollowedReleases(userData, Date.UTC(2028, 0, 1)), []);
+  // The bell: a song added two days ago is new, one added in June is not, one without a date is left out.
+  const { buildNotificationItems } = await import("../src/utils/accountNotifications.mjs");
+  const bell = buildNotificationItems({ authenticated: true, releases, followedCount: 3, now }).items.filter((item) => item.type === "release");
+  assert.deepEqual(bell.map((item) => [item.id, item.unread, item.createdAt]), [
+    ["release:bbbbbbbbbb1", true, "2026-12-10T08:00:00.000Z"], ["release:aaaaaaaaaa1", false, "2026-06-01T00:00:00.000Z"],
+  ]);
   assert.deepEqual(youtubeCalls, []);
 });
 

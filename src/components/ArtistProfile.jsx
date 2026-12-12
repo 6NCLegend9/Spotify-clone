@@ -25,7 +25,7 @@ import AddToQueueButton from "@/components/AddToQueueButton";
 import ContextMenuTarget from "@/components/ContextMenuTarget";
 import ItemMenu from "@/components/ItemMenu";
 import FavouriteTrackButton from "@/components/FavouriteTrackButton";
-import { ArtistDiscography, ArtistPlaylistRail, ArtistVideoRail, RelatedArtistRail } from "@/components/ArtistCatalogRails";
+import { ArtistDiscography, ArtistPlaylistRail, ArtistVideoRail, RELEASE_TYPES, RelatedArtistRail } from "@/components/ArtistCatalogRails";
 import { getFavouriteLibrary, hydrateYouTubeTracks, validYouTubeIds } from "@/services/libraryApi";
 import { artistPageHref, musicReleaseHref, trackArtistCredits, trackIsByArtist } from "@/utils/artistNavigation.mjs";
 import { isMbid } from "@/utils/catalogShape.mjs";
@@ -97,16 +97,18 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
     requestJson(`/api/artist-sections?id=${encodeURIComponent(artistId)}`, {
       signal: controller.signal,
       fallbackTitle: "Artist catalog unavailable",
-      fallbackMessage: "We couldn’t load the releases and playlists. You can still play the songs below.",
+      fallbackMessage: "We couldn’t load the albums. You can still play the songs below.",
     }).then(data => {
       if (controller.signal.aborted) return;
+      // Song catalog: an old /artist/UC… link answers with only the artist's MusicBrainz ID; open that page.
+      if (isMbid(data?.artist?.id) && data.artist.id !== artistId) return router.replace(artistPageHref(data.artist.id, data.artist.title));
       if (data?.artist?.id !== artistId) throw new Error("Artist catalog did not match this channel.");
       setSections(data);
     }).catch(failure => {
-      if (!controller.signal.aborted) setSectionsError(toUserError(failure, { title: "Artist catalog unavailable", message: "We couldn’t load the releases and playlists. You can still play the songs below." }));
+      if (!controller.signal.aborted) setSectionsError(toUserError(failure, { title: "Artist catalog unavailable", message: "We couldn’t load the albums. You can still play the songs below." }));
     }).finally(() => { if (!controller.signal.aborted) setSectionsLoading(false); });
     return () => controller.abort();
-  }, [artistId, sectionsRetryKey]);
+  }, [artistId, router, sectionsRetryKey]);
 
   useEffect(() => {
     if (status !== "authenticated" || !owner) return undefined;
@@ -159,8 +161,12 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
           fallbackMessage: "We couldn’t load this artist. Please try again.",
         });
         if (cancelled) return;
-        // Song catalog: an old /artist/UC… link moves to the artist's MusicBrainz ID page.
-        if (isMbid(data?.artist?.id) && data.artist.id !== artistId) router.replace(artistPageHref(data.artist.id, data.artist.title));
+        // Song catalog: an old /artist/UC… link moves to the artist's MusicBrainz ID page; stay loading until it opens.
+        if (isMbid(data?.artist?.id) && data.artist.id !== artistId) {
+          cancelled = true;
+          router.replace(artistPageHref(data.artist.id, data.artist.title));
+          return;
+        }
         if (data?.artist) setArtist(data.artist);
         setTracks(Array.isArray(data?.tracks) ? data.tracks : []);
         setNextPageToken(typeof data?.nextPageToken === "string" ? data.nextPageToken : "");
@@ -262,6 +268,11 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
   const sectionArtist = sections?.artist?.id === artistId ? sections.artist : null;
   const banner = artist.banner || sectionArtist?.banner || "";
   const biography = artist.description || sectionArtist?.description || "";
+  const genres = artist.genres || sectionArtist?.genres || [];
+  const genreLine = genres.length ? `Genres: ${genres.join(", ")}` : "";
+  const hasAbout = Boolean(biography || genreLine);
+  const popularIds = new Set(popularTracks.map(track => track.id));
+  const moreTracks = tracks.filter(track => !popularIds.has(track.id));
   const primaryTracks = popularTracks.length ? popularTracks : tracks;
   const playableTracks = tracks.length ? tracks : popularTracks;
   const visibleTracks = expandedSongs ? primaryTracks : primaryTracks.slice(0, 5);
@@ -398,7 +409,8 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
       {banner ? <MediaImage src={banner} size="maxres" alt="" loading="eager" className={styles.banner} /> : artist.thumbnail ? <MediaImage src={artist.thumbnail} size="hq" alt="" loading="eager" className={styles.portrait} /> : null}
       <div className={styles.heroCopy}>
         <p className={styles.artistLabel}>Artist</p><h1 id="artist-title" className={styles.title}>{displayTitle}</h1>
-        {!loading && !error && tracks.length > 0 && <p className={styles.heroCount}>{tracks.length} {tracks.length === 1 ? "song" : "songs"} available{nextPageToken ? " · more to explore" : ""}</p>}
+        {/* The catalog sends an artist's 50 most popular songs at most. */}
+        {!loading && !error && tracks.length > 0 && <p className={styles.heroCount}>{isMbid(artistId) && tracks.length >= 50 ? `Top ${tracks.length} songs` : `${tracks.length} ${tracks.length === 1 ? "song" : "songs"} available`}{nextPageToken ? " · more to explore" : ""}</p>}
       </div>
     </header>
 
@@ -411,7 +423,7 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
           { label: "Copy artist link", onSelect: async () => { await navigator.clipboard.writeText(window.location.href); toast.success("Artist link copied"); } },
           // A MusicBrainz ID is not a YouTube channel.
           ...(isMbid(artistId) ? [] : [{ label: "Open artist on YouTube", onSelect: () => window.open(`https://www.youtube.com/channel/${encodeURIComponent(artistId)}`, "_blank", "noopener,noreferrer") }]),
-          { label: "About the artist", onSelect: () => {
+          ...(hasAbout ? [{ label: "About the artist", onSelect: () => {
             // ItemMenu restores its trigger when closing. Move focus afterward
             // so selecting About keeps the reader at the biography.
             window.setTimeout(() => {
@@ -421,13 +433,16 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
               about?.focus({ preventScroll: true });
               about?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
             }, 0);
-          } },
+          } }] : []),
         ]} />
       </div>
 
       {followError && <UserMessage title={followError.title} message={followError.message} onRetry={() => setFollowRetryKey(value => value + 1)} busy={followLoading} compact />}
       {loading && <div className={styles.feedback} role="status" aria-label="Loading artist songs"><p>Loading songs…</p><div aria-hidden="true"><SongRowsSkeleton count={5} /></div></div>}
-      {!loading && error && <div className={styles.feedback}><UserMessage title={error.title} message={error.message} onRetry={() => setRetryKey(value => value + 1)} busy={loading} /></div>}
+      {!loading && error && <div className={styles.feedback}>{error.retryable === false
+        // A link the catalog can't answer (an old /artist/UC… with no match): trying again can't help.
+        ? <EmptyState title="We don’t have this artist yet" message="This link doesn’t match an artist on HeyKasa. Search by name to find their songs." href={initialName ? `/search/${encodeURIComponent(displayTitle)}` : "/search"} actionLabel={initialName ? `Search for ${displayTitle}` : "Search music"} />
+        : <UserMessage title={error.title} message={error.message} onRetry={() => setRetryKey(value => value + 1)} busy={loading} />}</div>}
 
       {!loading && !error && <>
         <div className={styles.body}>
@@ -447,12 +462,12 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
                 <span className={styles.likedArt}><MediaImage src={artist.thumbnail || sectionArtist?.thumbnail} size="hq" alt="" className={styles.likedPortrait} /><FiHeart size="1em" aria-hidden="true" /></span><span><strong>{likedTracks.length} {likedTracks.length === 1 ? "song" : "songs"}</strong><span className={styles.sidebarHint}>By {displayTitle}</span></span>
               </button> : <p className={styles.sidebarHint}><strong>No liked songs yet</strong><br />Save a song by {displayTitle} to find it here.</p> : <p className={styles.sidebarHint}><Link href="/login">Log in</Link> to see songs you liked.</p>}
             </section>
-            {latestRelease && <section aria-labelledby="artist-latest-title"><h2 id="artist-latest-title">Release spotlight</h2><Link href={musicReleaseHref(latestRelease.id)} prefetch={false} className={styles.spotlightLink}><MediaImage src={latestRelease.thumbnail} size="hq" alt="" className={styles.spotlightArt} /><span><strong>{cleanTitle(latestRelease.title)}</strong><span className={styles.sidebarHint}>{[latestRelease.year, latestRelease.type === "ep" ? "EP" : latestRelease.type === "single" ? "Single" : "Album"].filter(Boolean).join(" · ")}</span></span></Link></section>}
+            {latestRelease && <section aria-labelledby="artist-latest-title"><h2 id="artist-latest-title">Release spotlight</h2><Link href={musicReleaseHref(latestRelease.id)} prefetch={false} className={styles.spotlightLink}><MediaImage src={latestRelease.thumbnail} size="hq" alt="" className={styles.spotlightArt} /><span><strong>{cleanTitle(latestRelease.title)}</strong><span className={styles.sidebarHint}>{[latestRelease.year, RELEASE_TYPES[latestRelease.type]].filter(Boolean).join(" · ")}</span></span></Link></section>}
           </aside>
         </div>
 
-        {popularTracks.length > 0 && tracks.length > 0 && <details className={styles.channelCatalog}><summary className={styles.catalogSummary}>Songs &amp; videos<FiChevronDown size="1em" aria-hidden="true" /></summary><section aria-label={`${displayTitle} channel songs`}>{songs(tracks)}{nextPageToken && <button type="button" onClick={() => void loadMore()} disabled={loadingMore} className={`btn-ghost ${styles.loadMore}`}>{loadingMore ? "Loading more…" : "Load more songs"}</button>}</section></details>}
-        {sectionsLoading && <p role="status" className={styles.catalogLoading}>Loading releases and playlists…</p>}
+        {popularTracks.length > 0 && moreTracks.length > 0 && <details className={styles.channelCatalog}><summary className={styles.catalogSummary}>Songs &amp; videos<FiChevronDown size="1em" aria-hidden="true" /></summary><section aria-label={`${displayTitle} songs`}>{songs(moreTracks)}{nextPageToken && <button type="button" onClick={() => void loadMore()} disabled={loadingMore} className={`btn-ghost ${styles.loadMore}`}>{loadingMore ? "Loading more…" : "Load more songs"}</button>}</section></details>}
+        {sectionsLoading && <p role="status" className={styles.catalogLoading}>Loading albums…</p>}
         {sectionsError && <div className={styles.catalogFeedback}><UserMessage title={sectionsError.title} message={sectionsError.message} onRetry={() => setSectionsRetryKey(value => value + 1)} busy={sectionsLoading} compact /></div>}
         <ArtistDiscography releases={releases} onPlay={release => playCollection(release, "album")} busyId={collectionBusyId} />
         <ArtistPlaylistRail playlists={playlists} artistName={displayTitle} onPlay={playlist => playCollection(playlist, "playlist")} busyId={collectionBusyId} />
@@ -461,9 +476,9 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
         <ArtistVideoRail title="More to explore" id="artist-discoveries-title" videos={moreToExplore} onPlay={playTrack} />
         <RelatedArtistRail artists={relatedArtists} />
 
-        <section className={styles.about} aria-label={`About ${displayTitle}`}>
-          {biography ? <details><summary id="artist-about" className={styles.aboutSummary}><h2>About {displayTitle}</h2><FiChevronDown size="1em" aria-hidden="true" /></summary><div className={styles.aboutContent}>{artist.thumbnail && <MediaImage src={artist.thumbnail} size="hq" alt="" className={styles.aboutPortrait} />}<p className={styles.biography}>{cleanTitle(biography)}</p></div></details> : <><h2 id="artist-about" tabIndex={-1}>About {displayTitle}</h2><p className={styles.biography}>This channel hasn’t provided a biography yet.</p></>}
-        </section>
+        {hasAbout && <section className={styles.about} aria-label={`About ${displayTitle}`}>
+          {biography ? <details><summary id="artist-about" className={styles.aboutSummary}><h2>About {displayTitle}</h2><FiChevronDown size="1em" aria-hidden="true" /></summary><div className={styles.aboutContent}>{artist.thumbnail && <MediaImage src={artist.thumbnail} size="hq" alt="" className={styles.aboutPortrait} />}<p className={styles.biography}>{[cleanTitle(biography), genreLine].filter(Boolean).join("\n\n")}</p></div></details> : <><h2 id="artist-about" tabIndex={-1}>About {displayTitle}</h2><p className={styles.biography}>{genreLine}</p></>}
+        </section>}
       </>}
     </div>
   </div>;

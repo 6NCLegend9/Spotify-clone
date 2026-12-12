@@ -148,7 +148,7 @@ Sign in on the Preview site and check each item:
 - **Radio:** start radio from a song. It mixes songs by the same artist and of the same genre.
 - **Lists:** home page cards, and `/youtube-playlist/top`, show songs.
 - **Library:** liked songs and playlists still show titles. Songs not in the catalog yet still show a title from YouTube's public oEmbed, which is not stored.
-- **Request button:** search for something missing and press **Request this song**. You should see "Requested. We will add … if we can find it." Each user can request 20 songs a day. Before the merge the request is saved but not answered (see 2.5).
+- **Request button:** search for something missing and press **Request this song**. You should see "Requested. We look for new songs every night, so check back in a day or two." Each user can request 20 songs a day. Before the merge the request is saved but not answered (see 2.5).
 - **Broken video:** if a video was removed, the player shows "Trying another upload of …" and plays another video of the same song.
 
 ### 4.3 Production

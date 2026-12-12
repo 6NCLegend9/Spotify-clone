@@ -121,7 +121,7 @@ test("catalog reads: oEmbed fallback, artist pictures and list search", async (t
   ]);
   assert.deepEqual(seen.filter, { title: { $regex: "r&b \\(90s\\)", $options: "i" } });
   assert.deepEqual(seen.projection, { title: 1, songs: { $slice: 1 } });
-  assert.equal(seen.limit, 12);
+  assert.equal(seen.limit, 60, "reads more than it shows, so exact titles can be ranked first");
 
   const before = connects;
   assert.deepEqual(await catalog.searchArtists("  "), []);
@@ -187,6 +187,10 @@ const common = {
     handleApiError: (error) => Response.json({ error: error?.code || "INTERNAL_ERROR" }, { status: error?.status || 500 }),
   },
 };
+const alternatesRoute = load("app/api/catalog/alternates/route.js", {
+  ...common,
+  "@/utils/catalogPlayback.mjs": { songAlternates: async (id) => { catalogCalls.push(["songAlternates", id]); return [library.bbbbbbbbbbb]; } },
+});
 const videosRoute = load("app/api/youtube-videos/route.js", common);
 const radioRoute = load("app/api/youtube-radio/route.js", common);
 const searchRoute = load("app/api/youtube-search/route.js", {
@@ -256,12 +260,26 @@ test("search in catalog mode: songs, artists and lists with the same contract; p
   assert.deepEqual(lists.body.results.map((item) => [item.id, item.title, item.type]), [["genre:house", "House", "playlist"]]);
   assert.deepEqual(catalogCalls.map(([name, query]) => [name, query]),
     [["searchCatalog", "daft punk"], ["searchArtists", "daft punk"], ["searchLists", "house"]]);
+  assert.deepEqual(catalogCalls[0][2], { limit: 20, duration: "any", order: "relevance" });
   assert.deepEqual(youtubeCalls, []);
 
   catalogCalls = [];
   assert.equal((await get(searchRoute, "/api/youtube-search?q=x&type=album")).status, 400);
   assert.equal((await get(searchRoute, "/api/youtube-search?type=video")).status, 400);
   assert.deepEqual(catalogCalls, []);
+});
+
+test("catalog song search takes the Songs tab's limit (1-50, else 20) with its filters", async () => {
+  for (const [limit, expected] of [["50", 50], ["1", 1], ["0", 20], ["51", 20], ["-3", 20], ["5.5", 20], ["abc", 20], ["", 20]]) {
+    catalogCalls = [];
+    const { status } = await get(searchRoute, `/api/youtube-search?q=daft%20punk&type=video&duration=medium&order=date&limit=${limit}`);
+    assert.equal(status, 200);
+    assert.deepEqual(catalogCalls, [["searchCatalog", "daft punk", { limit: expected, duration: "medium", order: "date" }]], `limit=${limit}`);
+  }
+  // Radio discovery still asks for the single best match.
+  catalogCalls = [];
+  await get(searchRoute, "/api/youtube-search?q=Daft%20Punk%20similar%20songs&type=video&limit=50");
+  assert.deepEqual(catalogCalls[0], ["searchCatalog", "Daft Punk", { limit: 1 }]);
 });
 
 test("radio discovery searches in catalog mode play the radio of the best match and keep the variety step", async () => {
@@ -279,6 +297,12 @@ test("search with the flag off still uses the YouTube API and its page tokens", 
   assert.deepEqual([body.source, body.nextPageToken, body.results[0]?.id], ["official", "CAUQAA", "ddddddddddd"]);
   assert.deepEqual(youtubeCalls.map(([name, endpoint]) => [name, endpoint]), [["youtubeFetch", "search"]]);
   assert.deepEqual(catalogCalls, []);
+  // The Songs tab's limit=50 changes nothing here: 20 a page, then Load more with the page token.
+  youtubeCalls = [];
+  const songsTab = await get(searchRoute, "/api/youtube-search?q=daft%20punk&type=video&limit=50&duration=long");
+  assert.deepEqual([songsTab.status, songsTab.body.nextPageToken], [200, "CAUQAA"]);
+  assert.deepEqual([youtubeCalls[0][2].maxResults, youtubeCalls[0][2].videoDuration], ["20", "long"]);
+  assert.equal("limit" in youtubeCalls[0][2], false);
 });
 
 test("radio in catalog mode: the song's own radio, else the best catalog match for q", async () => {
@@ -309,6 +333,19 @@ test("radio with the flag off still uses YouTube's Mix", async () => {
   assert.deepEqual(catalogCalls, []);
 });
 
+test("alternates name their mode, so the player searches for another upload only in YouTube mode", async () => {
+  const own = await get(alternatesRoute, "/api/catalog/alternates?id=aaaaaaaaaaa");
+  assert.deepEqual([own.status, own.body.source, own.body.tracks.map((item) => item.id)], [200, "catalog", ["bbbbbbbbbbb"]]);
+  assert.deepEqual(catalogCalls, [["songAlternates", "aaaaaaaaaaa"]]);
+  assert.equal(own.cache, "public, s-maxage=3600, stale-while-revalidate=86400");
+
+  flag = "youtube"; catalogCalls = [];
+  assert.deepEqual((await get(alternatesRoute, "/api/catalog/alternates?id=aaaaaaaaaaa")).body, { tracks: [], source: "off" });
+  assert.deepEqual(catalogCalls, []);
+  assert.equal((await get(alternatesRoute, "/api/catalog/alternates?id=bad")).status, 400);
+  assert.deepEqual(youtubeCalls, []);
+});
+
 test("rate limits still apply first in both modes", async () => {
   limited = true;
   for (const mode of ["database", "youtube"]) {
@@ -317,8 +354,23 @@ test("rate limits still apply first in both modes", async () => {
       [videosRoute, "/api/youtube-videos?id=aaaaaaaaaaa"],
       [searchRoute, "/api/youtube-search?q=daft%20punk"],
       [radioRoute, "/api/youtube-radio?id=aaaaaaaaaaa"],
+      [alternatesRoute, "/api/catalog/alternates?id=aaaaaaaaaaa"],
     ]) assert.equal((await get(route, path)).status, 429, `${mode} ${path}`);
   }
   assert.deepEqual(catalogCalls, []);
   assert.deepEqual(youtubeCalls, []);
+});
+
+test("list search shows the exact genre list before longer titles that contain it", async () => {
+  const lists = [{ _id: "genre:indie-rock", title: "Indie Rock" }, { _id: "genre:rock-and-roll", title: "Rock and Roll" }, { _id: "genre:rock", title: "Rock" }];
+  const catalog = load("utils/catalog.mjs", {
+    "@/utils/dbconnect": { __esModule: true, default: async () => {} },
+    "@/models/CatalogSong": { __esModule: true, default: {} },
+    "@/models/CatalogArtist": { __esModule: true, default: {} },
+    "@/models/CatalogList": { __esModule: true, default: { find: () => ({ limit: () => ({ lean: async () => lists.map((list) => ({ ...list })) }) }) } },
+    "@/utils/radioSeed.mjs": radioSeed,
+    "@/utils/text": text,
+    "@/utils/catalogShape.mjs": shape,
+  });
+  assert.deepEqual((await catalog.searchLists("rock")).map((list) => list.title), ["Rock", "Rock and Roll", "Indie Rock"]);
 });

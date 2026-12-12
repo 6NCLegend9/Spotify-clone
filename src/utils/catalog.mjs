@@ -66,9 +66,13 @@ export async function searchLists(query) {
   if (!text) return [];
   await dbConnect();
   const lists = await CatalogList.find({ title: { $regex: escapeRegex(text), $options: "i" } }, { title: 1, songs: { $slice: 1 } })
-    .limit(12)
+    .limit(60)
     .lean();
-  return lists.map((list) => ({ id: list._id, title: list.title, thumbnail: videoThumbnail(list.songs?.[0]) }));
+  // "rock" must find the Rock list before Indie Rock: exact titles, then titles starting with the query.
+  const wanted = text.toLowerCase();
+  const rank = (title) => (title.toLowerCase() === wanted ? 0 : title.toLowerCase().startsWith(wanted) ? 1 : 2);
+  return lists.sort((a, b) => rank(a.title) - rank(b.title)).slice(0, 12)
+    .map((list) => ({ id: list._id, title: list.title, thumbnail: videoThumbnail(list.songs?.[0]) }));
 }
 
 // shortcut: oEmbed titles for library songs not imported yet, remove when the import covers them

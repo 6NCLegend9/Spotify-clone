@@ -325,12 +325,12 @@ async function scenario(name, run, options = {}, viewport = { width: 390, height
       await page.evaluate(() => {
         window.qaFocused = document.activeElement;
         window.qaBeforeRevision = qaStore.getState().player.playbackIntentRevision;
-        qaSearchParams = 'type=playlist&order=date'; qaRender();
+        qaSearchParams = 'type=video&order=date'; qaRender();
       }); await settle(page);
       assert.equal(await page.evaluate(() => document.activeElement === qaFocused), true);
       assert.equal(await page.locator('details').evaluate(node => node.open), true);
       assert.equal(await page.evaluate(() => qaStore.getState().player.playbackIntentRevision === qaBeforeRevision), true);
-    }, { surface: 'search', guest: true }, { width: 1440, height: 1000 });
+    }, { surface: 'search', guest: true, searchParams: 'type=video' }, { width: 1440, height: 1000 });
     await scenario('search-filter-change-cancels-old-collection-request', async page => {
       const play = page.getByRole('button', { name: 'Play playlist Mix A', exact: true });
       await play.waitFor(); await play.evaluate(button => button.click());

@@ -56,7 +56,7 @@ export async function loadFollowedReleases(userData, now = Date.now()) {
   const artists = followedArtistsForReleases(userData);
   if (artists.length === 0) return [];
   if (catalogEnabled()) {
-    // The catalog has release years, not dates: songs from last year on count as new.
+    // Catalog releases: songs from last year on; their date is the day they entered HeyKasa (createdAt).
     const releases = await catalogFollowedReleases(artists, new Date(now).getUTCFullYear() - 1);
     return collapseRelatedReleases(releases).slice(0, FOLLOWED_RELEASE_LIMIT);
   }

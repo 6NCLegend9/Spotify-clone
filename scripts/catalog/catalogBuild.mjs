@@ -109,7 +109,10 @@ function pick(songs, keep, size, perArtist = 3) {
   return ids;
 }
 
-/** The nightly lists: top songs, top genres, decades and new releases. songs must be most popular first. */
+// The genres the search page's Browse tiles open (src/components/Search/BrowseAll.jsx), as MusicBrainz names them.
+export const BROWSE_GENRES = ["hip hop", "r&b", "pop", "electronic", "rock", "jazz", "country", "latin", "k-pop", "afrobeats", "amapiano", "chillout", "dance", "ambient"];
+
+/** The nightly lists: top songs, top genres plus the Browse genres, decades and new releases. songs must be most popular first. */
 export function buildLists(songs, { year = new Date().getUTCFullYear(), size = 200, genreLists = 30 } = {}) {
   const lists = [{ _id: "top", title: "Top songs", kind: "top", songs: pick(songs, () => true, size) }];
 
@@ -118,7 +121,7 @@ export function buildLists(songs, { year = new Date().getUTCFullYear(), size = 2
   const genres = [...genreCounts].sort((a, b) => b[1] - a[1]).map(([genre]) => genre);
   const usedSlugs = new Set();
   for (const genre of genres) {
-    if (usedSlugs.size >= genreLists) break;
+    if (usedSlugs.size >= genreLists && !BROWSE_GENRES.includes(genre)) continue;
     const slug = listSlug(genre);
     if (!slug || usedSlugs.has(slug)) continue;
     usedSlugs.add(slug);

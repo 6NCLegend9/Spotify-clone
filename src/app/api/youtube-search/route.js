@@ -82,7 +82,9 @@ async function searchResponse(request) {
     }
 
     if (catalogEnabled()) {
-      // The catalog answers in one page, so pageToken is not used.
+      // The catalog answers in one page of up to limit songs (1-50, default 20), so pageToken is not used.
+      const asked = Number(url.searchParams.get("limit"));
+      const limit = Number.isInteger(asked) && asked >= 1 && asked <= 50 ? asked : 20;
       // Queue radio ("<artist> <song> similar songs") plays the radio of the best match, not title lookalikes.
       const radioFor = async (text) => {
         const [best] = (await searchCatalog(text, { limit: 1 })).tracks;
@@ -91,7 +93,7 @@ async function searchResponse(request) {
       const items = type === "channel" ? await searchArtists(query)
         : type === "playlist" ? await searchLists(query)
           : radioDiscovery ? await radioFor(stripRadioSuffix(query))
-            : (await searchCatalog(query, { duration, order })).tracks;
+            : (await searchCatalog(query, { limit, duration, order })).tracks;
       const results = catalogSearchResults(items, type, query);
       return NextResponse.json(
         { results: radioDiscovery ? diversifyRadioTracks(results, radioMix) : results, source: "catalog", nextPageToken: "" },

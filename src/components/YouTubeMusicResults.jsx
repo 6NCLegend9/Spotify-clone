@@ -47,13 +47,15 @@ function AccountSearchResults({ query }) {
   const resultType = isAll ? "video" : view;
   const order = searchParams.get("order") === "date" ? "date" : "relevance";
   const length = resultType === "video" && ["short", "medium", "long"].includes(searchParams.get("duration")) ? searchParams.get("duration") : "any";
-  const searchUrl = buildYoutubeSearchUrl({ q: query, type: resultType, order, duration: length }, "interactive");
+  // The Songs tab asks for 50: the catalog answers in one page (YouTube mode ignores limit and keeps Load more).
+  const searchUrl = buildYoutubeSearchUrl({ q: query, type: resultType, order, duration: length, limit: view === "video" ? 50 : undefined }, "interactive");
   const playlistScope = JSON.stringify([view, searchUrl]);
   const changeSearch = (key, value) => {
     const parameters = new URLSearchParams(searchParams.toString());
     if (key === "type" && value === "all") parameters.delete(key);
     else parameters.set(key, value);
-    if (key === "type") parameters.delete("duration");
+    // Sort and length are Songs-tab controls; another tab must not keep them hidden in the URL.
+    if (key === "type") { parameters.delete("duration"); parameters.delete("order"); }
     router.push(`${pathname}?${parameters}`, { scroll: false });
   };
   const [results, setResults] = useState([]);
@@ -191,7 +193,7 @@ function AccountSearchResults({ query }) {
       setPageError(null);
       setLoadingMore(false);
       setSongError(null);
-      setSearchSource("");
+      // searchSource stays: the mode doesn't change between filters, and the length options depend on it.
       setArtists([]);
       setAlbums([]);
       setExtrasLoaded(false);
@@ -360,6 +362,11 @@ function AccountSearchResults({ query }) {
       : { query, artist: preferredArtistChannel(artists, query) });
   }, [isAll, extrasLoaded, loadingExtras, artists, query]);
 
+  // Settled: songs loaded and, on All, artists and playlists too, so the empty panel and request row don't swap.
+  const settled = !loading && !songError && (!isAll || (extrasLoaded && !loadingExtras));
+  const noResults = settled && (isAll ? !visibleResults.length && !artists.length && !albums.length
+    : (resultType === "video" ? visibleResults : resultType === "channel" ? artists : albums).length === 0);
+  const catalogSongs = resultType === "video" && searchSource === "catalog";
   const topDecided = topChoice?.query === query;
   const topArtist = isAll && topDecided ? topChoice.artist : null;
   const songsToShow = isAll ? visibleResults.slice(0, 4) : visibleResults;
@@ -382,7 +389,7 @@ function AccountSearchResults({ query }) {
       if (!current()) return;
       const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
       if (tracks.length === 0) {
-        toast.error("This playlist has no playable videos.");
+        toast.error("This playlist has no songs that can play right now.");
         return;
       }
       const seeded = tracks.map((track) => ({
@@ -414,17 +421,20 @@ function AccountSearchResults({ query }) {
           {[["all", "All"], ["video", "Songs"], ["channel", "Artists"], ["playlist", "Playlists"]].map(([value, label]) =>
             <button type="button" key={value} aria-pressed={view === value} onClick={() => changeSearch("type", value)}>{label}</button>)}
         </div>
-        <details className={styles.refine}>
+        {resultType === "video" && <details className={styles.refine}>
           <summary>Refine search</summary>
           <div>
-            <label>Sort<select aria-label="Sort search results" value={order} onChange={(event) => changeSearch("order", event.target.value)}>
+            {view === "video" && <label>Sort<select aria-label="Sort search results" value={order} onChange={(event) => changeSearch("order", event.target.value)}>
               <option value="relevance">Relevance</option><option value="date">Newest</option>
-            </select></label>
-            {resultType === "video" && <label>Duration<select aria-label="Filter song duration" value={length} onChange={(event) => changeSearch("duration", event.target.value)}>
-              <option value="any">Any length</option><option value="short">Under 4 min</option><option value="medium">4 to 20 min</option><option value="long">Over 20 min</option>
             </select></label>}
+            <label>Duration<select aria-label="Filter song duration" value={length} onChange={(event) => changeSearch("duration", event.target.value)}>
+              {/* The catalog has two lengths; YouTube search has its own three. */}
+              <option value="any">Any length</option><option value="short">Under 4 min</option>
+              {searchSource === "catalog" ? <option value="medium">4 min or longer</option>
+                : <><option value="medium">4 to 20 min</option><option value="long">Over 20 min</option></>}
+            </select></label>
           </div>
-        </details>
+        </details>}
       </div>
 
       {loading && <CardGridSkeleton count={6} aspect="aspect-video" />}
@@ -441,7 +451,7 @@ function AccountSearchResults({ query }) {
           busy={loading}
         />
       )}
-      {!loading && !songError && (isAll ? extrasLoaded && !loadingExtras && !visibleResults.length && !artists.length && !albums.length : (resultType === "video" ? visibleResults : resultType === "channel" ? artists : albums).length === 0) && (
+      {noResults && (catalogSongs ? <SongRequestButton query={query} empty /> : (
         <EmptyState
           eyebrow="Search"
           title="No music found"
@@ -449,7 +459,7 @@ function AccountSearchResults({ query }) {
           href="/search"
           actionLabel="Browse music"
         />
-      )}
+      ))}
 
       {!loading && resultType === "video" && visibleResults.length > 0 && <div className={isAll ? styles.overview : styles.songResults}>
         {isAll && <section aria-label="Top result">
@@ -584,7 +594,7 @@ function AccountSearchResults({ query }) {
           </div>
         </div>
       )}
-      {!loading && !songError && resultType === "video" && searchSource === "catalog" && <SongRequestButton query={query} />}
+      {settled && catalogSongs && !noResults && <SongRequestButton query={query} />}
       {pageError && <div className="mt-4"><UserMessage title={pageError.title} message={pageError.message} onRetry={loadMore} /></div>}
       {!loading && !isAll && nextPageToken && <button type="button" className="btn-ghost mt-6 min-h-12 px-5" disabled={loadingMore} onClick={loadMore}>{loadingMore ? "Loading..." : "Load more results"}</button>}
     </section>

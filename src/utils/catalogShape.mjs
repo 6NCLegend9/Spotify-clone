@@ -69,8 +69,8 @@ const popularityScore = {
 };
 
 /** Atlas Search pipeline for songs (title or artist), typo-tolerant, playable songs only. */
-// The search page's length filter, as YouTube defines it: under 4 minutes, 4 to 20, over 20.
-const DURATION_RANGES = { short: { lt: 240 }, medium: { gte: 240, lte: 1200 }, long: { gt: 1200 } };
+// The search page's length filter for songs: under 4 minutes, or 4 minutes and longer.
+const DURATION_RANGES = { short: { lt: 240 }, medium: { gte: 240 } };
 
 /** Atlas Search pipeline for songs (title or artist), typo-tolerant, playable songs only. order "date": newest of the best 200 matches. */
 export function songSearchPipeline(query, limit = 20, { duration = "any", order = "relevance" } = {}) {
