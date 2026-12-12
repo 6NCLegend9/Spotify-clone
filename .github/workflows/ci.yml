@@ -62,6 +62,8 @@ jobs:
         run: node --test scripts/check-jam-persistence.mjs
       - name: Android media card updates and server-only Arcade list
         run: node --test scripts/check-audit-fixes.mjs
+      - name: Song catalog link parsers
+        run: node --test scripts/check-catalog.mjs
       - run: npm run check
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
