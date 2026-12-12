@@ -108,15 +108,16 @@ export function transitionKey(fromId, toId) {
 }
 
 const leadArtist = (track) => String(track?.artists?.[0]?.name || track?.channel || "").toLowerCase();
+const sameArtist = (a, b) => Boolean(a && b && leadArtist(a) && leadArtist(a) === leadArtist(b));
 
-/** How well b follows a: +1 compatible key, +1 close tempo, −2 same lead artist back to back. */
+/** How well b follows a: +1 compatible key, +1 close tempo. */
 export function mixScore(a, b) {
-  const sameArtist = leadArtist(a) && leadArtist(a) === leadArtist(b);
-  return (keysCompatible(a?.key, b?.key) ? 1 : 0) + (tempoClose(a?.bpm, b?.bpm) ? 1 : 0) - (sameArtist ? 2 : 0);
+  return (keysCompatible(a?.key, b?.key) ? 1 : 0) + (tempoClose(a?.bpm, b?.bpm) ? 1 : 0);
 }
 
-/** Radio order that mixes well: each next song is the best match among the next `window` in line,
- *  so the variety the list already has moves by at most window − 1 places. */
+/** Radio order that mixes well: each next song is the best match among the next `window` in line.
+ *  A song only moves up when that puts no artist back to back (beside the song before, the song it
+ *  jumps, or the two it leaves), so the variety the list already has stays; ties keep the order. */
 export function mixFriendlyOrder(tracks, start, window = 4) {
   const rest = [...(tracks || [])];
   const ordered = [];
@@ -124,7 +125,10 @@ export function mixFriendlyOrder(tracks, start, window = 4) {
   while (rest.length) {
     let best = 0;
     for (let index = 1; index < Math.min(window, rest.length); index += 1) {
-      if (mixScore(previous, rest[index]) > mixScore(previous, rest[best])) best = index;
+      const candidate = rest[index];
+      const keepsVariety = !sameArtist(previous, candidate) && !sameArtist(candidate, rest[0])
+        && !sameArtist(rest[index - 1], rest[index + 1]);
+      if (keepsVariety && mixScore(previous, candidate) > mixScore(previous, rest[best])) best = index;
     }
     [previous] = rest.splice(best, 1);
     ordered.push(previous);

@@ -12,6 +12,7 @@ import CatalogArtist from "../src/models/CatalogArtist.js";
 import CatalogList from "../src/models/CatalogList.js";
 import * as catalogShape from "../src/utils/catalogShape.mjs";
 import * as radioSeed from "../src/utils/radioSeed.mjs";
+import * as transitions from "../src/utils/transitions.mjs";
 import * as text from "../src/utils/text.js";
 
 const uri = process.env.HAYKASA_TEST_MONGO_URI;
@@ -119,6 +120,7 @@ before(async () => {
     "@/models/CatalogArtist": esm(Artists),
     "@/models/CatalogList": esm(Lists),
     "@/utils/radioSeed.mjs": radioSeed,
+    "@/utils/transitions.mjs": transitions,
     "@/utils/text": text,
   });
   playback = load("../src/utils/catalogPlayback.mjs", { ...shared, "@/models/CatalogSong": esm(Songs), "@/utils/catalog.mjs": { ...catalog, oembedTracks } });

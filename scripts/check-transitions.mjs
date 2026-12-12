@@ -198,20 +198,26 @@ test("the player uses the per-pair override, the style curves and the YouTube sa
 
 test("radio order prefers songs that mix well, without moving any song far or repeating an artist", async () => {
   const { mixFriendlyOrder, mixScore } = await import("../src/utils/transitions.mjs");
+  const ids = (list) => list.map((track) => track.id);
   const seed = { id: "seed", channel: "A", bpm: 120, key: "8A" };
   const tracks = [
     { id: "far", channel: "B", bpm: 90, key: "3B" },
-    { id: "same-artist", channel: "A", bpm: 120, key: "8A" },
+    { id: "own", channel: "A", bpm: 120, key: "8A" },
     { id: "match", channel: "C", bpm: 121, key: "9A" },
     { id: "late", channel: "D", bpm: 120, key: "8A" },
     { id: "last", channel: "E" },
   ];
   assert.equal(mixScore(seed, tracks[2]), 2);
-  assert.equal(mixScore(seed, tracks[1]), 0, "same artist back to back loses its match points");
-  const order = mixFriendlyOrder(tracks, seed).map((track) => track.id);
-  assert.equal(order[0], "match");
-  assert.deepEqual([...order].sort(), tracks.map((track) => track.id).sort(), "every song stays, none added");
-  tracks.forEach((track, index) => assert.ok(order.indexOf(track.id) >= index - 3, `${track.id} moves at most window − 1 places earlier`));
+  const order = ids(mixFriendlyOrder(tracks, seed));
+  assert.equal(order[0], "match", "the best match among the next four plays first");
+  assert.notEqual(order[0], "own", "the seed artist is never moved up next to the seed");
+  assert.deepEqual([...order].sort(), ids(tracks).sort(), "every song stays, none added");
+  tracks.forEach((track, index) => assert.ok(order.indexOf(track.id) >= index - 3, `${track.id} moves at most three places earlier`));
+  // Without tempo or key nothing moves.
+  const plain = tracks.map(({ id, channel }) => ({ id, channel }));
+  assert.deepEqual(ids(mixFriendlyOrder(plain, { id: "seed", channel: "A" })), ids(plain));
+  // Moving "x2" up would leave B next to B, so the order stays.
+  const spaced = [{ id: "b1", channel: "B" }, { id: "x2", channel: "X", bpm: 120, key: "8A" }, { id: "b2", channel: "B" }];
+  assert.deepEqual(ids(mixFriendlyOrder(spaced, seed)), ["b1", "x2", "b2"]);
   assert.deepEqual(mixFriendlyOrder([], seed), []);
-  assert.deepEqual(mixFriendlyOrder(tracks.slice(0, 1), seed).map((track) => track.id), ["far"]);
 });
