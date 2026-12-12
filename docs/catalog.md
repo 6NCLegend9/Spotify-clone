@@ -19,7 +19,7 @@ The data lives in four collections: `catalogSongs`, `catalogArtists`, `catalogLi
 |---|---|---|
 | Catalog coverage | When its files change, or by hand | One-off, read-only count of songs with YouTube links. Not needed here. |
 | Catalog import | Thursday and Sunday, 07:23 UTC | Downloads the open data and fills songs, artists and lists. |
-| Catalog requests | Every day, 03:41 UTC | Answers "Request this song" and refreshes songs found through the YouTube API. |
+| Catalog requests | Every day, 03:41 UTC | Refreshes songs found through the YouTube API, answers "Request this song" and fills similar artists. |
 
 **Access you need:** owner of the MongoDB Atlas project, admin of the GitHub repo, access to the Vercel project.
 For step 5 you also need Node.js 22 and the repo on your computer.
@@ -205,16 +205,20 @@ Running it again is safe: it then finds 0 to clean.
 - Removes songs and artists the new data no longer has. Songs added through requests stay.
 - Keeps each song's "dead video" marks from the player. A song with a new video link can play again.
 
-**Catalog requests** (every day, 03:41 UTC):
+**Catalog requests** (every day, 03:41 UTC), in this order:
 
-1. Takes up to 300 open requests, oldest first.
-2. Searches MusicBrainz first. A match must contain at least 80% of the request's words and have a YouTube link.
-3. If MusicBrainz has nothing, and `YOUTUBE_API_KEY` is set, it uses the official YouTube search: at most 80 searches a night.
-4. Each request ends as **added** or **not-found**. Without a key, or when the YouTube quota is used up, it stays open for the next night.
-
-**The 30-day refresh** (same job): songs found through the YouTube API are checked again after 25 days.
-If YouTube still has the video and it can be embedded, its title, artist and length are refreshed. If not, the song is deleted and its request becomes not-found.
-If YouTube cannot be reached, it tries again the next night. Without `YOUTUBE_API_KEY` these songs are deleted at 25 days.
+1. **The 30-day refresh** comes first, so nothing later can skip it. Songs found through the YouTube API are checked again after 25 days.
+   If YouTube still has the video and it can be embedded, its title, artist and length are refreshed. If not, the song is deleted and its request becomes not-found.
+   If YouTube cannot be reached, it tries again the next night. Without `YOUTUBE_API_KEY` these songs are deleted at 25 days.
+   Any still older than 29 days are deleted even if YouTube cannot be reached (YouTube allows 30).
+   Requests answered more than 30 days ago are deleted. The songs they added stay.
+2. **Requests:** up to 300 open requests, oldest first, skipping any tried in the last 7 days.
+   MusicBrainz first: a match must contain at least 80% of the request's words and have a YouTube link.
+   If MusicBrainz has nothing, the official YouTube search: at most 80 searches a night (`CATALOG_YOUTUBE_SEARCHES`), and 3 per user.
+   Each request ends as **added** or **not-found**. Without `YOUTUBE_API_KEY`, a song MusicBrainz doesn't have is not-found.
+   A request stays open, and is tried again after 7 days, when MusicBrainz or YouTube fails, the YouTube quota is used up, or the user's 3 searches are used.
+   If the MusicBrainz search fails, the rest wait for the next night.
+3. **Similar artists** for radio, from ListenBrainz: the most popular artists not filled in the last 30 days, at most 1,500 a night (`CATALOG_SIMILAR_ARTISTS`).
 
 ### 5.3 What to watch
 
@@ -222,7 +226,7 @@ If YouTube cannot be reached, it tries again the next night. Without `YOUTUBE_AP
 - The import **Summary** each Thursday and Sunday: the song count should stay steady, and the "removed" numbers small.
 - The import log line `kept N stale catalogSongs: run has X, database had Y` (or `catalogArtists`). This is the safety guard: the run found over 10% fewer than the database has, so it removed nothing. The old songs stay. If it repeats, see section 6.
 - "Popularity stopped early" in the summary, and `not written: popularity is incomplete` in the log. The run fails and writes **nothing**. The database keeps the last good catalog.
-- The requests log ends with a line like `{"added":3,"notFound":1,"waiting":0,"refreshed":0,"removed":0}`.
+- The requests log ends with a line like `{"refreshed":0,"removed":0,"deletedRequests":2,"added":3,"notFound":1,"waiting":0,"errors":0,"similar":1500}`. `errors` counts requests that failed on bad data; each is logged and tried again the next night.
 - Atlas metrics against the Flex limits (2.1).
 
 ## 6. Troubleshooting
@@ -237,7 +241,7 @@ If YouTube cannot be reached, it tries again the next night. Without `YOUTUBE_AP
 | Site search shows no songs | Index missing or not **Ready**, or Vercel `DB_NAME` is not `CATALOG_DB_NAME` | Check 3.4 and 4.1. Search results are cached up to 15 minutes. |
 | Site still looks like YouTube mode (no "Can't find the song you want?") | Not redeployed, wrong environment ticked, or value not exactly `database` | Fix the variable, redeploy. |
 | No **Run workflow** button | The workflow is not on `main` yet | Push a change to an import file (2.5), or merge. |
-| Requests stay open for days | Requests job not running yet (before merge), no `YOUTUBE_API_KEY`, or quota used up | Check **Actions** > **Catalog requests** and its last log line. |
+| Requests stay open for days | Requests job not running yet (before merge), YouTube quota used up, or the user's 3 searches a night used. An open request is tried again 7 days after its last try. | Check **Actions** > **Catalog requests** and its last log line. |
 | A song never plays and has no other video | All its videos are dead; it is hidden from search, artist pages and radio | Nothing to do. It comes back if MusicBrainz adds a new link. |
 | History or saved Jams show no titles | Cleanup (5.1) ran and the site is in YouTube mode | Set `CATALOG_SOURCE=database` again and redeploy. |
 | Atlas metrics near Flex limits, or slow search | Flex limits reached | Move to M10 (2.1). |

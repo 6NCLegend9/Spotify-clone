@@ -316,8 +316,10 @@ if (process.env.MONGODB_URL && popularityError) {
   const { default: CatalogSong } = await import("../../src/models/CatalogSong.js");
   const { default: CatalogArtist } = await import("../../src/models/CatalogArtist.js");
   const { default: CatalogList } = await import("../../src/models/CatalogList.js");
-  const { default: SongRequest } = await import("../../src/models/SongRequest.js");
-  await mongoose.connect(process.env.MONGODB_URL, { dbName: process.env.DB_NAME || undefined });
+  // Without a database name the driver would quietly use "test"; the website would never see the songs.
+  const dbName = process.env.DB_NAME || decodeURIComponent(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]*)/.exec(process.env.MONGODB_URL)?.[1] || "");
+  if (!dbName) throw new Error("Set the CATALOG_DB_NAME variable (the website's database name) or put it in MONGODB_URL.");
+  await mongoose.connect(process.env.MONGODB_URL, { dbName });
   await Promise.all([CatalogSong.createIndexes(), CatalogArtist.createIndexes(), CatalogList.createIndexes()]);
 
   // clear: optional fields a doc may lack this run; they are removed so stale values (an old album,
@@ -359,8 +361,7 @@ if (process.env.MONGODB_URL && popularityError) {
   ], { updatePipeline: true });
   await upsertAll(CatalogArtist, [...artistDocs.values()], { similar: [] }, ["youtubeChannelId"]);
   // Songs added for a "Request this song" stay even when they are below the cap.
-  const requested = await SongRequest.distinct("songId", { status: "added" });
-  report.removedSongs = await removeStale(CatalogSong, { source: "musicbrainz", _id: { $nin: requested } }, songs.length);
+  report.removedSongs = await removeStale(CatalogSong, { source: "musicbrainz", requested: { $ne: true } }, songs.length);
   report.removedArtists = await removeStale(CatalogArtist, {}, artistDocs.size);
   await CatalogList.bulkWrite(lists.map((list) => ({ replaceOne: { filter: { _id: list._id }, replacement: list, upsert: true } })));
   await CatalogList.deleteMany({ _id: { $nin: lists.map((list) => list._id) } });

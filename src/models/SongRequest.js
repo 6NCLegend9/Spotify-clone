@@ -8,6 +8,7 @@ const schema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: "user", required: true },
     status: { type: String, enum: ["open", "added", "not-found"], default: "open" },
     songId: { type: String, match: /^[A-Za-z0-9_-]{11}$/ },
+    triedAt: { type: Date }, // last night the requests job tried it; an open request waits 7 days before the next try
   },
   { timestamps: true, versionKey: false },
 );

@@ -11,6 +11,7 @@ const schema = new mongoose.Schema(
     popularity: { type: Number, min: 0, default: 0 },
     songCount: { type: Number, min: 0, default: 0 },
     similar: { type: [{ type: String, match: MBID }], default: [], validate: (values) => values.length <= 50 },
+    similarAt: { type: Date }, // when the requests job last filled similar from ListenBrainz (every 30 days)
     // From MusicBrainz, so old /artist/UC... links and followed artists still find the artist.
     youtubeChannelId: { type: String, match: /^UC[A-Za-z0-9_-]{22}$/ },
     fetchedAt: { type: Date }, // last import that saw this artist

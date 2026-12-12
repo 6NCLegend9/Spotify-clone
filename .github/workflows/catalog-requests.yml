@@ -1,7 +1,8 @@
 name: Catalog requests
 
-# Nightly: answers "Request this song" (MusicBrainz first, then at most 80 official YouTube searches)
-# and refreshes or removes songs found through the YouTube API before YouTube's 30-day limit.
+# Nightly, in this order: refreshes or removes songs found through the YouTube API before YouTube's
+# 30-day limit and deletes answered requests after 30 days; answers "Request this song" (MusicBrainz
+# first, then at most 80 official YouTube searches); fills similar artists from ListenBrainz.
 on:
   workflow_dispatch:
   schedule:
@@ -17,7 +18,8 @@ concurrency:
 jobs:
   requests:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Requests (up to ~22 min at 1 MusicBrainz call a second) + similar artists (1,500 at 1 a second, ~28 min).
+    timeout-minutes: 90
     env:
       MONGODB_URL: ${{ secrets.MONGODB_URL }}
       DB_NAME: ${{ vars.CATALOG_DB_NAME }}

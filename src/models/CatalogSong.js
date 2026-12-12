@@ -40,6 +40,8 @@ const schema = new mongoose.Schema(
     // Video IDs (main or alternate) YouTube confirmed unplayable; broken = none of the song's videos plays.
     dead: { type: [{ type: String, match: VIDEO_ID }], default: [], validate: (values) => values.length <= 11 },
     broken: { type: Boolean, default: false },
+    // A "Request this song" added or linked it: the import keeps it even below its cap.
+    requested: { type: Boolean },
   },
   { timestamps: true, versionKey: false },
 );
