@@ -4,10 +4,13 @@ import CatalogSong from "@/models/CatalogSong";
 import CatalogArtist from "@/models/CatalogArtist";
 import CatalogList from "@/models/CatalogList";
 import { diversifyRadioTracks } from "@/utils/radioSeed.mjs";
-import { artistSearchPipeline, catalogTrack, isMbid, songSearchPipeline } from "@/utils/catalogShape.mjs";
+import { cleanTitle } from "@/utils/text";
+import {
+  artistSearchPipeline, catalogTrack, escapeRegex, isMbid, songSearchPipeline, videoThumbnail,
+} from "@/utils/catalogShape.mjs";
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
-const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1, genres: 1 };
+const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1, genres: 1, alternates: 1, dead: 1 };
 
 export const catalogEnabled = () => (process.env.CATALOG_SOURCE || "").trim() === "database";
 
@@ -18,7 +21,7 @@ export async function getSongs(ids) {
   await dbConnect();
   const songs = await CatalogSong.find(
     { $or: [{ _id: { $in: wanted } }, { alternates: { $in: wanted } }] },
-    { ...SONG_FIELDS, alternates: 1 },
+    SONG_FIELDS,
   ).lean();
   const byId = new Map();
   for (const song of songs) {
@@ -28,17 +31,62 @@ export async function getSongs(ids) {
   return wanted.filter((id) => byId.has(id)).map((id) => catalogTrack(byId.get(id), id));
 }
 
-export async function searchCatalog(query, { limit = 20 } = {}) {
-  if (String(query || "").trim().length < 1) return { tracks: [], artists: [] };
+/** Songs for search; duration ("short", "medium", "long") and order ("date") are the search page's filters. */
+export async function searchCatalog(query, { limit = 20, duration, order } = {}) {
+  if (String(query || "").trim().length < 1) return { tracks: [] };
   await dbConnect();
-  const [songs, artists] = await Promise.all([
-    CatalogSong.aggregate(songSearchPipeline(query, limit)),
-    CatalogArtist.aggregate(artistSearchPipeline(query, 6)),
+  const songs = await CatalogSong.aggregate(songSearchPipeline(query, limit, { duration, order }));
+  return { tracks: songs.map((song) => catalogTrack(song)) };
+}
+
+/** Artists for search, each pictured by its most popular playable song. */
+export async function searchArtists(query) {
+  if (!String(query || "").trim()) return [];
+  await dbConnect();
+  const artists = await CatalogArtist.aggregate([
+    ...artistSearchPipeline(query, 12),
+    // Equality on artists.mbid then popularity order: one index read per artist.
+    { $lookup: {
+      from: "catalogSongs", localField: "_id", foreignField: "artists.mbid", as: "top",
+      pipeline: [{ $match: { broken: { $ne: true } } }, { $sort: { popularity: -1 } }, { $limit: 1 }, { $project: { _id: 1 } }],
+    } },
   ]);
-  return {
-    tracks: songs.map((song) => catalogTrack(song)),
-    artists: artists.map((artist) => ({ id: artist._id, name: artist.name, youtubeChannelId: artist.youtubeChannelId || "" })),
-  };
+  return artists.map((artist) => ({ id: artist._id, name: artist.name, thumbnail: videoThumbnail(artist.top?.[0]?._id) }));
+}
+
+/** Nightly lists whose title contains the query, pictured by their first song. */
+export async function searchLists(query) {
+  const text = String(query || "").trim();
+  if (!text) return [];
+  await dbConnect();
+  const lists = await CatalogList.find({ title: { $regex: escapeRegex(text), $options: "i" } }, { title: 1, songs: { $slice: 1 } })
+    .limit(12)
+    .lean();
+  return lists.map((list) => ({ id: list._id, title: list.title, thumbnail: videoThumbnail(list.songs?.[0]) }));
+}
+
+// shortcut: oEmbed titles for library songs not imported yet, remove when the import covers them
+/** Title and uploader from YouTube oEmbed, read at display time and never stored. Unavailable videos are left out. */
+export async function oembedTracks(ids) {
+  const tracks = await Promise.all((ids || []).filter((id) => VIDEO_ID.test(id)).map(async (id) => {
+    try {
+      const watchUrl = `https://www.youtube.com/watch?v=${id}`;
+      const response = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl)}`, {
+        next: { revalidate: 86400 },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!response.ok) return null;
+      const data = await response.json();
+      const title = cleanTitle(data?.title);
+      return title ? {
+        id, title, channel: cleanTitle(data?.author_name), channelId: "", description: "", publishedAt: "",
+        thumbnail: videoThumbnail(id), duration: 0,
+      } : null;
+    } catch {
+      return null;
+    }
+  }));
+  return tracks.filter(Boolean);
 }
 
 const topSongs = (filter, limit) =>

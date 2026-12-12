@@ -124,3 +124,22 @@ test("song requests: word matching, MusicBrainz links and YouTube durations", as
   assert.equal(isoSeconds("bogus"), 0);
   assert.equal(refreshBefore(Date.UTC(2026, 0, 31)).toISOString(), "2026-01-06T00:00:00.000Z");
 });
+
+test("catalog search keeps the search page's length filter and newest order", async () => {
+  const { songSearchPipeline } = await import("../src/utils/catalogShape.mjs");
+  const short = songSearchPipeline("song", 20, { duration: "short" });
+  assert.deepEqual(short[0].$search.compound.filter, [{ range: { path: "durationSec", lt: 240 } }]);
+  assert.equal(songSearchPipeline("song").at(0).$search.compound.filter, undefined);
+  assert.deepEqual(songSearchPipeline("song", 20, { order: "date" }).slice(1, 4), [{ $limit: 200 }, { $sort: { "album.year": -1 } }, { $limit: 20 }]);
+  assert.deepEqual(songSearchPipeline("song", 20, { duration: "bogus" })[0].$search.compound.filter, undefined);
+});
+
+test("a song plays its first video YouTube has not confirmed dead", async () => {
+  const { catalogTrack, playableId } = await import("../src/utils/catalogShape.mjs");
+  assert.equal(playableId({ _id: "aaaaaaaaaaa", alternates: ["bbbbbbbbbbb", "ccccccccccc"], dead: ["aaaaaaaaaaa"] }), "bbbbbbbbbbb");
+  assert.equal(playableId({ _id: "aaaaaaaaaaa", alternates: ["bbbbbbbbbbb"], dead: ["aaaaaaaaaaa", "bbbbbbbbbbb"] }), "aaaaaaaaaaa");
+  assert.equal(playableId({ _id: "aaaaaaaaaaa" }), "aaaaaaaaaaa");
+  assert.equal(catalogTrack({ _id: "aaaaaaaaaaa", title: "x", alternates: ["bbbbbbbbbbb"], dead: ["aaaaaaaaaaa"] }).id, "bbbbbbbbbbb");
+  // A library asking for a dead video still gets that song, so it can show and swap it.
+  assert.equal(catalogTrack({ _id: "aaaaaaaaaaa", title: "x", alternates: ["bbbbbbbbbbb"], dead: ["aaaaaaaaaaa"] }, "aaaaaaaaaaa").id, "aaaaaaaaaaa");
+});

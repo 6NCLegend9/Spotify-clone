@@ -7,8 +7,37 @@ const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const isMbid = (value) => MBID.test(String(value || ""));
 
+export const videoThumbnail = (id) => (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "");
+
+// The suffixes the player's queue radio adds to its searches (buildRadioDiscoveryQueries).
+export const RADIO_QUERY_SUFFIX = /\b(?:similar songs|radio mix|similar music|similar artists(?: songs)?)\s*$/i;
+
+export const stripRadioSuffix = (query) => String(query || "").replace(RADIO_QUERY_SUFFIX, "").trim();
+
+export const escapeRegex = (text) => String(text || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Catalog songs, artists ({id, name, thumbnail}) or lists ({id, title, thumbnail}) -> /api/youtube-search results. */
+export function catalogSearchResults(items, type, query) {
+  return (items || []).map((item) => ({
+    ...(type === "channel"
+      ? { id: item.id, title: item.name, channel: item.name, channelId: item.id, description: "", publishedAt: "", thumbnail: item.thumbnail }
+      : type === "playlist"
+        ? { id: item.id, title: item.title, channel: "", channelId: "", description: "", publishedAt: "", thumbnail: item.thumbnail }
+        : item),
+    type,
+    seedQuery: query,
+    genre: query,
+  }));
+}
+
+/** The song's first video YouTube has not confirmed unplayable. */
+export function playableId(song) {
+  const dead = song?.dead || [];
+  return [song?._id, ...(song?.alternates || [])].find((id) => id && !dead.includes(id)) || song?._id;
+}
+
 /** Catalog song -> the track shape the pages already use (same as /api/youtube-videos). */
-export function catalogTrack(song, id = song?._id) {
+export function catalogTrack(song, id = playableId(song)) {
   const artists = (song?.artists || []).map((artist) => ({ name: artist.name, channelId: artist.mbid || "" }));
   return {
     id,
@@ -19,7 +48,7 @@ export function catalogTrack(song, id = song?._id) {
     description: song?.album?.title || "",
     publishedAt: song?.album?.year ? String(song.album.year) : "",
     // Built from the ID when shown; nothing from YouTube is stored.
-    thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    thumbnail: videoThumbnail(id),
     duration: Number(song?.durationSec) || 0,
   };
 }
@@ -40,8 +69,14 @@ const popularityScore = {
 };
 
 /** Atlas Search pipeline for songs (title or artist), typo-tolerant, playable songs only. */
-export function songSearchPipeline(query, limit = 20) {
+// The search page's length filter, as YouTube defines it: under 4 minutes, 4 to 20, over 20.
+const DURATION_RANGES = { short: { lt: 240 }, medium: { gte: 240, lte: 1200 }, long: { gt: 1200 } };
+
+/** Atlas Search pipeline for songs (title or artist), typo-tolerant, playable songs only. order "date": newest of the best 200 matches. */
+export function songSearchPipeline(query, limit = 20, { duration = "any", order = "relevance" } = {}) {
   const text = String(query || "").trim().slice(0, 100);
+  const size = Math.max(1, Math.min(50, limit));
+  const range = DURATION_RANGES[duration];
   return [
     {
       $search: {
@@ -53,13 +88,15 @@ export function songSearchPipeline(query, limit = 20) {
             { autocomplete: { query: text, path: "artists.name" } },
           ],
           minimumShouldMatch: 1,
+          ...(range ? { filter: [{ range: { path: "durationSec", ...range } }] } : {}),
           mustNot: [{ equals: { path: "broken", value: true } }],
         },
         score: popularityScore,
       },
     },
-    { $limit: Math.max(1, Math.min(50, limit)) },
-    { $project: { title: 1, artists: 1, album: 1, durationSec: 1 } },
+    ...(order === "date" ? [{ $limit: 200 }, { $sort: { "album.year": -1 } }] : []),
+    { $limit: size },
+    { $project: { title: 1, artists: 1, album: 1, durationSec: 1, alternates: 1, dead: 1 } },
   ];
 }
 

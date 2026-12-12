@@ -1142,6 +1142,10 @@ function YouTubePlayer() {
       if (policy.action === "tryAlternate") {
         alternateState.attempts += 1;
         alternateState.rejectedIds.add(current.id);
+        // Removed, private or not embeddable: the catalog checks with YouTube before marking it.
+        if ([100, 101, 150].includes(Number(code))) {
+          void requestJson("/api/catalog/broken", { method: "POST", body: { id: current.id } }).catch(() => {});
+        }
         const alternate = await resolveAlternateUpload(current, alternateState.rejectedIds);
         if (!isCurrent() || !youtubeRecoveryScopeMatches(recoveryScope, videoRef.current)) return;
         if (alternate?.id && isTrackAllowed(alternate, store.getState().settings.explicitContent)) {

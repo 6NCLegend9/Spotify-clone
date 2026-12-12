@@ -7,20 +7,43 @@
         "dynamic": false,
         "fields": {
           "title": [
-            { "type": "string" },
-            { "type": "autocomplete", "tokenization": "edgeGram", "minGrams": 2, "maxGrams": 15, "foldDiacritics": true }
+            {
+              "type": "string"
+            },
+            {
+              "type": "autocomplete",
+              "tokenization": "edgeGram",
+              "minGrams": 2,
+              "maxGrams": 15,
+              "foldDiacritics": true
+            }
           ],
           "artists": {
             "type": "document",
             "fields": {
               "name": [
-                { "type": "string" },
-                { "type": "autocomplete", "tokenization": "edgeGram", "minGrams": 2, "maxGrams": 15, "foldDiacritics": true }
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "autocomplete",
+                  "tokenization": "edgeGram",
+                  "minGrams": 2,
+                  "maxGrams": 15,
+                  "foldDiacritics": true
+                }
               ]
             }
           },
-          "popularity": { "type": "number" },
-          "broken": { "type": "boolean" }
+          "popularity": {
+            "type": "number"
+          },
+          "broken": {
+            "type": "boolean"
+          },
+          "durationSec": {
+            "type": "number"
+          }
         }
       }
     }
@@ -33,11 +56,23 @@
         "dynamic": false,
         "fields": {
           "name": [
-            { "type": "string" },
-            { "type": "autocomplete", "tokenization": "edgeGram", "minGrams": 2, "maxGrams": 15, "foldDiacritics": true }
+            {
+              "type": "string"
+            },
+            {
+              "type": "autocomplete",
+              "tokenization": "edgeGram",
+              "minGrams": 2,
+              "maxGrams": 15,
+              "foldDiacritics": true
+            }
           ],
-          "aliases": { "type": "string" },
-          "popularity": { "type": "number" }
+          "aliases": {
+            "type": "string"
+          },
+          "popularity": {
+            "type": "number"
+          }
         }
       }
     }

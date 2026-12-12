@@ -4,6 +4,7 @@ import { filterDiscoveryMusicResults, rankOfficialMusicResults, sanitizeMusicSea
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { cleanTitle } from "@/utils/text";
+import { catalogEnabled, getSongs, radio, searchCatalog } from "@/utils/catalog.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -38,6 +39,14 @@ export async function GET(request) {
     const id = request.nextUrl.searchParams.get("id")?.trim() || "";
     if (!VIDEO_ID.test(id)) {
       return apiError("VALIDATION_ERROR", { message: "A valid video id is required." });
+    }
+    if (catalogEnabled()) {
+      // A song not imported yet borrows the radio of its best catalog match for q (artist + title).
+      const [known] = await getSongs([id]);
+      const seed = known ? id : (await searchCatalog(request.nextUrl.searchParams.get("q") || "", { limit: 1 })).tracks[0]?.id || "";
+      return NextResponse.json({ results: seed ? await radio(seed) : [], source: "catalog", seed: seed || id }, {
+        headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" },
+      });
     }
     const videoSeed = await musicVideoSeed(request.nextUrl.searchParams.get("q") || "");
     const seeds = [...new Set([videoSeed, id].filter(Boolean))];

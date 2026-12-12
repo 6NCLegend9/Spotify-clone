@@ -6,12 +6,13 @@ import { after, before, beforeEach, test } from "node:test";
 import mongoose from "mongoose";
 import ts from "typescript";
 import SongRequest from "../src/models/SongRequest.js";
+import CatalogSong from "../src/models/CatalogSong.js";
 import * as catalogShape from "../src/utils/catalogShape.mjs";
 
 const uri = process.env.HAYKASA_TEST_MONGO_URI;
 assert.ok(uri, "Set HAYKASA_TEST_MONGO_URI explicitly to a disposable loopback MongoDB.");
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(uri).hostname), "Song request regressions are restricted to loopback.");
-let connection, Requests, trusted, limited, signedIn;
+let connection, Requests, Songs, trusted, limited, signedIn;
 const userId = new mongoose.Types.ObjectId();
 
 // The real route and Mongo model; only auth, origin, rate limit and HTTP wrappers are controlled.
@@ -43,7 +44,8 @@ const ask = (query) => route()(new Request("http://localhost/api/catalog/request
 before(async () => {
   connection = await mongoose.createConnection(uri, { dbName: `haykasa_song_requests_${randomUUID().replaceAll("-", "")}` }).asPromise();
   Requests = connection.model("SongRequestRegression", SongRequest.schema, "songRequests");
-  await Requests.init();
+  Songs = connection.model("CatalogSongRegression", CatalogSong.schema, "catalogSongs");
+  await Promise.all([Requests.init(), Songs.init()]);
 });
 beforeEach(async () => {
   [trusted, limited, signedIn] = [true, false, true];
@@ -77,4 +79,38 @@ test("requests need a trusted origin, an account, a sane query and stay under th
   limited = true;
   assert.equal((await ask("Song")).status, 429);
   assert.equal(await Requests.countDocuments(), 0);
+});
+
+// The real catalogPlayback module against the test database; YouTube's oEmbed is stubbed.
+function playback(gone) {
+  const source = new URL("../src/utils/catalogPlayback.mjs", import.meta.url);
+  const dependencies = {
+    "@/utils/dbconnect": { default: async () => {} },
+    "@/models/CatalogSong": { default: Songs },
+    "@/utils/catalogShape.mjs": catalogShape,
+    "@/utils/catalog.mjs": { getSongs: async () => [] },
+  };
+  const output = { exports: {} };
+  const compiled = ts.transpileModule(readFileSync(source, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  new Function("require", "module", "exports", "fetch", compiled)((name) => dependencies[name] || createRequire(source)(name), output, output.exports,
+    async (url) => new Response("{}", { status: gone.has(new URL(url).searchParams.get("url").slice(-11)) ? 404 : 200 }));
+  return output.exports;
+}
+
+test("a reported video is marked dead only when YouTube confirms it, and the song breaks only when all are dead", async () => {
+  await Songs.deleteMany({});
+  await Songs.create({ _id: "aaaaaaaaaaa", title: "Song", alternates: ["bbbbbbbbbbb"], source: "musicbrainz", fetchedAt: new Date() });
+  const gone = new Set(["aaaaaaaaaaa"]);
+  const { markVideoDead, songAlternates } = playback(gone);
+  assert.equal(await markVideoDead("bbbbbbbbbbb"), false, "oEmbed says it plays: nothing changes");
+  assert.equal(await markVideoDead("aaaaaaaaaaa"), true);
+  let song = await Songs.findById("aaaaaaaaaaa").lean();
+  assert.deepEqual([song.dead, song.broken], [["aaaaaaaaaaa"], false]);
+  assert.deepEqual((await songAlternates("aaaaaaaaaaa")).map((track) => track.id), ["bbbbbbbbbbb"]);
+  assert.deepEqual(await songAlternates("bbbbbbbbbbb"), [], "a dead video is never offered as an alternate");
+  gone.add("bbbbbbbbbbb");
+  await Promise.all([markVideoDead("bbbbbbbbbbb"), markVideoDead("bbbbbbbbbbb")]);
+  song = await Songs.findById("aaaaaaaaaaa").lean();
+  assert.deepEqual([song.dead.sort(), song.broken], [["aaaaaaaaaaa", "bbbbbbbbbbb"], true]);
+  assert.equal(await markVideoDead("zzzzzzzzzzz"), false, "unknown videos are ignored");
 });

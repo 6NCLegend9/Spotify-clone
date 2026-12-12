@@ -37,6 +37,8 @@ const schema = new mongoose.Schema(
     // youtube-api rows must be refreshed or deleted within 30 days (YouTube policy III.E.4).
     source: { type: String, enum: ["musicbrainz", "wikidata", "youtube-api"], required: true },
     fetchedAt: { type: Date, required: true },
+    // Video IDs (main or alternate) YouTube confirmed unplayable; broken = none of the song's videos plays.
+    dead: { type: [{ type: String, match: VIDEO_ID }], default: [], validate: (values) => values.length <= 11 },
     broken: { type: Boolean, default: false },
   },
   { timestamps: true, versionKey: false },
@@ -44,6 +46,7 @@ const schema = new mongoose.Schema(
 
 schema.index({ alternates: 1 });
 schema.index({ "artists.mbid": 1, popularity: -1 });
+schema.index({ "album.mbid": 1, popularity: -1 });
 schema.index({ popularity: -1 });
 schema.index({ genres: 1, popularity: -1 });
 schema.index({ source: 1, fetchedAt: 1 });
