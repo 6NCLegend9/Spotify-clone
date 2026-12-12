@@ -8,7 +8,7 @@ export async function songAlternates(id) {
   await dbConnect();
   const song = await CatalogSong.findOne(
     { $or: [{ _id: id }, { alternates: id }] },
-    { title: 1, artists: 1, album: 1, durationSec: 1, alternates: 1, dead: 1 },
+    { title: 1, artists: 1, album: 1, durationSec: 1, bpm: 1, key: 1, alternates: 1, dead: 1 },
   ).lean();
   if (!song) return [];
   const dead = song.dead || [];

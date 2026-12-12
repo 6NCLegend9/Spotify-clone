@@ -50,6 +50,8 @@ export function catalogTrack(song, id = playableId(song)) {
     // Built from the ID when shown; nothing from YouTube is stored.
     thumbnail: videoThumbnail(id),
     duration: Number(song?.durationSec) || 0,
+    ...(song?.bpm ? { bpm: song.bpm } : {}),
+    ...(song?.key ? { key: song.key } : {}),
   };
 }
 
@@ -106,7 +108,7 @@ export function songSearchPipeline(query, limit = 20, { duration = "any", order 
     },
     ...(order === "date" ? [{ $limit: 200 }, { $sort: { "album.year": -1 } }] : []),
     { $limit: size },
-    { $project: { title: 1, artists: 1, album: 1, durationSec: 1, alternates: 1, dead: 1 } },
+    { $project: { title: 1, artists: 1, album: 1, durationSec: 1, bpm: 1, key: 1, alternates: 1, dead: 1 } },
   ];
 }
 

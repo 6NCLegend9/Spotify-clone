@@ -10,7 +10,7 @@ import {
 } from "@/utils/catalogShape.mjs";
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
-const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1, genres: 1, alternates: 1, dead: 1 };
+const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1, bpm: 1, key: 1, genres: 1, alternates: 1, dead: 1 };
 
 export const catalogEnabled = () => (process.env.CATALOG_SOURCE || "").trim() === "database";
 

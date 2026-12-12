@@ -5,7 +5,7 @@ import CatalogArtist from "@/models/CatalogArtist";
 import { artistPage } from "@/utils/catalog.mjs";
 import { catalogTrack, isMbid, videoThumbnail } from "@/utils/catalogShape.mjs";
 
-const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1 };
+const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1, bpm: 1, key: 1 };
 
 /** Songs (most popular first) -> one release per album MBID, in the order of each album's most popular song. */
 export function groupAlbums(songs) {
