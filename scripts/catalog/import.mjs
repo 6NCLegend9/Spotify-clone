@@ -346,7 +346,7 @@ if (process.env.MONGODB_URL && popularityError) {
   // New links can bring a broken song back: broken only while every one of its videos is dead.
   await CatalogSong.updateMany({ "dead.0": { $exists: true } }, [
     { $set: { broken: { $setIsSubset: [{ $concatArrays: [["$_id"], { $ifNull: ["$alternates", []] }] }, "$dead"] } } },
-  ]);
+  ], { updatePipeline: true });
   await upsertAll(CatalogArtist, [...artistDocs.values()], { similar: [] });
   // Songs added for a "Request this song" stay even when they are below the cap.
   const requested = await SongRequest.distinct("songId", { status: "added" });

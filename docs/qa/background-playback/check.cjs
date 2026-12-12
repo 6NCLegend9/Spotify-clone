@@ -37,7 +37,8 @@ async function deckCase({play, resumeContext, graph, resolveAsset, metadata = tr
   await tick(); if (metadata) listeners.get('loadedmetadata')();
   return {deck, media, events, failures, listeners, requests, cancelled, timers};
 }
-function recoveryCase() {
+// catalogAlternate: what the same song's catalog lookup returns for errors 100/101/150.
+function recoveryCase({catalogAlternate = null} = {}) {
   const queue = load('src/utils/playerQueue.mjs');
   const policy = load('src/utils/youtubePlaybackError.mjs', {'./playerQueue.mjs':queue});
   const source = fs.readFileSync(path.join(root, 'src/components/MusicPlayer/YouTubePlayer.jsx'), 'utf8');
@@ -47,7 +48,7 @@ function recoveryCase() {
     return source.slice(first, last);
   };
   const intervals = new Map(), timeouts = new Map(); let timerId = 0, now = 0, playerState = 1, outputRatio = 1;
-  const calls = {reloads:0, searches:0, advances:0, manualSkips:0, stops:0, pauses:0};
+  const calls = {reloads:0, searches:0, catalogLookups:0, brokenReports:0, advances:0, manualSkips:0, stops:0, pauses:0};
   const player = {provider:'youtube', getCurrentTime:()=>0, getPlayerState:()=>playerState, getVideoData:()=>({video_id:context.videoRef.current.id}), playVideo(){}, unMute(){},
     loadVideoById(){ calls.reloads++; }, pauseVideo(){ calls.pauses++; }};
   const toast = ()=>{}; toast.error = ()=>{};
@@ -72,7 +73,13 @@ function recoveryCase() {
       // Replacements preserve the queue occurrence, as the production reducer does.
       if (action.type === 'replace') context.videoRef.current = {...context.videoRef.current, ...action.value};
     },
-    resolveAlternateUpload:async()=>{ calls.searches++; return {id:`alternate0${calls.searches}`, title:'Synthetic alternate'}; },
+    // Catalog-only lookups (errors 100/101/150) find nothing unless a case sets catalogAlternate.
+    resolveAlternateUpload:async(_track, _rejected, options={})=>{
+      if (options.catalogOnly) { calls.catalogLookups++; return context.catalogAlternate || null; }
+      calls.searches++; return {id:`alternate0${calls.searches}`, title:'Synthetic alternate'};
+    },
+    requestJson:async(url)=>{ if (url === '/api/catalog/broken') calls.brokenReports++; else throw Error(`Unexpected request ${url}`); return {}; },
+    catalogAlternate:null,
     store:{getState:()=>({settings:{explicitContent:true,privateSession:false},player:{
       playbackOwner:'guest',youtubeVideo:context.videoRef.current,playbackIntentRevision:0,
       queueMode:'radio',queueManualEnd:false,playbackContext:null,
@@ -176,6 +183,20 @@ function recoveryCase() {
     assert.equal(recovery.context.userPausedRef.current, true);
     assert.deepEqual(recovery.context.videoRef.current, before, 'Terminal errors preserve the selected song and queue occurrence');
     assert.equal(recovery.calls.reloads + recovery.calls.searches + recovery.calls.advances, 0, `Provider error ${code} must not reload, search alternate uploads or consume the queue`);
+    const unplayable = Number(code) !== 153;
+    assert.equal(recovery.calls.catalogLookups, unplayable ? 1 : 0, `Provider error ${code} looks for the same song's other catalog videos only when the video itself is unplayable`);
+    assert.equal(recovery.calls.brokenReports, unplayable ? 1 : 0, `Provider error ${code} reports the video for a YouTube-confirmed dead check only when unplayable`);
+  }
+  {
+    // Another catalog video of the same song replaces a removed one in place; no search, no queue advance.
+    const recovery = recoveryCase();
+    const occurrence = recovery.context.videoRef.current.queueEntryId;
+    recovery.context.catalogAlternate = {id:'catalog0002', title:'Synthetic track'};
+    await recovery.context.fail({code:100});
+    assert.equal(recovery.context.videoRef.current.id, 'catalog0002', 'The same song plays from its other catalog video');
+    assert.equal(recovery.context.videoRef.current.queueEntryId, occurrence, 'The swap keeps the queue occurrence');
+    assert.equal(recovery.calls.stops + recovery.calls.searches + recovery.calls.advances, 0, 'A catalog swap neither stops, searches nor advances');
+    assert.equal(recovery.calls.catalogLookups, 1);
   }
   for (const code of [2, 5, 999, 'stall']) {
     const recovery = recoveryCase();

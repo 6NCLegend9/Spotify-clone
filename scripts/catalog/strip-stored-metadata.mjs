@@ -19,6 +19,14 @@ const jobs = [
     update: [{ $set: { songHistory: only("$songHistory", ["id", "source", "playedAt"]) } }],
   },
   {
+    // Followed artists keep name, id and date; their pictures come from the catalog.
+    collection: "userData",
+    filter: { followedArtistsMeta: { $elemMatch: { thumbnail: { $nin: ["", null] } } } },
+    update: [{ $set: { followedArtistsMeta: {
+      $map: { input: "$followedArtistsMeta", as: "item", in: { $mergeObjects: ["$$item", { thumbnail: "" }] } },
+    } } }],
+  },
+  {
     collection: "jamRooms",
     filter: { $or: [{ "savedQueue.title": { $exists: true } }, { "savedTrack.title": { $exists: true } }] },
     update: [{ $set: {

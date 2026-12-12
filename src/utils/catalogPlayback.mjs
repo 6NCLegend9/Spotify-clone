@@ -38,7 +38,7 @@ export async function markVideoDead(id) {
   await CatalogSong.updateOne({ _id: song._id }, [
     { $set: { dead: { $setUnion: [{ $ifNull: ["$dead", []] }, [id]] } } },
     { $set: { broken: { $setIsSubset: [{ $concatArrays: [["$_id"], { $ifNull: ["$alternates", []] }] }, "$dead"] } } },
-  ]);
+  ], { updatePipeline: true });
   return true;
 }
 

@@ -16,7 +16,8 @@ const run = (...args) => execFileSync(process.execPath, ["scripts/catalog/strip-
 before(async () => {
   connection = await mongoose.createConnection(uri, { dbName }).asPromise();
   await connection.db.collection("userData").insertMany([
-    { _id: "a", songHistory: [{ id: "aaaaaaaaaaa", source: "youtube", playedAt: "2026-12-01T00:00:00.000Z", title: "T", channel: "C", thumbnail: "https://i.ytimg.com/x" }], favourites: ["aaaaaaaaaaa"] },
+    { _id: "a", songHistory: [{ id: "aaaaaaaaaaa", source: "youtube", playedAt: "2026-12-01T00:00:00.000Z", title: "T", channel: "C", thumbnail: "https://i.ytimg.com/x" }], favourites: ["aaaaaaaaaaa"],
+      followedArtistsMeta: [{ name: "Nova", channelId: "UCuAXFkgsw1L7xaCfnd5JJOw", thumbnail: "https://yt3.ggpht.com/x", followedAt: null }] },
     { _id: "b", songHistory: [{ id: "bbbbbbbbbbb", playedAt: "2026-12-02T00:00:00.000Z" }] },
   ]);
   await connection.db.collection("jamRooms").insertMany([
@@ -36,6 +37,8 @@ test("stored YouTube titles and pictures are counted, then removed only with --a
   assert.deepEqual((await connection.db.collection("userData").findOne({ _id: "a" })).songHistory,
     [{ id: "aaaaaaaaaaa", source: "youtube", playedAt: "2026-12-01T00:00:00.000Z" }]);
   assert.deepEqual((await connection.db.collection("userData").findOne({ _id: "a" })).favourites, ["aaaaaaaaaaa"]);
+  assert.deepEqual((await connection.db.collection("userData").findOne({ _id: "a" })).followedArtistsMeta,
+    [{ name: "Nova", channelId: "UCuAXFkgsw1L7xaCfnd5JJOw", thumbnail: "", followedAt: null }]);
   const room = await connection.db.collection("jamRooms").findOne({ _id: "r" });
   assert.deepEqual(room.savedTrack, { id: "ccccccccccc", queueEntryId: "e1" });
   assert.deepEqual(room.savedQueue, [{ id: "ccccccccccc", queueEntryId: "e1", queueSource: "user" }]);
