@@ -24,6 +24,8 @@ import { getAuthenticatedAccount } from "@/utils/userAccount";
 import { activeSnoozedTracks } from "@/utils/recommendationFeedback.mjs";
 import { randomInt } from "node:crypto";
 import { discoverySeenIds, discoveryPlaylistIds, MAX_DISCOVERY_SEEN, MAX_DISCOVERY_PLAYLISTS_SEEN, isNewDiscoveryArtist, selectBalancedHomeDiscovery, selectHomePlaylists } from "@/utils/homeDiscovery.mjs";
+import { catalogEnabled, getList } from "@/utils/catalog.mjs";
+import { genreNames, listCards, recommendationSeedIds, songsLike, splitLists } from "@/utils/catalogLists.mjs";
 
 const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_SEARCH_CACHE_ENTRIES = 40;
@@ -212,7 +214,36 @@ export async function GET(request) {
     let forYou = { tracks: [], playlists: [] };
     let explore = { tracks: [], playlists: [] };
 
-    if (plan.kind === "popular") {
+    if (catalogEnabled()) {
+      // Catalog mode: liked and played songs and saved genres are the seeds; nothing is asked of YouTube.
+      const personal = mode === "personalized";
+      const [like, cards] = await Promise.all([
+        songsLike({
+          songIds: personal ? recommendationSeedIds(profile, clientRecent) : [],
+          genres: personal ? genreNames(profile?.genres) : [],
+          owned: profile?.favourites,
+        }),
+        listCards(),
+      ]);
+      const because = (reason) => (track) => ({ ...track, reason });
+      let familiar = like.familiar.map(because("Similar to songs you like"));
+      let exploration = like.explore.map(because("From genres you like"));
+      source = "catalog";
+      if (!familiar.length && !exploration.length) {
+        source = "catalog-chart";
+        familiar = exploration = ((await getList("top"))?.tracks || []).map(because("Popular right now"));
+      }
+      // Saved genres without seed songs still fill the taste row.
+      const selection = selectBalancedHomeDiscovery(
+        [filterRecommendations(familiar.length ? familiar : exploration)],
+        [filterRecommendations(exploration)],
+        { seenIds, rotation },
+      );
+      const lists = splitLists(cards, like.genres);
+      const selectedPlaylists = selectHomePlaylists(lists.familiar.length ? lists.familiar : lists.exploration, lists.exploration, { rotation, seenPlaylistIds });
+      forYou = { tracks: selection.forYou, playlists: selectedPlaylists.forYou };
+      explore = { tracks: selection.explore, playlists: selectedPlaylists.explore };
+    } else if (plan.kind === "popular") {
       const cacheKey = "guest:popular";
       const cached = getCachedSearches(cacheKey);
       let popular;
@@ -273,7 +304,7 @@ export async function GET(request) {
     return NextResponse.json({
       mode,
       source,
-      basis: source === "youtube-chart" ? "popular" : plan.basis,
+      basis: source.endsWith("chart") ? "popular" : plan.basis,
       sections: {
         forYou,
         explore,

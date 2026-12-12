@@ -79,6 +79,8 @@ const route = load('src/app/api/recommendations/route.js', {
   '@/utils/userAccount': { getAuthenticatedAccount: async () => account },
   '@/utils/recommendationFeedback.mjs': feedback,
   '@/utils/homeDiscovery.mjs': discovery,
+  '@/utils/catalog.mjs': { catalogEnabled: () => false },
+  '@/utils/catalogLists.mjs': {},
   'node:crypto': { randomInt: () => rotation++ },
 });
 const get = (query = '') => route.GET({ url: `https://example.invalid/api/recommendations${query}` });

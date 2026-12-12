@@ -5,6 +5,8 @@ import { cleanTitle } from "@/utils/text";
 import { filterMusicPlaybackResults } from "@/utils/officialMusicSearch.mjs";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
+import { catalogEnabled, getList } from "@/utils/catalog.mjs";
+import { catalogListId, playlistResponse } from "@/utils/catalogLists.mjs";
 
 const PAGE_TOKEN_PATTERN = /^[A-Za-z0-9_=-]{1,512}$/;
 const PLAYLIST_ID_PATTERN = /^[A-Za-z0-9_-]{2,128}$/;
@@ -73,6 +75,22 @@ async function fetchPlaylistTracks(playlistId, { pageToken = "", limit = MAX_PLA
   return { ok: true, status: lastStatus, tracks: tracks.slice(0, limit), nextPageToken };
 }
 
+// Catalog mode: list IDs open a nightly list; old YouTube playlist IDs get the "unavailable" answer pages already show.
+async function catalogPlaylist(playlistId) {
+  if (!playlistId) return apiError("VALIDATION_ERROR", { message: "A valid playlist id is required." });
+  const id = catalogListId(playlistId);
+  const list = id ? await getList(id) : null;
+  if (!list) {
+    return apiError("NOT_FOUND", {
+      title: "This playlist page is unavailable",
+      message: "Search for the playlist to open its songs in HeyKasa.",
+    });
+  }
+  return NextResponse.json(playlistResponse(list), {
+    headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" },
+  });
+}
+
 export async function GET(request) {
   try {
     const rateLimit = await isRateLimited(getClientKey(request), { windowMs: 60_000, max: 30 });
@@ -83,13 +101,15 @@ export async function GET(request) {
       });
     }
 
+    const playlistId = request.nextUrl.searchParams.get("id");
+    if (catalogEnabled()) return await catalogPlaylist(playlistId);
+
     if (!hasYouTubeApiKey()) {
       return apiError("SERVICE_UNAVAILABLE", {
         message: "YouTube playlists are not configured.",
       });
     }
 
-    const playlistId = request.nextUrl.searchParams.get("id");
     if (!playlistId || !PLAYLIST_ID_PATTERN.test(playlistId)) {
       return apiError("VALIDATION_ERROR", { message: "A valid playlist id is required." });
     }

@@ -16,6 +16,8 @@ import { jamPublicKey } from "@/utils/jamSigning";
 import { blendProfiles } from "@/utils/radioEngine.mjs";
 import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
 import JamRoom from "@/models/JamRoom";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { crowdSeedTracks } from "@/utils/catalogLists.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -88,6 +90,17 @@ function seedReason({ term, ownerNames }) {
   return `${first}, ${second} and ${ownerNames.length - 2} others like ${term}`;
 }
 
+function attribution(seed) {
+  return {
+    seedQuery: seed.term,
+    genre: seed.kind === "genre" ? seed.term : "",
+    owner: seed.owners[0],
+    owners: seed.owners,
+    ownerNames: seed.ownerNames,
+    reason: seedReason(seed),
+  };
+}
+
 function normalizeVideo(item, seed) {
   return {
     id: item?.id?.videoId,
@@ -98,13 +111,13 @@ function normalizeVideo(item, seed) {
       || item?.snippet?.thumbnails?.medium?.url
       || item?.snippet?.thumbnails?.default?.url
       || "",
-    seedQuery: seed.term,
-    genre: seed.kind === "genre" ? seed.term : "",
-    owner: seed.owners[0],
-    owners: seed.owners,
-    ownerNames: seed.ownerNames,
-    reason: seedReason(seed),
+    ...attribution(seed),
   };
+}
+
+// Catalog mode: the seed artist and similar artists, or the seed genre, from our own database.
+async function catalogSeed(seed) {
+  return (await crowdSeedTracks(seed, RESULTS_PER_SEED)).map((track) => ({ ...track, ...attribution(seed) }));
 }
 
 async function searchSeed(seed) {
@@ -174,12 +187,14 @@ export async function POST(request) {
     }
 
     // One failing seed (quota, network) must not empty the room's station.
-    const settled = await Promise.allSettled(seeds.map((seed) => searchSeed(seed)));
+    const settled = await Promise.allSettled(seeds.map((seed) => (catalogEnabled() ? catalogSeed(seed) : searchSeed(seed))));
     const tracks = settled.flatMap((entry) => (entry.status === "fulfilled" ? entry.value : []));
     if (tracks.length === 0) {
       const rateLimited = settled.some((entry) => entry.status === "rejected" && entry.reason?.status === 429);
       throw new ApiRouteError(rateLimited ? "RATE_LIMITED" : "BAD_GATEWAY", {
-        message: "HeyKasa Crowd could not reach YouTube right now. Please try again shortly.",
+        message: catalogEnabled()
+          ? "HeyKasa Crowd found no songs for the room's taste right now. Please try again shortly."
+          : "HeyKasa Crowd could not reach YouTube right now. Please try again shortly.",
       });
     }
 

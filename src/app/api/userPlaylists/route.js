@@ -27,6 +27,8 @@ import { canViewPlaylist, libraryPlaylistFilter } from "@/utils/playlistAccess.m
 import { filterDiscoveryMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { mutateDocument } from "@/utils/documentMutation.mjs";
 import { getPlaylistItems, playlistItemChanges } from "@/utils/playlistItems.mjs";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { themeSongIds } from "@/utils/catalogLists.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -140,7 +142,11 @@ export async function POST(req){
         const coverImage = await validatedCover(body.coverImage);
         let songs = [...new Set(body.songs || [])];
         if (autoFill && !songs.length) {
-            songs = await fetchGenreSongIds(category, AUTO_FILL_SONG_COUNT).catch(() => []);
+            // Catalog mode fills from the theme's genres in our own database instead of YouTube searches.
+            const filled = catalogEnabled()
+                ? themeSongIds(category).then((ids) => shuffle(ids).slice(0, AUTO_FILL_SONG_COUNT))
+                : fetchGenreSongIds(category, AUTO_FILL_SONG_COUNT);
+            songs = await filled.catch(() => []);
         }
         const now = new Date();
         const initialItems = songs.map((id) => ({ entryId: randomUUID(), id, addedAt: now.toISOString() }));

@@ -68,6 +68,8 @@ function handlers(model = Playlist) {
     "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
     "@/utils/coverValidation": { validatedCover: async (value) => value || "" },
     "@/utils/youtubeApi": { youtubeFetch: async () => ({ ok: true, data: { items: [] } }) },
+    "@/utils/catalog.mjs": { catalogEnabled: () => false },
+    "@/utils/catalogLists.mjs": {},
   };
   return {
     main: load("../src/app/api/userPlaylists/route.js", dependencies),
