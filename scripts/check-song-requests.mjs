@@ -33,7 +33,7 @@ function route() {
     "@/utils/catalogShape.mjs": catalogShape,
   };
   const output = { exports: {} };
-  const compiled = ts.transpileModule(readFileSync(source, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const compiled = ts.transpileModule(readFileSync(source, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function("require", "module", "exports", compiled)((name) => dependencies[name] || createRequire(source)(name), output, output.exports);
   return output.exports.POST;
 }
@@ -91,7 +91,7 @@ function playback(gone) {
     "@/utils/catalog.mjs": { getSongs: async () => [] },
   };
   const output = { exports: {} };
-  const compiled = ts.transpileModule(readFileSync(source, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const compiled = ts.transpileModule(readFileSync(source, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function("require", "module", "exports", "fetch", compiled)((name) => dependencies[name] || createRequire(source)(name), output, output.exports,
     async (url) => new Response("{}", { status: gone.has(new URL(url).searchParams.get("url").slice(-11)) ? 404 : 200 }));
   return output.exports;

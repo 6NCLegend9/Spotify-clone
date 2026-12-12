@@ -126,7 +126,7 @@ const shared = {
 function load(file, deps = {}) {
   const source = new URL(file, import.meta.url);
   const output = { exports: {} };
-  const compiled = ts.transpileModule(readFileSync(source, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const compiled = ts.transpileModule(readFileSync(source, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const resolve = (name) => {
     if (name in deps) return deps[name];
     if (name in shared) return shared[name];
