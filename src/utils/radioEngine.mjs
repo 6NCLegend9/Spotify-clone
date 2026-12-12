@@ -29,7 +29,6 @@ import { sameRadioSongFamily } from "./songIdentity.mjs";
 export const VARIETY_LEVELS = ["low", "med", "high"];
 export const SELECTION_DEPTHS = ["familiar", "discover", "deep-dives"];
 
-// Mood ids intentionally match MOOD_OPTIONS in moods.js so the two systems align.
 export const MOOD_PROFILES = {
   chill: {
     label: "Chill",

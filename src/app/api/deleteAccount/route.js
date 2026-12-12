@@ -5,6 +5,7 @@ import UserData from "@/models/UserData";
 import Playlist from "@/models/Playlist";
 import Genre from "@/models/Genre";
 import Tag from "@/models/Tag";
+import SongRequest from "@/models/SongRequest";
 import { ApiRouteError, apiError, apiSuccess, handleApiError, readRequestJson } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
 import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
@@ -60,6 +61,7 @@ export async function POST(request) {
       await Playlist.deleteMany({ user: user._id }, { session });
       await Genre.deleteMany({ scope: "personal", ownerId: user._id }, { session });
       await Tag.deleteMany({ scope: "personal", ownerId: user._id }, { session });
+      await SongRequest.deleteMany({ user: user._id }, { session });
       if (current.userData) await UserData.deleteOne({ _id: current.userData }, { session });
       await User.deleteOne({ _id: user._id }, { session });
     });

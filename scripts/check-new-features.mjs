@@ -112,6 +112,13 @@ test("friend links are private, mutual and cleaned up on account deletion", () =
   assert.match(read("src/utils/accountRestore.mjs"), /"shareListening"\]\);/, "sharing consent is never restored from a file");
 });
 
+test("account deletion removes song requests in the same transaction, as the privacy page says", () => {
+  assert.match(read("src/app/api/deleteAccount/route.js"), /SongRequest\.deleteMany\(\{ user: user\._id \}, \{ session \}\)/);
+  const privacy = read("src/app/privacy/page.jsx");
+  assert.match(privacy, /Song requests: until 30 days after we answer them, or until you delete your account\./);
+  assert.match(privacy, /searches, song requests, preferences/, "the deletion section lists song requests");
+});
+
 const { REMOTE_STALE_MS, deviceName, liveDevices, remoteCommand, remotePresence } = await import("../src/utils/remote.mjs");
 
 test("Remote only passes clean, small messages", () => {

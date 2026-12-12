@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         <header className="border-b border-white/10 pb-6">
           <p className="eyebrow">Legal</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Privacy Policy</h1>
-          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: December 8, 2026</p>
+          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: December 12, 2026</p>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-[#c9d4de]">
             This policy covers the {SITE_NAME} website, the {SITE_NAME} app for Windows and the
             {" "}{SITE_NAME} app for Android. It explains what we collect, why, how long we keep it,
@@ -65,6 +65,8 @@ export default function PrivacyPage() {
             tracks, followed artists, items marked &quot;not interested&quot;, snoozed tracks,
             playlists (names, tracks, dates, visibility and collaborators) and
             the genres, tags and languages you choose.</p>
+          <p className={bodyClass}><strong>Song requests.</strong> When you use &quot;Request this song&quot;,
+            we keep the text you typed, your account, when you asked and whether we found the song.</p>
           <p className={bodyClass}><strong>Settings.</strong> Playback, sound, crossfade, lyrics,
             appearance, data-saving, explicit-content and notification choices.</p>
           <p className={bodyClass}><strong>Jam and shared listening.</strong> When you start or join
@@ -119,7 +121,7 @@ export default function PrivacyPage() {
         <Section id="how-we-use" title="4. Why we use it (and our legal basis)">
           <ul className={listClass}>
             <li><strong>To provide the service you asked for</strong> (performance of our agreement
-              with you): sign-in, your library, playlists, playback, Jam, sync between devices and
+              with you): sign-in, your library, playlists, playback, song requests, Jam, sync between devices and
               account emails.</li>
             <li><strong>To personalise and improve it</strong> (legitimate interests): recommendations,
               radio, search results and fixing errors. You can object at any time (see section 9).</li>
@@ -140,7 +142,7 @@ export default function PrivacyPage() {
             feature that depends on them. Each gets only what that feature needs.</p>
           <ul className={listClass}>
             <li><strong>YouTube API Services (Google).</strong> {SITE_NAME} uses YouTube API Services
-              to search and play music. Playback happens in YouTube&apos;s embedded player, which may
+              to search for music, to play it and to look up songs you request. Playback happens in YouTube&apos;s embedded player, which may
               set its own cookies and receive your IP address and device information. By using
               {" "}{SITE_NAME} you also agree to the{" "}
               <External href="https://www.youtube.com/t/terms">YouTube Terms of Service</External>,
@@ -154,6 +156,8 @@ export default function PrivacyPage() {
             <li><strong>Supabase</strong> relays live Jam and shared-radio sessions, and Remote messages between your own devices.</li>
             <li><strong>LRCLIB</strong> provides lyrics; we send it the track title and artist,
               not your identity.</li>
+            <li><strong>MusicBrainz</strong> and <strong>YouTube search</strong> receive the text of
+              songs you request, not your identity.</li>
             <li><strong>Discord</strong>, only if you connect it in the Windows app.</li>
             <li><strong>GitHub</strong> hosts the Windows and Android app downloads and update files.</li>
             <li><strong>Our email provider</strong> sends verification, password-reset and account emails.</li>
@@ -182,6 +186,7 @@ export default function PrivacyPage() {
         <Section id="retention" title="8. How long we keep it">
           <ul className={listClass}>
             <li>Account, library, playlists and settings: until you delete your account.</li>
+            <li>Song requests: until 30 days after we answer them, or until you delete your account.</li>
             <li>Listening insights: up to 30 days and at most 1,000 observations, and deleted when you turn insights off.</li>
             <li>Your Year totals: the current and previous year only, and deleted when you turn insights off.</li>
             <li>Snoozed tracks: 7 days.</li>
@@ -213,7 +218,7 @@ export default function PrivacyPage() {
           <p className={bodyClass}>
             While signed in, use the control below, confirm that you understand deletion is permanent and
             type <strong>DELETE</strong> to send a permanent deletion request. The request deletes your account profile and password record, account data,
-            favorites, history, searches, preferences, and playlists you own. It also removes your account
+            favorites, history, searches, song requests, preferences, and playlists you own. It also removes your account
             from other playlists&apos; collaborator and like lists, removes references to your deleted
             playlists, and deletes personal genres and tags you created.
             Account-related data cached in this browser is cleared, and you will be signed out after the

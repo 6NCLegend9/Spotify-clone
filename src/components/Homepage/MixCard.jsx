@@ -11,14 +11,13 @@ import { requestJson } from "@/services/http";
 import { mixBackground } from "@/utils/homeMixes";
 import { playHomeTracks } from "@/utils/playHome";
 import { discoveryPlaylistHref } from "@/utils/discoveryPlaylist.mjs";
-import { buildYoutubeSearchUrl } from "@/utils/youtubeSearchUrl.mjs";
 import { toUserError } from "@/utils/userError";
 import useAccountScope from "@/hooks/useAccountScope";
 import usePlaybackRequest from "@/hooks/usePlaybackRequest";
 
 export default function MixCard({ mix }) {
   const scope = useAccountScope();
-  return <AccountMixCard key={`${scope.key}:${mix.playlistId || mix.id}:${mix.query || mix.title}`} mix={mix} />;
+  return <AccountMixCard key={`${scope.key}:${mix.playlistId}:${mix.title}`} mix={mix} />;
 }
 
 function AccountMixCard({ mix }) {
@@ -39,25 +38,18 @@ function AccountMixCard({ mix }) {
     try {
       let tracks = mix.tracks;
       if (!tracks?.length) {
-        const data = await requestJson(
-          mix.playlistId
-            ? `/api/youtube-playlist?id=${encodeURIComponent(mix.playlistId)}`
-            : buildYoutubeSearchUrl({ type: "video", q: mix.query || mix.title }, "discovery"),
-          {
-            fallbackCode: "PLAYBACK_ERROR",
-            fallbackTitle: mix.playlistId ? "Playlist unavailable" : "Mix unavailable",
-            fallbackMessage: mix.playlistId
-              ? "We couldn’t load this playlist. Please try again."
-              : "We couldn’t load this mix. Please try again.",
-          },
-        );
-        tracks = mix.playlistId ? data?.tracks : data?.results;
+        const data = await requestJson(`/api/youtube-playlist?id=${encodeURIComponent(mix.playlistId)}`, {
+          fallbackCode: "PLAYBACK_ERROR",
+          fallbackTitle: "Playlist unavailable",
+          fallbackMessage: "We couldn’t load this playlist. Please try again.",
+        });
+        tracks = data?.tracks;
       }
 
       if (!current()) return;
       const playable = Array.isArray(tracks) ? tracks : [];
       if (!playable.length) {
-        toast.error("This playlist has no playable tracks right now.");
+        toast.error("This playlist has no songs that can play right now.");
         return;
       }
 
@@ -65,18 +57,18 @@ function AccountMixCard({ mix }) {
         dispatch,
         playable.map((track) => ({
           ...track,
-          seedQuery: track.seedQuery || mix.query || mix.title,
+          seedQuery: track.seedQuery || mix.title,
           genre: track.genre || mix.title,
         })),
         0,
         {
           queueMode: "collection",
           autoExtend: true,
-          playlistId: mix.playlistId || mix.id,
+          playlistId: mix.playlistId,
           playlistName: mix.title,
           context: {
             type: "playlist",
-            id: String(mix.playlistId || mix.id),
+            id: String(mix.playlistId),
             name: mix.title || "Playlist",
           },
         },
@@ -92,7 +84,7 @@ function AccountMixCard({ mix }) {
   return (
     <div
       className="home-mix group w-full text-left"
-      data-home-playlist={mix.playlistId ? `youtube:${mix.playlistId}` : `mix:${mix.id}`}
+      data-home-playlist={`youtube:${mix.playlistId}`}
       style={{ background: mixBackground(palette) }}
     >
       <Link

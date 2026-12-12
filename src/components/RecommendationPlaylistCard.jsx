@@ -49,7 +49,7 @@ function AccountRecommendationPlaylistCard({ playlist }) {
       if (!current()) return;
       const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
       if (tracks.length === 0) {
-        toast.error("This playlist has no playable videos.");
+        toast.error("This playlist has no songs that can play right now.");
         return;
       }
       const seeded = tracks.map((track) => ({

@@ -460,7 +460,7 @@ function AccountSettings({ scope }) {
             checked={settings.audioOnly}
             onChange={(value) => set("audioOnly", value)}
           />
-          <Toggle label="Captions when available" description="Ask YouTube to show captions on the current video when the uploader provided them. Fullscreen highlights the current caption line from those same captions." checked={settings.captions !== false} onChange={(value) => set("captions", value)} />
+          <Toggle label="Captions and synced lyrics" description="Shows YouTube captions on the video when the uploader added them. In the full-screen player, shows synced lyrics instead when we have them." checked={settings.captions !== false} onChange={(value) => set("captions", value)} />
           <Toggle label="Letter keyboard shortcuts" description="Single-letter playback shortcuts such as J, L, M, F/V, and T. Turn this off if they conflict with a screen reader, browser extension, or another keyboard layout." checked={settings.keyboardShortcuts !== false} onChange={(value) => set("keyboardShortcuts", value)} />
           <Toggle label="Live synced lyrics" checked={settings.syncedLyrics !== false} onChange={(value) => set("syncedLyrics", value)} />
           <Toggle label="Floating player (desktop)" description="Opens HeyKasa controls in a separate desktop window when the browser supports Document Picture-in-Picture. This does not place the YouTube video itself into native video PiP." checked={settings.pictureInPicture !== false} onChange={(value) => set("pictureInPicture", value)} />
@@ -468,7 +468,7 @@ function AccountSettings({ scope }) {
         </div>
         <div className="glass-panel rounded-xl p-5 sm:p-7">
           <h2 className="mb-2 text-xl font-semibold">Taste & privacy</h2>
-          <Toggle label="Allow explicit content" description="When off, hides tracks marked explicit from search and recommendations and blocks them in playback and queues. Unlabelled tracks may still contain explicit lyrics." checked={settings.explicitContent} onChange={(value) => set("explicitContent", value)} />
+          <Toggle label="Allow explicit content" description="When off, hides songs whose title or album says explicit. Our song data doesn't mark explicit songs yet, so some may still play." checked={settings.explicitContent} onChange={(value) => set("explicitContent", value)} />
           <Toggle label="Private session" checked={settings.privateSession} onChange={(value) => set("privateSession", value)} />
           <Toggle
             label="Browser notifications"
