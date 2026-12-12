@@ -18,6 +18,7 @@ export const SUPPORTED_USER_SETTING_KEYS = Object.freeze([
   "fadeEnabled",
   "fadeSeconds",
   "crossfadeSeconds",
+  "transitionStyle",
   "discordPresence",
   "discordPresenceConsent",
   "browserNotifications",

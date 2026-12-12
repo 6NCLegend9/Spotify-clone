@@ -24,6 +24,7 @@ import { browserNotificationPermission, browserNotificationsEnabled, requestBrow
 import { DEFAULT_CROSSFADE_SECONDS, MAX_CROSSFADE_SECONDS } from "@/utils/crossfade.mjs";
 
 const normalizationOptions = [["quiet", "Quiet"], ["normal", "Original"], ["loud", "Loud"]];
+const transitionStyleOptions = [["auto", "Auto"], ["fade", "Fade"], ["rise", "Rise"], ["blend", "Blend"]];
 const eqPresetOptions = EQ_PRESETS.map((preset) => [preset, preset]);
 const EQ_GAIN_LIMIT = 12;
 
@@ -114,10 +115,13 @@ function DiscordPresenceHint({ transport }) {
   );
 }
 
-function SelectControl({ label, value, options, onChange, disabled = false }) {
+function SelectControl({ label, description, value, options, onChange, disabled = false }) {
   return (
     <label className="flex flex-col gap-2 border-b border-white/10 py-4 text-sm text-gray-300 sm:flex-row sm:items-center sm:justify-between">
-      <span>{label}</span>
+      <span>
+        {label}
+        {description ? <span className="mt-1 block text-xs leading-5 text-[#9aa8b5]">{description}</span> : null}
+      </span>
       <select
         value={value}
         disabled={disabled}
@@ -428,19 +432,29 @@ function AccountSettings({ scope }) {
             onChange={(value) => set("crossfadeSeconds", value ? DEFAULT_CROSSFADE_SECONDS : 0)}
           />
           {Number(settings.crossfadeSeconds) > 0 && (
-            <label className="mt-4 block text-sm text-gray-300">
-              Crossfade length · {Number(settings.crossfadeSeconds).toFixed(1)}s
-              <input
-                type="range"
-                min="1"
-                max={MAX_CROSSFADE_SECONDS}
-                step="0.5"
-                value={settings.crossfadeSeconds}
-                aria-valuetext={`${Number(settings.crossfadeSeconds).toFixed(1)} seconds`}
-                onChange={(event) => set("crossfadeSeconds", Number(event.target.value))}
-                className="mt-3 h-8 w-full accent-[#0E7385]"
+            <>
+              <SelectControl
+                label="Transition style"
+                description="Auto matches the songs' tempo and key."
+                value={settings.transitionStyle ?? "auto"}
+                options={transitionStyleOptions}
+                onChange={(value) => set("transitionStyle", value)}
               />
-            </label>
+              {/* Songs with a known tempo overlap by two bars instead (src/utils/transitions.mjs). */}
+              <label className="mt-4 block text-sm text-gray-300">
+                Crossfade length when tempo is unknown · {Number(settings.crossfadeSeconds).toFixed(1)}s
+                <input
+                  type="range"
+                  min="1"
+                  max={MAX_CROSSFADE_SECONDS}
+                  step="0.5"
+                  value={settings.crossfadeSeconds}
+                  aria-valuetext={`${Number(settings.crossfadeSeconds).toFixed(1)} seconds`}
+                  onChange={(event) => set("crossfadeSeconds", Number(event.target.value))}
+                  className="mt-3 h-8 w-full accent-[#0E7385]"
+                />
+              </label>
+            </>
           )}
         </div>
       </section>

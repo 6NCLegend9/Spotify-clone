@@ -77,7 +77,8 @@ import { accountStorageGeneration } from "@/utils/accountStorage.mjs";
 import { publishMediaMetadata, publishMediaPlaybackState } from "@/utils/mediaSessionCompatibility.mjs";
 import { shouldHoldPlaybackWakeLock } from "@/utils/wakeLockPolicy.mjs";
 import { hiddenYoutubeViewportStyle, HIDDEN_YOUTUBE_VIEWPORT } from "@/utils/youtubePresentationPolicy.mjs";
-import { effectiveCrossfadeSeconds } from "@/utils/crossfade.mjs";
+import { canOverlapPlayback, effectiveCrossfadeSeconds } from "@/utils/crossfade.mjs";
+import { resolveTransition, transitionKey } from "@/utils/transitions.mjs";
 import { sleepTimerState, takeEndOfTrackSleepTimer } from "@/utils/sleepTimer.mjs";
 import { createDeckCrossfade } from "./deckCrossfade";
 const ClockedCaptionKaraoke = dynamic(() => import("./ClockedCaptionKaraoke"), { ssr: false });
@@ -201,6 +202,7 @@ function YouTubePlayer() {
     });
   }, []);
   const crossfadeSeconds = effectiveCrossfadeSeconds(crossfadeSetting, { ...overlapEnvironment, dataSaver });
+  const canOverlap = canOverlapPlayback({ ...overlapEnvironment, dataSaver });
   const transitionMode = crossfadeSeconds > 0 ? "crossfade" : "off";
   const videoId = video?.id || "";
   const playbackVolume = youtubePlaybackVolume(undefined, normalization);
@@ -521,6 +523,26 @@ function YouTubePlayer() {
     if (!currentIdentity) return null;
     const list = Array.isArray(queueRef.current) ? queueRef.current : [];
     return nextQueueTrack(list, currentIdentity, repeatRef.current, { avoidId });
+  };
+
+  // Style and length of the crossfade from the current song into `next`
+  // ({ seconds: 0 } = no overlap). Phones and data saver can't sound two
+  // players at once, so they always get 0 and keep the plain fade.
+  const transitionFor = (next) => {
+    const current = videoRef.current;
+    if (!canOverlap || !next?.id || !current?.id) return { style: "fade", seconds: 0 };
+    const state = store.getState();
+    // Per-pair overrides ({ style, bars }) come from a slice that may not be installed.
+    const pair = state.transitions?.byPair?.[transitionKey(current.id, next.id)];
+    return resolveTransition({
+      style: pair?.style ?? state.settings?.transitionStyle,
+      bars: pair?.bars,
+      override: Boolean(pair), // plays even when the global crossfade is off
+      from: current, // tracks may carry optional bpm and Camelot key
+      to: next,
+      fallbackSeconds: crossfadeSeconds,
+      maxSeconds: MAX_SAFE_YOUTUBE_CROSSFADE_SECONDS,
+    });
   };
 
   const hushIdleDeck = () => {
@@ -1691,7 +1713,7 @@ function YouTubePlayer() {
     stopFadeTimers,
     store,
     syncPlaybackClock,
-    transitionMode,
+    transitionFor,
     videoRef,
     waitForPlayRef,
   });
@@ -2110,9 +2132,11 @@ function YouTubePlayer() {
         return;
       }
       const remaining = dur - time;
+      // This pair's style and length (Settings or a per-pair override); 0 s means no overlap.
+      const transition = transitionFor(nextVideo);
       // Fade the last seconds of the track down so it blends into the next one.
       const fadeWindow = Math.min(Number(fadeSeconds) || 0, dur / 3);
-      const crossfadeWillRun = crossfadeSeconds > 0 && nextVideo && isPreloadedFor(nextVideo.id);
+      const crossfadeWillRun = transition.seconds > 0 && nextVideo && isPreloadedFor(nextVideo.id);
       if (
         !crossfadeWillRun
         && fadeEnabled !== false
@@ -2128,7 +2152,7 @@ function YouTubePlayer() {
         rampVolume(activePlayer, 1, 0, { durationMs: remaining * 1000 });
       }
 
-      const requestedFadeSeconds = crossfadeSeconds;
+      const requestedFadeSeconds = transition.seconds;
       // YouTube's first iframe media segment is typically about five seconds.
       // Releasing the outgoing stream sooner leaves headroom for segment two.
       const crossfadeWindow = Math.min(
@@ -2149,7 +2173,7 @@ function YouTubePlayer() {
       if (!nextVideo || sleepTimerState().endOfTrack) return;
       const ready = isPreloadedFor(nextVideo.id);
       if (ready && nearEndStreakRef.current >= 1) {
-        startCrossfade(nextVideo, Math.min(crossfadeWindow, Math.max(remaining - 0.2, 0.8)));
+        startCrossfade(nextVideo, Math.min(crossfadeWindow, Math.max(remaining - 0.2, 0.8)), transition.style);
       }
     };
   });

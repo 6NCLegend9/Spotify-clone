@@ -29,6 +29,7 @@ const initialState = {
   fadeEnabled: true,
   fadeSeconds: 0.8,
   crossfadeSeconds: 0,
+  transitionStyle: "auto",
   discordPresence: false,
   discordPresenceConsent: false,
   browserNotifications: false,

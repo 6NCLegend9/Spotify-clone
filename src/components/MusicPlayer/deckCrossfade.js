@@ -5,6 +5,7 @@ import { playPause, setYoutubeVideo } from "@/redux/features/playerSlice";
 import { queueEntryIdentity } from "@/utils/playerQueue.mjs";
 import { youtubeThumb } from "@/utils/imageOptimize";
 import { isTrackAllowed } from "@/utils/explicitContent.mjs";
+import { transitionGains } from "@/utils/transitions.mjs";
 import { MEDIA_PLAYER_STATES } from "./media/mediaPlayerStates.mjs";
 
 export function createDeckCrossfade({
@@ -48,7 +49,7 @@ export function createDeckCrossfade({
   stopFadeTimers,
   store,
   syncPlaybackClock,
-  transitionMode,
+  transitionFor,
   videoRef,
   waitForPlayRef,
 }) {
@@ -100,7 +101,8 @@ export function createDeckCrossfade({
     return true;
   };
 
-  const runCrossfadeRamp = (outgoingKey, incomingKey, nextVideo, durationSeconds) => {
+  // `style` is a resolved transition style ("fade" | "rise" | "blend"); anything else plays as fade.
+  const runCrossfadeRamp = (outgoingKey, incomingKey, nextVideo, durationSeconds, style) => {
     const totalMs = Math.max(350, Math.min(durationSeconds * 1000, 10000));
     let elapsedMs = 0;
     let lastFrameAt = performance.now();
@@ -168,8 +170,9 @@ export function createDeckCrossfade({
       elapsedMs += now - lastFrameAt;
       lastFrameAt = now;
       const progress = Math.min(1, elapsedMs / totalMs);
-      applyPlaybackVolume(outgoingPlayer, Math.cos((progress * Math.PI) / 2));
-      applyPlaybackVolume(incomingPlayer, Math.sin((progress * Math.PI) / 2));
+      const gains = transitionGains(style, progress);
+      applyPlaybackVolume(outgoingPlayer, gains.outgoing);
+      applyPlaybackVolume(incomingPlayer, gains.incoming);
       if (progress === 0 || progress === 1 || Math.round(progress * 20) !== Math.round((progress - 0.016) * 20)) {
         setFadeProgress(progress);
       }
@@ -188,7 +191,7 @@ export function createDeckCrossfade({
     crossfadeTimerRef.current = window.requestAnimationFrame(step);
   };
 
-  const startCrossfade = (nextVideo, durationSeconds) => {
+  const startCrossfade = (nextVideo, durationSeconds, style) => {
     if (crossfadeInProgressRef.current || !nextVideo?.id) return;
     const outgoingKey = activeDeckRef.current;
     const incomingKey = otherDeck(outgoingKey);
@@ -277,7 +280,7 @@ export function createDeckCrossfade({
         remaining > 0
           ? Math.min(durationSeconds, Math.max(0.35, remaining - 0.15))
           : durationSeconds;
-      runCrossfadeRamp(outgoingKey, incomingKey, nextVideo, rampSeconds);
+      runCrossfadeRamp(outgoingKey, incomingKey, nextVideo, rampSeconds, style);
     };
 
     const waitUntilPlaying = (player) => {
@@ -330,7 +333,8 @@ export function createDeckCrossfade({
 
   const preloadNext = (nextVideo) => {
     if (!isTrackAllowed(nextVideo, store.getState().settings.explicitContent)) return;
-    if (!nextVideo?.id || !apiReady || transitionMode === "off" || dataSaver || getActivePlayer()?.provider === "native") return;
+    // No transition for this pair (crossfade off with no per-pair override, or a phone): nothing to preload.
+    if (!nextVideo?.id || !apiReady || !(transitionFor(nextVideo).seconds > 0) || dataSaver || getActivePlayer()?.provider === "native") return;
     if (nextVideo.thumbnail && typeof window !== "undefined") {
       try {
         const image = new Image();

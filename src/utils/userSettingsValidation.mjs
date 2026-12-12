@@ -1,5 +1,6 @@
 import { EQ_PRESET_BANDS, migrateEqBands } from "./eqPresets.js";
 import { migrateLegacySettings, SUPPORTED_USER_SETTING_KEYS } from "./settingsMigration.mjs";
+import { TRANSITION_STYLES } from "./transitions.mjs";
 
 // Shared by the settings API and account restore so both accept exactly the
 // same values. `fail(message)` must throw.
@@ -13,6 +14,7 @@ const booleanKeys = new Set([
 const enumValues = {
   normalization: new Set(["quiet", "normal", "loud"]),
   kasaMixBlend: new Set(["familiar", "balanced", "new"]),
+  transitionStyle: new Set(TRANSITION_STYLES),
 };
 const eqPresets = new Set([...Object.keys(EQ_PRESET_BANDS), "Custom"]);
 

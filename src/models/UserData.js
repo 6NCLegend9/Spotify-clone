@@ -140,6 +140,7 @@ const fileSchema = new mongoose.Schema(
             fadeEnabled: { type: Boolean, default: true },
             fadeSeconds: { type: Number, min: 0, max: 12, default: 0.8 },
             crossfadeSeconds: { type: Number, min: 0, max: 6, default: 0 },
+            transitionStyle: { type: String, enum: ["auto", "fade", "rise", "blend"], default: "auto" },
             discordPresence: { type: Boolean, default: false },
             discordPresenceConsent: { type: Boolean, default: false },
             browserNotifications: { type: Boolean, default: false },
