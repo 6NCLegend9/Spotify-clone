@@ -156,7 +156,8 @@ async function providerRejections(page) {
     if (process.env.HAYKASA_PRODUCTION_QA_LIVE_ONLY !== '1') {
     await step('02-search-browse', async () => { await navigate('/search', '.page-search'); await capture('02-search-browse'); });
     await step('03-search-results', async () => { await navigate('/search/2pac', '[data-search-track]'); await page.waitForTimeout(1500); await capture('03-search-results'); });
-    const artist = await page.locator('.page-search a[href^="/artist/UC"]').first().getAttribute('href').catch(() => null);
+    // A YouTube channel ID, or a MusicBrainz artist ID when the song catalog is on; lists keep /youtube-playlist/<id>.
+    const artist = await page.locator('.page-search a[href^="/artist/"]').first().getAttribute('href').catch(() => null);
     const playlist = await page.locator('.page-search a[href^="/youtube-playlist/"]').first().getAttribute('href').catch(() => null);
     if (artist) await step('04-artist', async () => { await navigate(artist, '#artist-title'); await page.waitForTimeout(1500); await capture('04-artist'); });
     if (playlist) await step('05-playlist', async () => { await navigate(playlist, '#main-content'); await page.waitForTimeout(3000); await capture('05-playlist'); });

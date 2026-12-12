@@ -142,13 +142,14 @@ public class AndroidUiTourTest {
             // Allow independently loaded artist and playlist sections to finish as well.
             assertTrue("Independent search sections must finish or show their error", await(web, "!document.querySelector('.page-search .animate-shimmer') && !/Loading artists and playlists/.test(document.querySelector('.page-search')?.innerText||'')", 45));
             capture(web, "03-search-results");
-            String artist = text(web, "document.querySelector('.page-search a[href^=\"/artist/UC\"]')?.getAttribute('href')||''");
+            // A YouTube channel ID, or a MusicBrainz artist ID when the song catalog is on.
+            String artist = text(web, "document.querySelector('.page-search a[href^=\"/artist/\"]')?.getAttribute('href')||''");
             String playlist = text(web, "document.querySelector('.page-search a[href^=\"/youtube-playlist/\"]')?.getAttribute('href')||''");
             if (!artist.isEmpty()) {
                 navigate(web, artist);
                 require(web, "!!document.querySelector('#artist-title') && !document.querySelector('[aria-label=\"Loading artist songs\"]')");
                 capture(web, "04-artist-settled");
-            } else record("{\"screen\":\"artist\",\"availability\":\"No artist channel returned by live search; search result screenshot records provider state\"}");
+            } else record("{\"screen\":\"artist\",\"availability\":\"No artist returned by live search; search result screenshot records provider state\"}");
             if (!playlist.isEmpty()) {
                 navigate(web, playlist);
                 assertTrue("Playlist must finish loading or display an explicit error", settled(web, "#main-content"));

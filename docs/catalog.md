@@ -1,0 +1,245 @@
+# Song catalog runbook
+
+Use this runbook to set up HeyKasa's song catalog, fill it, switch the website to it, and keep it healthy.
+Do the steps in order. Each step says where to click and what to check.
+
+## 1. What the catalog is
+
+The catalog is HeyKasa's own database of songs and music videos, kept in MongoDB.
+It is built from open data that we may copy and keep forever (all CC0): MusicBrainz (songs, artists, YouTube links, genres), canonical MusicBrainz data (merges duplicate recordings, adds album and year) and ListenBrainz (popularity).
+Playback does not change: each song still plays in YouTube's embedded player, from the video ID stored in the catalog.
+We do this because YouTube's policies forbid scraping and let us keep YouTube API data for at most 30 days.
+
+The website reads the catalog only when the Vercel variable `CATALOG_SOURCE` is `database` (`src/utils/catalog.mjs`).
+The data lives in four collections: `catalogSongs`, `catalogArtists`, `catalogLists` and `songRequests`.
+
+**The jobs** (GitHub, **Actions** tab):
+
+| Workflow | When it runs | What it does |
+|---|---|---|
+| Catalog coverage | When its files change, or by hand | One-off, read-only count of songs with YouTube links. Not needed here. |
+| Catalog import | Thursday and Sunday, 07:23 UTC | Downloads the open data and fills songs, artists and lists. |
+| Catalog requests | Every day, 03:41 UTC | Answers "Request this song" and refreshes songs found through the YouTube API. |
+
+**Access you need:** owner of the MongoDB Atlas project, admin of the GitHub repo, access to the Vercel project.
+For step 5 you also need Node.js 22 and the repo on your computer.
+
+## 2. One-time setup
+
+### 2.1 Upgrade the database to Flex
+
+1. In MongoDB Atlas, open **Clusters**.
+2. On Cluster0, click **Edit Configuration** (a free cluster may show **Upgrade** instead).
+3. Choose **Flex** and confirm.
+4. Check: the cluster card now says **Flex**. The free tier (512 MB) is too small for the catalog.
+
+**When to move to M10.** Flex has fixed limits: 5 GB of data (including indexes), 500 reads and writes per second, 500 connections.
+Open Cluster0 > **Metrics**. Watch **Opscounter**, **Logical Size** and **Connections**.
+If they get close to those limits, or search feels slow at busy times, repeat the steps above and choose **M10**.
+
+### 2.2 Let the jobs reach the database
+
+1. Atlas > **Security** > **Database Access** > **Add New Database User**.
+2. Choose a password login. Give it **readWrite** on the database the catalog will use (or "Read and write to any database").
+3. Atlas > **Security** > **Network Access**. GitHub's machines have changing addresses. If the list only has fixed addresses, the jobs cannot connect. The usual fix is `0.0.0.0/0` (Allow access from anywhere), protected by the password.
+4. Atlas > **Clusters** > **Connect** > **Drivers**. Copy the connection string and put the user's password in place of the password placeholder.
+
+Keep this string private. Paste it only into GitHub's secret box. Never share it in chat.
+
+### 2.3 GitHub secrets
+
+In the GitHub repo: **Settings** > **Secrets and variables** > **Actions** > **Secrets** tab > **New repository secret**.
+
+| Name | Value | Needed? |
+|---|---|---|
+| `MONGODB_URL` | The connection string from 2.2. | Yes. Without it the import is only a dry run. |
+| `YOUTUBE_API_KEY` | A YouTube Data API key. | Optional. Only the requests job uses it. |
+
+Check: both names appear under **Repository secrets**. GitHub never shows the values again. That is normal.
+
+### 2.4 GitHub variables
+
+Same page, **Variables** tab > **New repository variable**.
+
+| Name | Value |
+|---|---|
+| `CATALOG_DB_NAME` | The database name the **Preview** website uses (its `DB_NAME` in Vercel). Start with Preview. |
+| `CATALOG_MAX_SONGS` | Optional cap on songs. Leave it unset for 1,000,000. |
+
+Do not leave `CATALOG_DB_NAME` empty. The jobs would then write to whatever database the connection string names.
+Both jobs fill only the database named here.
+
+### 2.5 When the jobs can run
+
+GitHub shows the **Run workflow** button only for workflows that are on the default branch (`main`).
+Scheduled runs also start only from `main`. So until PR #42 is merged:
+
+- **Catalog import** runs when a commit that changes one of these files is pushed to `feat/pr42-ytdlp-migration`:
+  `scripts/catalog/import.mjs`, `scripts/catalog/catalogBuild.mjs`, `scripts/catalog/youtubeLinks.mjs`, `.github/workflows/catalog-import.yml`.
+  Any later change to these files runs a full import again.
+- **Catalog requests** has no push trigger. It cannot run before the merge.
+
+Set the secrets and variables first. A run uses the values that exist when it starts.
+
+## 3. First import
+
+### 3.1 Start it
+
+- **Before the merge:** ask your coding agent to push a small change to one of the files in 2.5.
+- **After the merge:** **Actions** > **Catalog import** > **Run workflow** > branch `main` > **Run workflow**.
+
+### 3.2 How long it takes
+
+It downloads about 7 GB of MusicBrainz data, then about 2 GB more (derived tables and canonical data).
+Then it asks ListenBrainz for popularity, 1,000 songs per request.
+GitHub allows the job up to 340 minutes.
+To see progress, open the run > **Import** step. Lines like `popularity 300000/…` appear every 100,000 songs.
+
+### 3.3 Read the summary
+
+Open the finished run. The **Summary** page shows a table:
+
+| Row | What to check |
+|---|---|
+| Songs | Close to the cap, or lower if fewer songs have YouTube links. |
+| With album / length / genre / ListenBrainz listeners | How complete the song details are. |
+| Artists | Number of artists, and how many have a YouTube channel. |
+| Lists | Top songs, up to 30 genres, one per decade from the 1950s, and new releases. |
+| Written to the database | Must say **yes**. "no (dry run)" means nothing was saved (see section 6). |
+
+Below the table is the **Top 25**: `Artist - Title [video ID] listeners`.
+These should be famous songs. To check one, open `https://www.youtube.com/watch?v=<video ID>`.
+The full report (`catalog-import.json`) is in the **catalog-import** artifact at the bottom of the page.
+
+Then check the data: Atlas > **Data Explorer** > your database. You should see `catalogSongs`, `catalogArtists` and `catalogLists`.
+
+### 3.4 Check the search indexes
+
+The import creates two search indexes. Search on the website needs both.
+
+1. Atlas > **Search & Vector Search** (left menu, under Database).
+2. You should see `catalog_songs` (collection `catalogSongs`) and `catalog_artists` (collection `catalogArtists`) in your database.
+3. Wait until both show **Ready** (some screens say **Active**). **Building** means wait.
+
+If the **Import** log says `search index catalog_songs not set: …` (or `catalog_artists`), create them by hand:
+
+1. **Create Search Index**. Pick full-text search (not Vector Search) and **JSON Editor**.
+2. Index name `catalog_songs`, your database, collection `catalogSongs`. **Next**.
+3. Open `scripts/catalog/search-indexes.json`. Copy the value of `"definition"` for that index (the `{ "mappings": … }` block). Replace the editor text with it.
+4. **Create Search Index**. Repeat for `catalog_artists` on `catalogArtists`.
+
+Later imports update these indexes on their own.
+
+## 4. Turn it on
+
+### 4.1 Preview first
+
+1. Vercel > the project > **Settings** > **Environment Variables**.
+2. Check that `DB_NAME` for **Preview** is the same database as `CATALOG_DB_NAME`.
+3. Add `CATALOG_SOURCE` = `database`. Tick **Preview** only.
+4. **Deployments** > newest Preview of `feat/pr42-ytdlp-migration` > **⋯** > **Redeploy**. Variable changes only reach new deployments.
+
+### 4.2 Test on Preview
+
+Sign in on the Preview site and check each item:
+
+- **Search:** a well-known song and artist. Try one typo too. Under song results you should see "Can't find the song you want?". That line only shows when the catalog is on.
+- **Artist page:** open an artist. Top songs show. The picture is a song thumbnail.
+- **Radio:** start radio from a song. It mixes songs by the same artist and of the same genre.
+- **Lists:** home page cards, and `/youtube-playlist/top`, show songs.
+- **Library:** liked songs and playlists still show titles. Songs not in the catalog yet still show a title from YouTube's public oEmbed, which is not stored.
+- **Request button:** search for something missing and press **Request this song**. You should see "Requested. We will add … if we can find it." Each user can request 20 songs a day. Before the merge the request is saved but not answered (see 2.5).
+- **Broken video:** if a video was removed, the player shows "Trying another upload of …" and plays another video of the same song.
+
+### 4.3 Production
+
+Production runs this code only after PR #42 is merged to `main`.
+
+1. If Production's `DB_NAME` is a different database: set `CATALOG_DB_NAME` to it, run the import again (section 3), and check its summary and search indexes.
+2. Vercel: add `CATALOG_SOURCE` = `database` for **Production**.
+3. Redeploy the newest Production deployment. Repeat the tests from 4.2 on the live site.
+
+### 4.4 Roll back
+
+1. Vercel > **Environment Variables**: set `CATALOG_SOURCE` to `youtube`, or delete it, for that environment.
+2. Redeploy.
+
+Nothing is deleted. The catalog stays and the jobs keep running.
+YouTube mode needs the website's `YOUTUBE_API_KEY` in Vercel to search, as before.
+One exception: after the cleanup in 5.1, history and saved Jams show no titles in YouTube mode, because the titles are gone.
+
+## 5. After the switch
+
+### 5.1 Remove stored YouTube details (one time)
+
+`scripts/catalog/strip-stored-metadata.mjs` removes YouTube titles, channels and pictures that user data kept forever:
+
+- `userData` song history keeps only `id`, `source` and `playedAt`.
+- `jamRooms` saved queues and saved tracks keep only `id`, `queueEntryId` and `queueSource`.
+
+Run it only after **Production** runs with `CATALOG_SOURCE=database` and you are happy with it.
+If Preview and Production share a database, running it earlier strips titles that Production still shows.
+
+In the repo folder on your computer (run `npm ci` first if packages are not installed). Type the connection string only into your own terminal.
+
+```bash
+# macOS / Linux / Git Bash: dry run, only counts
+MONGODB_URL='<connection string>' DB_NAME='<database>' node scripts/catalog/strip-stored-metadata.mjs
+```
+
+```powershell
+# Windows PowerShell: dry run, only counts
+$env:MONGODB_URL='<connection string>'; $env:DB_NAME='<database>'
+node scripts/catalog/strip-stored-metadata.mjs
+```
+
+The dry run prints `userData: N to clean (dry run, add --apply)` and the same for `jamRooms`.
+If the numbers look right, run the same command with `--apply` at the end. It prints `cleaned N of M`.
+Running it again is safe: it then finds 0 to clean.
+
+### 5.2 What runs on its own (after the merge)
+
+**Catalog import** (Thursday and Sunday, 07:23 UTC, the day after MusicBrainz publishes a dump):
+
+- Adds and updates songs and artists. Rebuilds all lists.
+- Removes songs and artists the new data no longer has. Songs added through requests stay.
+- Keeps each song's "dead video" marks from the player. A song with a new video link can play again.
+
+**Catalog requests** (every day, 03:41 UTC):
+
+1. Takes up to 300 open requests, oldest first.
+2. Searches MusicBrainz first. A match must contain at least 80% of the request's words and have a YouTube link.
+3. If MusicBrainz has nothing, and `YOUTUBE_API_KEY` is set, it uses the official YouTube search: at most 80 searches a night.
+4. Each request ends as **added** or **not-found**. Without a key, or when the YouTube quota is used up, it stays open for the next night.
+
+**The 30-day refresh** (same job): songs found through the YouTube API are checked again after 25 days.
+If YouTube still has the video and it can be embedded, its title, artist and length are refreshed. If not, the song is deleted and its request becomes not-found.
+If YouTube cannot be reached, it tries again the next night. Without `YOUTUBE_API_KEY` these songs are deleted at 25 days.
+
+### 5.3 What to watch
+
+- **Actions** tab: any red run of **Catalog import** or **Catalog requests**.
+- The import **Summary** each Thursday and Sunday: the song count should stay steady, and the "removed" numbers small.
+- The import log line `kept N stale catalogSongs: run has X, database had Y` (or `catalogArtists`). This is the safety guard: the run found over 10% fewer than the database has, so it removed nothing. The old songs stay. If it repeats, see section 6.
+- "Popularity stopped early" in the summary, and `not written: popularity is incomplete` in the log. The run fails and writes **nothing**. The database keeps the last good catalog.
+- The requests log ends with a line like `{"added":3,"notFound":1,"waiting":0,"refreshed":0,"removed":0}`.
+- Atlas metrics against the Flex limits (2.1).
+
+## 6. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Summary says "Written to the database: no (dry run)", no popularity message | `MONGODB_URL` secret missing or misnamed | Add it (2.3), run the import again. |
+| Run is red; summary says "Popularity stopped early" | ListenBrainz failed. Nothing was written. | Wait, then **Re-run jobs** on that run. |
+| Log: `kept N stale catalogSongs …` | Over 10% fewer songs than last time: a bad dump, or you lowered `CATALOG_MAX_SONGS` | Bad dump: wait for the next run. Lower cap on purpose: one run needs `CATALOG_ALLOW_SHRINK=1`. The workflow does not pass it today; ask your coding agent. |
+| Import fails while connecting to MongoDB | Network Access blocks GitHub, or wrong user or password | Check 2.2, update the secret, run again. |
+| Log: `search index … not set` | The import could not create the index | Create it in Atlas from `search-indexes.json` (3.4). |
+| Site search shows no songs | Index missing or not **Ready**, or Vercel `DB_NAME` is not `CATALOG_DB_NAME` | Check 3.4 and 4.1. Search results are cached up to 15 minutes. |
+| Site still looks like YouTube mode (no "Can't find the song you want?") | Not redeployed, wrong environment ticked, or value not exactly `database` | Fix the variable, redeploy. |
+| No **Run workflow** button | The workflow is not on `main` yet | Push a change to an import file (2.5), or merge. |
+| Requests stay open for days | Requests job not running yet (before merge), no `YOUTUBE_API_KEY`, or quota used up | Check **Actions** > **Catalog requests** and its last log line. |
+| A song never plays and has no other video | All its videos are dead; it is hidden from search, artist pages and radio | Nothing to do. It comes back if MusicBrainz adds a new link. |
+| History or saved Jams show no titles | Cleanup (5.1) ran and the site is in YouTube mode | Set `CATALOG_SOURCE=database` again and redeploy. |
+| Atlas metrics near Flex limits, or slow search | Flex limits reached | Move to M10 (2.1). |
+
+**Still stuck?** Post the link to the failed run, or the exact message, in PR #42 and ask your coding agent.

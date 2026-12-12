@@ -83,4 +83,7 @@ assert.deepEqual(snapshot().providerErrors, []);
 frames = [];
 assert.equal(snapshot().youtube.position, null, "Destroyed decks must not leave stale evidence of playback");
 
+await window.fetch("/api/catalog/alternates?id=qa000000001");
+assert.deepEqual(snapshot().network.at(-1), { route: "/api/catalog/alternates", status: 200 }, "Catalog recovery lookups are recorded by route only, never with the video ID");
+
 console.log("PASS: actual live probe isolates active, preload, outgoing, unrelated and destroyed iframe state/error evidence; no live playback is simulated or claimed");

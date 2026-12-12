@@ -8,6 +8,7 @@ export const uuidList = (value) => String(value || "").match(UUID) || [];
 
 /** One CSV record as PostgreSQL COPY writes it: commas, "quoted" fields, "" for a quote. */
 export function parseCsvRecord(text) {
+  if (!text.includes('"')) return text.split(",");
   const fields = [];
   let field = "";
   let quoted = false;
@@ -29,23 +30,38 @@ export function parseCsvRecord(text) {
   return fields;
 }
 
-/** CSV records from lines; a quoted field may run over several lines. Yields objects keyed by the header row. */
-export async function* csvObjects(lines, fallbackHeader) {
+const oddQuotes = (text) => {
+  let count = 0;
+  for (let i = text.indexOf('"'); i !== -1; i = text.indexOf('"', i + 1)) count += 1;
+  return count % 2 === 1;
+};
+
+/** Feed CSV lines one by one; returns an object keyed by the header row once a record is complete, else null. */
+export function csvReader(fallbackHeader) {
   let header = null;
   let pending = "";
-  for await (const line of lines) {
+  return (line) => {
     pending = pending ? `${pending}\n${line}` : line;
-    if ((pending.match(/"/g) || []).length % 2) continue;
+    if (oddQuotes(pending)) return null; // a quoted field runs on to the next line
     const record = pending ? parseCsvRecord(pending) : null;
     pending = "";
-    if (!record) continue;
+    if (!record) return null;
     if (!header) {
       // A header row names columns; a data row starts with an ID or MBID.
       const named = record.every((name) => /^[a-z_]+$/.test(name));
       header = named ? record : fallbackHeader;
-      if (named) continue;
+      if (named) return null;
     }
-    yield Object.fromEntries(header.map((name, index) => [name, record[index] ?? ""]));
+    return Object.fromEntries(header.map((name, index) => [name, record[index] ?? ""]));
+  };
+}
+
+/** CSV records from lines (sync or async iterable), as objects keyed by the header row. */
+export async function* csvObjects(lines, fallbackHeader) {
+  const read = csvReader(fallbackHeader);
+  for await (const line of lines) {
+    const row = read(line);
+    if (row) yield row;
   }
 }
 
@@ -106,7 +122,8 @@ export function buildLists(songs, { year = new Date().getUTCFullYear(), size = 2
     const slug = listSlug(genre);
     if (!slug || usedSlugs.has(slug)) continue;
     usedSlugs.add(slug);
-    lists.push({ _id: `genre:${slug}`, title: genre, kind: "genre", songs: pick(songs, (song) => song.genres?.includes(genre), size) });
+    const title = genre.replace(/(^|[\s/&-])(\p{L})/gu, (_, gap, letter) => gap + letter.toUpperCase()); // "hip hop" -> "Hip Hop"
+    lists.push({ _id: `genre:${slug}`, title, kind: "genre", songs: pick(songs, (song) => song.genres?.includes(genre), size) });
   }
 
   for (let decade = 1950; decade <= year; decade += 10) {

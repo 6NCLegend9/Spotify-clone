@@ -5,8 +5,7 @@
 // Usage: node scripts/catalog/import.mjs <mbdump dir> <mbdump-derived dir> <canonical dir>
 // Without MONGODB_URL it only writes catalog-import.json (a dry run with counts and samples).
 import { createReadStream, readFileSync, writeFileSync } from "node:fs";
-import { createInterface } from "node:readline";
-import { assignVideos, buildLists, csvObjects, uuidList, videoRank } from "./catalogBuild.mjs";
+import { assignVideos, buildLists, csvReader, uuidList, videoRank } from "./catalogBuild.mjs";
 import { dumpRow, youtubeChannel, youtubeVideoId } from "./youtubeLinks.mjs";
 
 const [core, derived, canonical] = process.argv.slice(2);
@@ -16,123 +15,180 @@ const VIDEO_ATTRIBUTE_GID = "112054d5-e706-4dd8-99ea-09aabee36cd6";
 const USER_AGENT = "HeyKasa-catalog-import/1.0 (https://github.com/6NCLegend9/Spotify-clone)";
 const runStart = new Date();
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-const lines = (file) => createInterface({ input: createReadStream(file), crlfDelay: Infinity });
-async function* rows(dir, table) {
-  for await (const line of lines(`${dir}/${table}`)) if (line) yield dumpRow(line);
+// Lines decoded one at a time from a Buffer: a kept field then holds only its own line, not the
+// 64 KB block readline would have sliced it from (that kept the whole dump in memory).
+async function* lineBatches(file) {
+  let rest = null;
+  for await (const chunk of createReadStream(file, { highWaterMark: 1 << 20 })) {
+    const buffer = rest ? Buffer.concat([rest, chunk]) : chunk;
+    const batch = [];
+    let start = 0;
+    for (let end = buffer.indexOf(10, start); end !== -1; end = buffer.indexOf(10, start)) {
+      batch.push(buffer.toString("utf8", start, end > start && buffer[end - 1] === 13 ? end - 1 : end));
+      start = end + 1;
+    }
+    rest = start < buffer.length ? Buffer.from(buffer.subarray(start)) : null;
+    yield batch;
+  }
+  if (rest?.length) yield [rest.toString("utf8")];
 }
-const clip = (value, max) => String(value || "").trim().slice(0, max);
-
-// --- MusicBrainz links (same tables as coverage.mjs) ---
-const recordingTypes = new Map();
-const artistYoutubeTypes = new Set();
-for await (const [id, , , , type0, type1, name] of rows(core, "link_type")) {
-  if (type0 === "recording" && type1 === "url" && (name === "free streaming" || name === "streaming")) recordingTypes.set(id, name);
-  if (type0 === "artist" && type1 === "url" && /youtube/i.test(name)) artistYoutubeTypes.add(id);
+async function eachRow(dir, table, visit) {
+  for await (const batch of lineBatches(`${dir}/${table}`)) for (const line of batch) if (line) visit(dumpRow(line));
 }
-let videoAttributeId = null;
-for await (const [id, , , , gid] of rows(core, "link_attribute_type")) if (gid === VIDEO_ATTRIBUTE_GID) videoAttributeId = id;
-const linkType = new Map();
-// link: id link_type begin(3) end(3) attribute_count created ended; an ended link no longer holds.
-for await (const [id, type, , , , , , , , , ended] of rows(core, "link")) {
-  if (ended !== "t" && (recordingTypes.has(type) || artistYoutubeTypes.has(type))) linkType.set(id, type);
-}
-const videoLinks = new Set();
-for await (const [link, attribute] of rows(core, "link_attribute")) if (attribute === videoAttributeId && linkType.has(link)) videoLinks.add(link);
-const urlVideo = new Map();
-const urlChannel = new Map();
-for await (const [id, , url] of rows(core, "url")) {
-  const videoId = youtubeVideoId(url);
-  if (videoId) urlVideo.set(id, videoId);
-  else {
-    const channelId = youtubeChannel(url)?.channelId;
-    if (channelId) urlChannel.set(id, channelId);
+async function eachCsv(file, header, visit) {
+  const read = csvReader(header);
+  for await (const batch of lineBatches(file)) {
+    for (const line of batch) {
+      const row = read(line);
+      if (row) visit(row);
+    }
   }
 }
-const recordingVideos = new Map(); // recording id -> Map(videoId -> rank)
-for await (const [, link, recording, url] of rows(core, "l_recording_url")) {
-  const type = linkType.get(link);
-  const videoId = urlVideo.get(url);
-  if (!videoId || !recordingTypes.has(type)) continue;
-  const rank = videoRank({ free: recordingTypes.get(type) === "free streaming", video: videoLinks.has(link) });
+const int = Number; // MusicBrainz row ids as numbers: far smaller map keys than strings
+const clip = (value, max) => String(value || "").trim().slice(0, max);
+
+// --- Link types ---
+const recordingTypes = new Map(); // link_type id -> "free streaming" | "streaming"
+const artistYoutubeTypes = new Set();
+await eachRow(core, "link_type", ([id, , , , type0, type1, name]) => {
+  if (type0 === "recording" && type1 === "url" && (name === "free streaming" || name === "streaming")) recordingTypes.set(int(id), name);
+  if (type0 === "artist" && type1 === "url" && /youtube/i.test(name)) artistYoutubeTypes.add(int(id));
+});
+let videoAttributeId = null;
+await eachRow(core, "link_attribute_type", ([id, , , , gid]) => { if (gid === VIDEO_ATTRIBUTE_GID) videoAttributeId = int(id); });
+
+// --- YouTube URLs first, so only links to them are kept ---
+const urlVideo = new Map(); // url id -> video id
+const urlChannel = new Map(); // url id -> UC channel id
+await eachRow(core, "url", ([id, , url]) => {
+  const videoId = youtubeVideoId(url);
+  if (videoId) urlVideo.set(int(id), videoId);
+  else {
+    const channelId = youtubeChannel(url)?.channelId;
+    if (channelId) urlChannel.set(int(id), channelId);
+  }
+});
+log(`YouTube video URLs: ${urlVideo.size}, channel URLs: ${urlChannel.size}`);
+const neededLinks = new Set();
+const recordingRows = []; // [link, recording, video id]
+await eachRow(core, "l_recording_url", ([, link, recording, url]) => {
+  const videoId = urlVideo.get(int(url));
+  if (!videoId) return;
+  recordingRows.push([int(link), int(recording), videoId]);
+  neededLinks.add(int(link));
+});
+urlVideo.clear();
+const artistRows = []; // [link, artist, channel id]
+await eachRow(core, "l_artist_url", ([, link, artist, url]) => {
+  const channelId = urlChannel.get(int(url));
+  if (!channelId) return;
+  artistRows.push([int(link), int(artist), channelId]);
+  neededLinks.add(int(link));
+});
+urlChannel.clear();
+// link: id link_type begin(3) end(3) attribute_count created ended; an ended link no longer holds.
+const linkType = new Map();
+await eachRow(core, "link", ([id, type, , , , , , , , , ended]) => {
+  const key = int(id);
+  if (ended !== "t" && neededLinks.has(key)) linkType.set(key, int(type));
+});
+neededLinks.clear();
+const videoLinks = new Set();
+await eachRow(core, "link_attribute", ([link, attribute]) => {
+  if (int(attribute) === videoAttributeId && linkType.has(int(link))) videoLinks.add(int(link));
+});
+
+const recordingVideos = new Map(); // recording id -> Map(video id -> rank)
+for (const [link, recording, videoId] of recordingRows) {
+  const type = recordingTypes.get(linkType.get(link));
+  if (!type) continue;
+  const rank = videoRank({ free: type === "free streaming", video: videoLinks.has(link) });
   const videos = recordingVideos.get(recording) || new Map();
   videos.set(videoId, Math.min(rank, videos.get(videoId) ?? rank));
   recordingVideos.set(recording, videos);
 }
-urlVideo.clear();
+recordingRows.length = 0;
 log(`recordings with a YouTube link: ${recordingVideos.size}`);
 
 // --- Recordings, credits, artists ---
 const recordings = new Map(); // gid -> { name, credit, length, video, videos }
 const credits = new Set();
-for await (const [id, gid, name, credit, length, , , , video] of rows(core, "recording")) {
-  const videos = recordingVideos.get(id);
-  if (!videos) continue;
-  recordings.set(gid, { name, credit, length: Number(length) || 0, video: video === "t", videos });
-  credits.add(credit);
-}
+await eachRow(core, "recording", ([id, gid, name, credit, length, , , , video]) => {
+  const videos = recordingVideos.get(int(id));
+  if (!videos) return;
+  recordings.set(gid, { name, credit: int(credit), length: Number(length) || 0, video: video === "t", videos });
+  credits.add(int(credit));
+});
 recordingVideos.clear();
 const creditArtists = new Map(); // credit -> [{ artist, name, position }]
 const artistIds = new Set();
-for await (const [credit, position, artist, name] of rows(core, "artist_credit_name")) {
-  if (!credits.has(credit)) continue;
-  const list = creditArtists.get(credit) || [];
-  list.push({ artist, name, position: Number(position) });
-  creditArtists.set(credit, list);
-  artistIds.add(artist);
-}
+await eachRow(core, "artist_credit_name", ([credit, position, artist, name]) => {
+  if (!credits.has(int(credit))) return;
+  const list = creditArtists.get(int(credit)) || [];
+  list.push({ artist: int(artist), name, position: Number(position) });
+  creditArtists.set(int(credit), list);
+  artistIds.add(int(artist));
+});
+credits.clear();
 for (const list of creditArtists.values()) list.sort((a, b) => a.position - b.position);
 const artists = new Map(); // artist id -> { gid, name, aliases, channelId, genres }
-for await (const [id, gid, name] of rows(core, "artist")) if (artistIds.has(id)) artists.set(id, { gid, name, aliases: new Set(), channelId: "", genres: [] });
-for await (const [, artist, name] of rows(core, "artist_alias")) {
-  const entry = artists.get(artist);
+await eachRow(core, "artist", ([id, gid, name]) => {
+  if (artistIds.has(int(id))) artists.set(int(id), { gid, name, aliases: new Set(), channelId: "", genres: [] });
+});
+artistIds.clear();
+await eachRow(core, "artist_alias", ([, artist, name]) => {
+  const entry = artists.get(int(artist));
   if (entry && name !== entry.name && entry.aliases.size < 10) entry.aliases.add(name);
-}
-for await (const [, link, artist, url] of rows(core, "l_artist_url")) {
+});
+for (const [link, artist, channelId] of artistRows) {
   const entry = artists.get(artist);
-  const channelId = urlChannel.get(url);
-  if (entry && channelId && !entry.channelId && artistYoutubeTypes.has(linkType.get(link))) entry.channelId = channelId;
+  if (entry && !entry.channelId && artistYoutubeTypes.has(linkType.get(link))) entry.channelId = channelId;
 }
-urlChannel.clear();
+artistRows.length = 0;
+linkType.clear();
 
 // --- Genres: artist tags that MusicBrainz lists as genres ---
 const genreNames = new Set();
-for await (const [, , name] of rows(core, "genre")) genreNames.add(name);
+await eachRow(core, "genre", ([, , name]) => genreNames.add(name));
 const genreTags = new Map();
-for await (const [id, name] of rows(derived, "tag")) if (genreNames.has(name)) genreTags.set(id, name);
+await eachRow(derived, "tag", ([id, name]) => { if (genreNames.has(name)) genreTags.set(int(id), name); });
 const artistGenres = new Map(); // artist id -> [[genre, count]]
-for await (const [artist, tag, count] of rows(derived, "artist_tag")) {
-  const genre = genreTags.get(tag);
-  if (!genre || !artists.has(artist) || Number(count) <= 0) continue;
-  const list = artistGenres.get(artist) || [];
+await eachRow(derived, "artist_tag", ([artist, tag, count]) => {
+  const genre = genreTags.get(int(tag));
+  if (!genre || !artists.has(int(artist)) || Number(count) <= 0) return;
+  const list = artistGenres.get(int(artist)) || [];
   list.push([genre, Number(count)]);
-  artistGenres.set(artist, list);
-}
+  artistGenres.set(int(artist), list);
+});
 for (const [artist, list] of artistGenres) artists.get(artist).genres = list.sort((a, b) => b[1] - a[1]).slice(0, 3).map(([genre]) => genre);
+artistGenres.clear();
 log(`artists: ${artists.size}, genres: ${genreTags.size}`);
 
 // --- Canonical data: duplicate recordings become one song; album and year ---
 const canonicalOf = new Map();
-for await (const row of csvObjects(lines(`${canonical}/canonical_recording_redirect.csv`), ["recording_mbid", "canonical_recording_mbid", "canonical_release_mbid"])) {
+await eachCsv(`${canonical}/canonical_recording_redirect.csv`, ["recording_mbid", "canonical_recording_mbid", "canonical_release_mbid"], (row) => {
   if (recordings.has(row.recording_mbid)) canonicalOf.set(row.recording_mbid, row.canonical_recording_mbid);
-}
+});
 const groups = new Map(); // canonical gid -> { mbid, recording, videos }
 for (const [gid, recording] of recordings) {
   const key = canonicalOf.get(gid) || gid;
   const group = groups.get(key) || { mbid: key, recording: null, videos: new Map(), popularity: 0, listens: 0 };
   if (!group.recording || gid === key) group.recording = recording;
   for (const [id, rank] of recording.videos) group.videos.set(id, Math.min(rank, group.videos.get(id) ?? rank));
+  recording.videos = null;
   groups.set(key, group);
 }
 canonicalOf.clear();
+recordings.clear();
 const albums = new Map();
 const canonicalHeader = ["id", "artist_credit_id", "artist_mbids", "artist_credit_name", "release_mbid", "release_name", "recording_mbid", "recording_name", "combined_lookup", "score", "year"];
-for await (const row of csvObjects(lines(`${canonical}/canonical_musicbrainz_data.csv`), canonicalHeader)) {
-  if (!groups.has(row.recording_mbid) || albums.has(row.recording_mbid)) continue;
+await eachCsv(`${canonical}/canonical_musicbrainz_data.csv`, canonicalHeader, (row) => {
+  if (!groups.has(row.recording_mbid) || albums.has(row.recording_mbid)) return;
   const title = clip(row.release_name, 300);
   const [mbid] = uuidList(row.release_mbid);
   const year = Number(row.year);
   if (title) albums.set(row.recording_mbid, { title, ...(mbid ? { mbid } : {}), ...(year >= 1800 && year <= 2200 ? { year } : {}) });
-}
+});
 log(`songs after merging duplicates: ${groups.size}, with album: ${albums.size}`);
 
 // --- Popularity from ListenBrainz, 1000 recordings per request ---
@@ -181,6 +237,16 @@ try {
   log(`popularity stopped: ${popularityError}`);
 }
 
+// How many songs reach each listener count: what the owner sizes the catalog by.
+const listenerCounts = { atLeast1: 0, atLeast10: 0, atLeast100: 0, atLeast1000: 0 };
+for (const { popularity } of groups.values()) {
+  if (popularity >= 1) listenerCounts.atLeast1 += 1;
+  if (popularity >= 10) listenerCounts.atLeast10 += 1;
+  if (popularity >= 100) listenerCounts.atLeast100 += 1;
+  if (popularity >= 1000) listenerCounts.atLeast1000 += 1;
+}
+const candidates = groups.size;
+
 // --- Songs: each keeps its own videos, most popular first, capped ---
 const songs = assignVideos([...groups.values()]).slice(0, MAX_SONGS).map((group) => {
   const { recording } = group;
@@ -225,6 +291,8 @@ log(`songs: ${songs.length}, artists: ${artistDocs.size}, lists: ${lists.length}
 const report = {
   dump: process.env.MB_DUMP || "",
   canonical: process.env.MB_CANONICAL || "",
+  candidates,
+  listenerCounts,
   songs: songs.length,
   withAlbum: songs.filter((song) => song.album).length,
   withLength: songs.filter((song) => song.durationSec).length,
@@ -309,14 +377,17 @@ console.log(`## Song catalog import (MusicBrainz ${report.dump}, canonical ${rep
 
 | What | Count |
 |---|---|
-| Songs | **${n(report.songs)}** (cap ${n(MAX_SONGS)}) |
+| Songs with a YouTube video, duplicates merged | ${n(report.candidates)} |
+| ...with 1+ / 10+ / 100+ / 1,000+ ListenBrainz listeners | ${n(listenerCounts.atLeast1)} / ${n(listenerCounts.atLeast10)} / ${n(listenerCounts.atLeast100)} / ${n(listenerCounts.atLeast1000)} |
+| Songs kept | **${n(report.songs)}** (cap ${n(MAX_SONGS)}) |
 | With album | ${n(report.withAlbum)} |
 | With length | ${n(report.withLength)} |
 | With genre | ${n(report.withGenre)} |
 | With ListenBrainz listeners | ${n(report.withListeners)} |
 | Artists | ${n(report.artists)} (${n(report.artistsWithChannel)} with a YouTube channel) |
 | Lists | ${lists.length} |
-| Written to the database | ${report.written ? `yes (removed ${report.removedSongs} songs, ${report.removedArtists} artists)` : "no (dry run)"} |
+| Written to the database | ${report.written ? `yes (removed ${report.removedSongs} songs, ${report.removedArtists} artists)` : popularityError && process.env.MONGODB_URL ? "no: popularity incomplete" : "no (dry run)"} |
+${report.searchIndexError ? `| Search index error | ${report.searchIndexError} |\n` : ""}
 ${popularityError ? `\nPopularity stopped early: ${popularityError}\n` : ""}
 **Top 25:**
 

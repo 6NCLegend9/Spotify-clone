@@ -1026,7 +1026,7 @@ function YouTubePlayer() {
     if (isPlayingRef.current) outgoing?.playVideo?.();
   };
 
-  const resolveAlternateUpload = async (failedTrack, rejectedIds) => {
+  const resolveAlternateUpload = async (failedTrack, rejectedIds, { catalogOnly = false } = {}) => {
     const query = alternateSearchQuery(failedTrack);
     const rejected = rejectedIds || alternateAttemptRef.current.rejectedIds;
     if (failedTrack?.id) rejected.add(failedTrack.id);
@@ -1039,7 +1039,7 @@ function YouTubePlayer() {
       const sameSong = (Array.isArray(own?.tracks) ? own.tracks : [])
         .map((item) => decodeTrackFields(item))
         .find((item) => item?.id && !rejected.has(item.id));
-      if (sameSong) return sameSong;
+      if (sameSong || catalogOnly) return sameSong || null;
       const data = await requestJson(
         buildYoutubeSearchUrl({ type: "video", q: query }, "queue"),
         {
@@ -1112,7 +1112,35 @@ function YouTubePlayer() {
         alternateAttempts: alternateState.attempts,
       });
 
+      const swapTo = (alternate) => {
+        if (!alternate?.id || !isTrackAllowed(alternate, store.getState().settings.explicitContent)) return false;
+        alternateState.rejectedIds.add(alternate.id);
+        toast(`Trying another upload of “${current.title || "this song"}”.`);
+        setPlayerError(null);
+        sameIdRetryRef.current = {
+          identity: recoveryScope.identity,
+          videoId: alternate.id,
+          attempts: 0,
+        };
+        markExpectPlaying();
+        dispatch(replaceCurrentYoutubeTrack(alternate));
+        return true;
+      };
+
+      const unplayable = [100, 101, 150].includes(Number(code));
+      if (unplayable) {
+        // Removed, private or not embeddable: the catalog checks with YouTube before marking it dead.
+        void requestJson("/api/catalog/broken", { method: "POST", body: { id: current.id } }).catch(() => {});
+      }
+
       if (policy.action === "fatalUI") {
+        // Another catalog video of the same song is a safe swap; a YouTube search result is not.
+        if (unplayable) {
+          alternateState.rejectedIds.add(current.id);
+          const alternate = await resolveAlternateUpload(current, alternateState.rejectedIds, { catalogOnly: true });
+          if (!isCurrent() || !youtubeRecoveryScopeMatches(recoveryScope, videoRef.current)) return;
+          if (swapTo(alternate)) return;
+        }
         getActivePlayer()?.pauseVideo?.();
         stopWithError(policy.error);
         return;
@@ -1142,25 +1170,9 @@ function YouTubePlayer() {
       if (policy.action === "tryAlternate") {
         alternateState.attempts += 1;
         alternateState.rejectedIds.add(current.id);
-        // Removed, private or not embeddable: the catalog checks with YouTube before marking it.
-        if ([100, 101, 150].includes(Number(code))) {
-          void requestJson("/api/catalog/broken", { method: "POST", body: { id: current.id } }).catch(() => {});
-        }
         const alternate = await resolveAlternateUpload(current, alternateState.rejectedIds);
         if (!isCurrent() || !youtubeRecoveryScopeMatches(recoveryScope, videoRef.current)) return;
-        if (alternate?.id && isTrackAllowed(alternate, store.getState().settings.explicitContent)) {
-          alternateState.rejectedIds.add(alternate.id);
-          toast(`Trying another upload of “${current.title || "this song"}”.`);
-          setPlayerError(null);
-          sameIdRetryRef.current = {
-            identity: recoveryScope.identity,
-            videoId: alternate.id,
-            attempts: 0,
-          };
-          markExpectPlaying();
-          dispatch(replaceCurrentYoutubeTrack(alternate));
-          return;
-        }
+        if (swapTo(alternate)) return;
       }
 
       // A failed recovery must preserve the user's selected song. Advancing to
