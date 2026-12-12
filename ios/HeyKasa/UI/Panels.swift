@@ -87,7 +87,7 @@ private struct AccountSettings: View {
             Button(store.busy ? "Signing out…" : "Sign out") { Task { await store.logout() } }
                 .buttonStyle(.bordered).disabled(store.busy)
         } else {
-            Text("Sign in for your HeyKasa playlists and likes. Guest playlists stay on this iPhone.")
+            Text("Sign in for HeyKasa streaming, playlists and likes. Guest playlists stay on this iPhone.")
                 .foregroundStyle(Color.muted)
             Button("Log in") { store.panel = .login }.buttonStyle(Primary())
         }
@@ -100,6 +100,11 @@ private struct AccountSettings: View {
                 .font(.kasa(14)).foregroundStyle(Color.muted)
         }
         if player.song != nil {
+            if let source = player.delivery, player.failure == nil {
+                Label(source == .hosted ? "Streaming from HeyKasa" : "Streaming from your PC",
+                      systemImage: source == .hosted ? "cloud" : "desktopcomputer")
+                    .font(.kasa(14)).foregroundStyle(Color.lagoon)
+            }
             Button { store.panel = .queue } label: { Label("Play queue", systemImage: "list.bullet").panelTarget() }
             Button { store.panel = .sleep } label: { Label("Sleep timer", systemImage: "moon.zzz").panelTarget() }
         }

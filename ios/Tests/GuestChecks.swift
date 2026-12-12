@@ -28,6 +28,7 @@
     static func importAudio(_ url: URL) async throws -> Track { throw KasaError.unavailable }
   }
   class Playback {
+    init(api: Service) {}
     var queue = PlaybackQueue()
     var didStart: ((Track) -> Void)?
     var position = 0.0

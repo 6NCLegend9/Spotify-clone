@@ -16,6 +16,12 @@ final class Playback: ObservableObject {
     @Published private(set) var duration: Double = 0
     @Published private(set) var failure: String?
     @Published private(set) var sleepUntil: Date?
+    enum Delivery { case hosted, pc }
+    @Published private(set) var delivery: Delivery?
+    private let api: MediaAPI
+    private var resolver: StreamResolver?
+    private var resolution: Task<Void, Never>?
+    private var pendingSeek: UUID?
     private var itemToken = UUID()
     var song: Track? { queue.current?.track }
     var didStart: ((Track) -> Void)?
@@ -34,7 +40,8 @@ final class Playback: ObservableObject {
     private var remoteTokens: [(MPRemoteCommand, Any)] = []
     private var artwork: MPMediaItemArtwork?
 
-    init() {
+    init(api: MediaAPI) {
+        self.api = api
         engine.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
         observer = engine.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
                                                   queue: .main) { [weak self] _ in
@@ -151,8 +158,9 @@ final class Playback: ObservableObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    private func teardown() {
+    private func detachItem() {
         itemToken = UUID()
+        pendingSeek = nil
         engine.pause()
         itemState = nil
         if let ended { NotificationCenter.default.removeObserver(ended) }
@@ -161,6 +169,16 @@ final class Playback: ObservableObject {
         failedToEnd = nil
         engine.replaceCurrentItem(with: nil)
         startup?.cancel()
+        startup = nil
+    }
+
+    private func teardown() {
+        resolution?.cancel()
+        resolution = nil
+        resolver?.cancel()
+        resolver = nil
+        delivery = nil
+        detachItem()
         failure = nil
         recorded = false
         wantsPlay = false
@@ -178,28 +196,54 @@ final class Playback: ObservableObject {
         guard let track = song else { return }
         duration = track.duration
         position = start
-        let url: URL
-        if track.source == .youtube {
-            let origin = Bundle.main.object(forInfoDictionaryKey: "HeyKasaMediaOrigin") as? String
-            guard let stream = track.streamURL(origin: origin) else {
-                fail("The private player is not configured for this song.")
-                return
-            }
-            url = stream
-        } else {
+        installCommands()
+        wantsPlay = autoplay
+        loading = autoplay
+        if track.source == .imported {
             guard let file = track.mediaURL, FileManager.default.fileExists(atPath: file.path) else {
                 fail("This file is missing. Import it again from Files.")
                 return
             }
-            url = file
+            if let image = track.localImage {
+                artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            }
+            attach(file)
+            return
         }
+
+        let origin = Bundle.main.object(forInfoDictionaryKey: "HeyKasaMediaOrigin") as? String
+        let route = StreamResolver(api: api, track: track, pcOrigin: origin)
+        resolver = route
+        resolution = Task { [weak self] in
+            do {
+                let source = try await route.resolve()
+                guard let self, !Task.isCancelled, self.resolver === route else { return }
+                self.resolution = nil
+                self.attachStream(source)
+            } catch {
+                guard let self, !Task.isCancelled, self.resolver === route else { return }
+                self.resolution = nil
+                self.fail(self.playbackError)
+            }
+        }
+    }
+
+    private func attachStream(_ source: StreamResolver.Source) {
+        switch source {
+        case .hosted: delivery = .hosted
+        case .pc: delivery = .pc
+        }
+        attach(source.url)
+    }
+
+    private func attach(_ url: URL) {
         let item = AVPlayerItem(url: url)
-        if track.source == .youtube { item.preferredForwardBufferDuration = 10 }
+        if delivery != nil { item.preferredForwardBufferDuration = 10 }
         let nonce = itemToken
         itemState = item.observe(\.status, options: [.new]) { [weak self] _, _ in
             Task { @MainActor in
                 guard let self, self.itemToken == nonce, let current = self.engine.currentItem else { return }
-                if current.status == .failed { self.fail(self.playbackError) }
+                if current.status == .failed { self.deliveryFailed(); return }
                 if current.duration.seconds.isFinite { self.duration = current.duration.seconds }
             }
         }
@@ -214,31 +258,49 @@ final class Playback: ObservableObject {
                                                               object: item, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self, self.itemToken == nonce else { return }
-                self.fail(self.playbackError)
+                self.deliveryFailed()
             }
         }
         engine.replaceCurrentItem(with: item)
-        if start > 0 { seek(start) }
-        if let image = track.localImage {
-            artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        if position > 0 { seek(position) }
+        if wantsPlay { startEngine() }
+        else { nowPlaying() }
+    }
+
+    private func deliveryFailed() {
+        guard failure == nil else { return }
+        guard delivery == .hosted, let backup = resolver?.fallback() else {
+            fail(playbackError)
+            return
         }
-        installCommands()
-        if autoplay { play() }
+        // Only the item changes. Keep queue identity, time, pause intent, the
+        // expanded/mini layout and the existing play-history entry.
+        if pendingSeek == nil, let time = engine.currentItem?.currentTime().seconds,
+           time.isFinite, time > 0 { position = time }
+        detachItem()
+        playing = false
+        loading = wantsPlay
+        attachStream(backup)
     }
 
     func toggle() { if playing || loading { pause() } else { play() } }
 
     func play() {
-        guard let song else { return }
+        guard song != nil else { return }
         shouldResume = false
-        if failure != nil || (position > 0 && duration > 0 && position >= duration - 0.15) { prepare(); return }
+        let ended = position > 0 && duration > 0 && position >= duration - 0.15
+        if failure != nil || ended { prepare(from: ended ? 0 : position); return }
+        wantsPlay = true
+        loading = true
+        if resolution == nil { startEngine() }
+    }
+
+    private func startEngine() {
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, policy: .longFormAudio, options: [])
             try session.setActive(true)
-            wantsPlay = true
-            loading = true
-            if song.source == .youtube { armTimeout() }
+            if delivery != nil { armTimeout() }
             engine.play()
             observePlayback()
         } catch { fail("Audio output is unavailable. Try again.") }
@@ -246,6 +308,7 @@ final class Playback: ObservableObject {
 
     func pause() {
         startup?.cancel()
+        startup = nil
         shouldResume = false
         wantsPlay = false
         engine.pause()
@@ -257,23 +320,36 @@ final class Playback: ObservableObject {
     func seek(_ value: Double) {
         guard value.isFinite else { return }
         position = min(max(0, value), max(0, duration))
-        engine.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+        // When resolving, attach() applies the latest seek to the eventual item.
+        if engine.currentItem != nil {
+            let id = UUID()
+            pendingSeek = id
+            engine.seek(to: CMTime(seconds: position, preferredTimescale: 600)) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.pendingSeek == id else { return }
+                    self.pendingSeek = nil
+                }
+            }
+        }
         nowPlaying()
     }
 
     private func tick() {
         guard let item = engine.currentItem else { return }
         if item.duration.seconds.isFinite { duration = item.duration.seconds }
-        if item.currentTime().seconds.isFinite { position = max(0, item.currentTime().seconds) }
-        if item.status == .failed && failure == nil { fail(playbackError) }
+        if item.status == .failed { deliveryFailed(); return }
+        if pendingSeek == nil, item.status == .readyToPlay, item.currentTime().seconds.isFinite {
+            position = max(0, item.currentTime().seconds)
+        }
     }
 
     private func observePlayback() {
         guard engine.currentItem != nil else { return }
-        playing = engine.timeControlStatus == .playing
+        playing = wantsPlay && engine.timeControlStatus == .playing
         loading = wantsPlay && !playing && failure == nil
         if playing {
             startup?.cancel()
+            startup = nil
             started()
         } else if loading && song?.source == .youtube {
             armTimeout()
@@ -288,23 +364,25 @@ final class Playback: ObservableObject {
     }
 
     private func fail(_ reason: String) {
+        resolver?.cancel()
         pause()
         failure = reason
     }
 
     private var playbackError: String {
         song?.source == .youtube
-            ? "Couldn’t stream this song. Check Tailscale and your PC, or try another song."
+            ? "Couldn’t play this song. Check your HeyKasa sign-in or connect your PC and iPhone to Tailscale."
             : "This audio file couldn’t be played."
     }
 
     private func armTimeout() {
-        startup?.cancel()
+        guard startup == nil else { return }
+        let seconds = delivery == .hosted ? 12 : 55
         let token = itemToken
         startup = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(55)) } catch { return }
+            do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
             guard let self, self.itemToken == token, self.loading else { return }
-            self.fail(self.playbackError)
+            self.deliveryFailed()
         }
     }
 

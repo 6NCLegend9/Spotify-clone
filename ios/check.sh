@@ -5,6 +5,9 @@ mkdir -p build
 xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 \
     HeyKasa/Core/{Models,Queue}.swift Tests/CoreChecks.swift -o build/CoreChecks
 ./build/CoreChecks
+xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 \
+    HeyKasa/Core/Models.swift HeyKasa/Player/StreamResolver.swift Tests/StreamChecks.swift -o build/StreamChecks
+./build/StreamChecks
 catalog=HeyKasa/Resources/Catalog/Catalog.sqlite
 if [[ -s "$catalog" ]]; then
     xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 \

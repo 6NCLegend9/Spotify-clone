@@ -22,13 +22,19 @@ The app opens this file read-only. Search, artist pages, genre and decade lists 
 
 To serve current database results, the hosted HeyKasa deployment needs its existing API, MongoDB connection and `CATALOG_SOURCE=database`. The app tries the hosted API on launch, pull-to-refresh and on returning to the foreground after a minute offline or five minutes online. Available live results take precedence. The bundled search index stays at its build date until you export again and install a new build. A build without the file can still use the hosted service and on-device tracks.
 
-## Private catalog playback on Windows
+## Automatic catalog playback
 
-For the personal iPhone build, keep the playback PC awake with Tailscale connected on both devices. Start with one iPhone online on the same account. Double-click `media-service/Start-HeyKasaPlayer.cmd` after a Windows restart. For a manual stop, run `.\media-service\Start-HeyKasaPlayer.cmd stop` in PowerShell from the repository root. The temporary app installation page is independent of this service.
+For each new catalog song or retry, the iPhone checks `/api/media/resolve` with the existing HeyKasa session. Hosted playback requires sign-in and an enabled media service. A live catalog alone does not indicate that streaming is online. The app requests H.264/AAC video and polls pending jobs for a signed MP4 URL. Imported audio always stays local.
 
-The launcher uses the existing media-service virtual environment with yt-dlp and httpx 0.28.1, Node on PATH, the exported SQLite catalog, and Tailscale Serve with HTTPS enabled. It runs `app.iphone` on loopback and serves HTTPS privately on port 9443. It checks the owner and device address for the selected iPhone and PC. The phone requests a catalog ID. The PC requests the corresponding public stream and relays H.264/AAC HLS through memory. The provider can see the PC's requests. Unavailable, restricted, encrypted, live and over-30-minute sources are unsupported. Newly added live tracks need a matching PC catalog entry. Only use sources you have permission to stream.
+If the service is disabled, requires sign-in, fails the four-second availability check or cannot prepare a playable asset within 30 seconds, the app tries the configured PC. If a hosted stream fails or buffers for 12 seconds, the player tries the PC once at the current position. Playback can briefly pause while the replacement loads. The next song or manual retry checks HeyKasa again without interrupting a working PC stream. Open Settings while a song plays to check its source. Job receipts are sent only to the deployment.
 
-For a private build, set the following in PowerShell before running the Windows build. With Xcode, set the equivalent `HEYKASA_MEDIA_ORIGIN` user-defined build setting. The private origin goes in the installed app’s property list. Keep the actual hostname out of version control. Without this setting the catalog remains browsable and imported audio works.
+## Optional PC fallback on Windows
+
+For fallback playback, keep the PC awake with Tailscale connected on both devices. Start with one iPhone online on the same account. Double-click `media-service/Start-HeyKasaPlayer.cmd` after a Windows restart. For a manual stop, run `.\media-service\Start-HeyKasaPlayer.cmd stop` in PowerShell from the repository root. The temporary app installation page is independent of this service.
+
+The launcher uses the existing media-service virtual environment with yt-dlp and httpx 0.28.1, Node on PATH, the exported SQLite catalog, and Tailscale Serve with HTTPS enabled. It runs `app.iphone` on loopback and serves HTTPS privately on port 9443. It checks the owner and device address for the selected iPhone and PC. The phone requests a catalog ID. The PC requests the corresponding public stream and relays H.264/AAC HLS through memory. The provider can see the PC's requests. Unavailable, restricted, encrypted, live and over-30-minute sources are unsupported. Only tracks in the PC catalog can use this fallback. Only use sources you have permission to stream.
+
+For a private build, set the following in PowerShell before running the Windows build. With Xcode, set the equivalent `HEYKASA_MEDIA_ORIGIN` user-defined build setting. The private origin goes in the installed app’s property list. Keep the actual hostname out of version control. Without this setting, signed-in hosted playback and imported files work with no PC fallback.
 
 ```powershell
 $network = tailscale status --json | ConvertFrom-Json
@@ -77,7 +83,7 @@ For Debug builds, add the environment variable `HEYKASA_API_ORIGIN` under **Prod
 
 ## Validation
 
-Run `bash check.sh` from this directory on a Mac with Xcode and an installed iPhone simulator runtime. The script runs the Foundation checks, builds the simulator app, verifies bundled resources, launches a disposable offline simulator, checks the process is still alive and saves `build/Home.png`. The HeyKasaUITests target checks screen coordinates on the Home filters, featured song, player, account controls, Search and Library tabs. If the exported database is absent, the UI test uses two track records in a disposable copy of the project. The script deletes only the simulator it creates. The repository also includes a macOS workflow in `.github/workflows/ios-ci.yml`.
+Run `bash check.sh` from this directory on a Mac with Xcode and an installed iPhone simulator runtime. The script runs the Foundation checks, builds the simulator app, verifies bundled resources, launches a disposable offline simulator, checks the process is still alive and saves `build/Home.png`. The stream checks use simulated server responses for successful delivery, downtime, recovery, timeouts and cancellation. The HeyKasaUITests target checks screen coordinates on the Home filters, featured song, player, account controls, Search and Library tabs. If the exported database is absent, the UI test uses two track records in a disposable copy of the project. The script deletes only the simulator it creates. The repository also includes a macOS workflow in `.github/workflows/ios-ci.yml`.
 
 On Linux or WSL with Swift, pkg-config, SQLite development headers and the exported catalog, run `bash Tests/check-guest.sh` from `ios`. This exercises the guest library in temporary storage with test implementations of playback and network calls. It does not run the iPhone UI.
 
@@ -90,6 +96,7 @@ swiftc -parse-as-library -swift-version 5 HeyKasa/Core/Models.swift HeyKasa/Core
 
 Before distribution, verify the following on Apple hardware and against your deployment.
 
+- Check the playback source in Settings with the media service enabled, during an outage and after it recovers. Pause or skip a pending song and verify that a late response cannot restart it.
 - Play, scrub, pause, skip, shuffle and repeat. Move duplicate entries, test the sleep timer, lock the phone, disconnect headphones, interrupt playback and check AirPlay.
 - Import audio with and without embedded artwork, force-quit, reopen, and remove the imported copy. Test the smallest supported iPhone size, larger text, Reduce Motion and VoiceOver.
 - Log in with a test account. Verify synchronized likes, history, private sessions, playlist edits and sign-out isolation against another client.

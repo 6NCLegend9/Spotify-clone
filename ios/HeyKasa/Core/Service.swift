@@ -75,7 +75,7 @@ private final class SameOrigin: NSObject, URLSessionTaskDelegate {
 }
 
 @MainActor
-final class Service {
+final class Service: MediaAPI {
     nonisolated static let origin: URL = {
         let live = URL(string: "https://heykasa.vercel.app")!
         #if DEBUG
@@ -134,12 +134,21 @@ final class Service {
         return try await send(URLRequest(url: url))
     }
 
-    func change<T: Decodable>(_ route: String, _ body: [String: Any], method: String = "POST") async throws -> T {
+    func change<T: Decodable>(_ route: String, _ body: [String: Any], method: String = "POST",
+                              timeout: TimeInterval? = nil) async throws -> T {
         var request = URLRequest(url: Self.origin.appendingPathComponent("api/" + route))
         request.httpMethod = method
+        if let timeout { request.timeoutInterval = timeout }
         request.setValue(Self.origin.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")), forHTTPHeaderField: "Origin")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return try await send(request)
+    }
+
+    func mediaRequest(_ body: [String: Any]?, timeout: TimeInterval) async throws -> MediaReply {
+        if let body { return try await change("media/resolve", body, timeout: timeout) }
+        var request = URLRequest(url: Self.origin.appendingPathComponent("api/media/resolve"))
+        request.timeoutInterval = timeout
         return try await send(request)
     }
 

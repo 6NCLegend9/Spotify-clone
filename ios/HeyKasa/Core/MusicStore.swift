@@ -25,8 +25,14 @@ enum Panel: Identifiable {
 
 @MainActor
 final class MusicStore: ObservableObject {
-    let player = Playback()
-    let api = Service()
+    let player: Playback
+    let api: Service
+
+    init() {
+        let service = Service()
+        api = service
+        player = Playback(api: service)
+    }
     private let index = CatalogIndex()
     private var lastRefresh = Date.distantPast
     @Published var tab = 0
