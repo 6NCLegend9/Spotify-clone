@@ -1,12 +1,14 @@
 import { cleanArtist, cleanTitle } from "./text.js";
 import { normalizeRadioArtist } from "./radioSeed.mjs";
 
-const CHANNEL_ID_PATTERN = /^UC[A-Za-z0-9_-]{20,24}$/;
+// An artist is a YouTube channel ID, or a MusicBrainz artist ID (MBID) when the song catalog is on.
+export const ARTIST_ID_PATTERN = /^(?:UC[A-Za-z0-9_-]{20,24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const FEATURE_MARKER = /\s*\b(?:feat(?:uring)?|ft)\.?\s+/i;
 const MEDIA_SEGMENT = /^(?:official\s+(?:music\s+)?(?:video|audio)|music\s+video|lyrics?|audio|visuali[sz]er)\b/i;
 
 export function musicReleaseHref(albumId) {
-  return typeof albumId === "string" && /^MPR[A-Za-z0-9_-]{3,125}$/.test(albumId)
+  // YouTube Music release IDs, or MusicBrainz release IDs from the song catalog.
+  return typeof albumId === "string" && /^(?:MPR[A-Za-z0-9_-]{3,125}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(albumId)
     ? `/album/${encodeURIComponent(albumId)}`
     : "";
 }
@@ -14,7 +16,7 @@ export function musicReleaseHref(albumId) {
 export function artistPageHref(channelId, name) {
   const id = typeof channelId === "string" ? channelId.trim() : "";
   const artist = cleanTitle(name).slice(0, 120);
-  if (CHANNEL_ID_PATTERN.test(id)) {
+  if (ARTIST_ID_PATTERN.test(id)) {
     return `/artist/${encodeURIComponent(id)}${artist ? `?name=${encodeURIComponent(artist)}` : ""}`;
   }
   return artist ? `/artist?name=${encodeURIComponent(artist)}` : "";
@@ -26,7 +28,7 @@ export function normalizeArtistCredits(value) {
     const name = cleanArtist(typeof artist === "string" ? artist : artist?.name || artist?.title).slice(0, 120);
     if (!name) continue;
     const id = typeof artist?.channelId === "string" ? artist.channelId.trim() : typeof artist?.id === "string" ? artist.id.trim() : "";
-    const credit = { name, ...(CHANNEL_ID_PATTERN.test(id) ? { channelId: id } : {}) };
+    const credit = { name, ...(ARTIST_ID_PATTERN.test(id) ? { channelId: id } : {}) };
     const existing = credits.find(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
     if (existing) {
       if (!existing.channelId && credit.channelId) existing.channelId = credit.channelId;
@@ -43,7 +45,7 @@ export function trackArtistCredits(track = {}) {
     ...(Array.isArray(track.primaryArtists) ? track.primaryArtists : []),
   ];
   const individual = explicit.flatMap(artist => {
-    if (typeof artist === "object" && CHANNEL_ID_PATTERN.test(artist?.channelId || artist?.id || "")) return [artist];
+    if (typeof artist === "object" && ARTIST_ID_PATTERN.test(artist?.channelId || artist?.id || "")) return [artist];
     const name = cleanArtist(typeof artist === "string" ? artist : artist?.name || artist?.title);
     const names = name.split(/\s*,\s*/).filter(Boolean);
     return names.length > 1 ? names.map(name => ({ name })) : [artist];
@@ -65,7 +67,7 @@ export function trackArtistCredits(track = {}) {
     credits = normalizeArtistCredits(names);
   }
   const channelKey = normalizeRadioArtist(track.channelTitle || track.channel);
-  return credits.map(credit => !credit.channelId && channelKey && normalizeRadioArtist(credit.name) === channelKey && CHANNEL_ID_PATTERN.test(track.channelId)
+  return credits.map(credit => !credit.channelId && channelKey && normalizeRadioArtist(credit.name) === channelKey && ARTIST_ID_PATTERN.test(track.channelId)
     ? { ...credit, channelId: track.channelId }
     : credit);
 }
@@ -73,7 +75,7 @@ export function trackArtistCredits(track = {}) {
 export function artistChannelChoices(results, name) {
   const choices = [];
   for (const item of Array.isArray(results) ? results : []) {
-    if (!CHANNEL_ID_PATTERN.test(item?.id) || !cleanTitle(item?.title) || choices.some(choice => choice.id === item.id)) continue;
+    if (!ARTIST_ID_PATTERN.test(item?.id) || !cleanTitle(item?.title) || choices.some(choice => choice.id === item.id)) continue;
     choices.push({ id: item.id, title: cleanTitle(item.title), thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : "" });
   }
   const exact = choices.filter(item => normalizeRadioArtist(item.title) === normalizeRadioArtist(name));

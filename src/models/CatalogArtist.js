@@ -20,5 +20,6 @@ const schema = new mongoose.Schema(
 
 schema.index({ youtubeChannelId: 1 }, { sparse: true });
 schema.index({ popularity: -1 });
+schema.index({ genres: 1, popularity: -1 });
 
 export default mongoose.models.catalogArtist || mongoose.model("catalogArtist", schema, "catalogArtists");

@@ -1,5 +1,7 @@
 import { fetchLatestChannelVideos, searchChannelsViaInnertube } from "@/utils/youtubeApi";
 import { cleanTitle } from "@/utils/text";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { catalogFollowedReleases } from "@/utils/catalogArtists.mjs";
 import { FOLLOWED_RELEASE_ARTIST_LIMIT, collapseRelatedReleases, followedArtistsForReleases } from "./followedArtistsList.mjs";
 
 export { FOLLOWED_RELEASE_ARTIST_LIMIT, collapseRelatedReleases, followedArtistsForReleases };
@@ -53,6 +55,11 @@ async function latestForArtist(artist) {
 export async function loadFollowedReleases(userData, now = Date.now()) {
   const artists = followedArtistsForReleases(userData);
   if (artists.length === 0) return [];
+  if (catalogEnabled()) {
+    // The catalog has release years, not dates: songs from last year on count as new.
+    const releases = await catalogFollowedReleases(artists, new Date(now).getUTCFullYear() - 1);
+    return collapseRelatedReleases(releases).slice(0, FOLLOWED_RELEASE_LIMIT);
+  }
 
   const groups = await Promise.allSettled(artists.map((artist) => latestForArtist(artist)));
   const cutoff = now - FOLLOWED_RELEASE_WINDOW_MS;

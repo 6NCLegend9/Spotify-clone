@@ -1,3 +1,4 @@
+import { ARTIST_ID_PATTERN } from "./artistNavigation.mjs";
 import { displayName } from "./inputText.mjs";
 import { allowlistedMediaUrl } from "./mediaUrl.mjs";
 import { normalizePlaylistCategory } from "./playlistThemes.js";
@@ -23,7 +24,6 @@ export const RESTORE_LIMITS = Object.freeze({
 });
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
-const CHANNEL_ID = /^UC[A-Za-z0-9_-]{20,24}$/;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const COVER_DATA_URL = /^data:image\/(?:jpeg|png|webp);base64,/;
 
@@ -98,8 +98,8 @@ export function planAccountRestore(file) {
 
   const followedArtistsMeta = uniqueBy(list(profile.followedArtistsMeta).flatMap((artist) => {
     const name = text(artist?.name, 100);
-    const channelId = text(artist?.channelId, 30);
-    if (!name || (channelId && !CHANNEL_ID.test(channelId))) return [];
+    const channelId = text(artist?.channelId, 40);
+    if (!name || (channelId && !ARTIST_ID_PATTERN.test(channelId))) return [];
     return [{ name, channelId, thumbnail: allowlistedMediaUrl(artist?.thumbnail), followedAt: date(artist?.followedAt) || new Date() }];
   }), (artist) => artist.channelId || artist.name.toLowerCase(), RESTORE_LIMITS.followedArtists);
   const followedArtists = uniqueBy(

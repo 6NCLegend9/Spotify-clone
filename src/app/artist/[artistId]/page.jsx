@@ -3,8 +3,7 @@
 import { useParams, useSearchParams } from "next/navigation";
 import ArtistProfile from "@/components/ArtistProfile";
 import EmptyState from "@/components/EmptyState";
-
-const CHANNEL_ID_PATTERN = /^UC[A-Za-z0-9_-]{20,24}$/;
+import { ARTIST_ID_PATTERN } from "@/utils/artistNavigation.mjs";
 
 export default function ArtistPage() {
   const params = useParams();
@@ -12,7 +11,7 @@ export default function ArtistPage() {
   const artistId = typeof params?.artistId === "string" ? params.artistId : "";
   const initialName = searchParams.get("name")?.trim() || "";
 
-  if (!CHANNEL_ID_PATTERN.test(artistId)) {
+  if (!ARTIST_ID_PATTERN.test(artistId)) {
     return (
       <div className="page text-gray-200">
         <EmptyState

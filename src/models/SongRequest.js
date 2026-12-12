@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// "Request this song": filled by the nightly catalog import.
+// "Request this song": answered by the nightly requests job (scripts/catalog/requests.mjs).
 const schema = new mongoose.Schema(
   {
     query: { type: String, required: true, trim: true, minlength: 2, maxlength: 200 },

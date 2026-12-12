@@ -5,6 +5,7 @@ import { formatDuration, withKnownDurations } from "@/utils/trackDuration.mjs";
 import { useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Check as FiCheck,
   ChevronDown as FiChevronDown,
@@ -26,7 +27,8 @@ import ItemMenu from "@/components/ItemMenu";
 import FavouriteTrackButton from "@/components/FavouriteTrackButton";
 import { ArtistDiscography, ArtistPlaylistRail, ArtistVideoRail, RelatedArtistRail } from "@/components/ArtistCatalogRails";
 import { getFavouriteLibrary, hydrateYouTubeTracks, validYouTubeIds } from "@/services/libraryApi";
-import { musicReleaseHref, trackArtistCredits, trackIsByArtist } from "@/utils/artistNavigation.mjs";
+import { artistPageHref, musicReleaseHref, trackArtistCredits, trackIsByArtist } from "@/utils/artistNavigation.mjs";
+import { isMbid } from "@/utils/catalogShape.mjs";
 import { requestJson } from "@/services/http";
 import { toUserError } from "@/utils/userError";
 import { cleanTitle } from "@/utils/text";
@@ -43,6 +45,7 @@ export default function ArtistProfile(props) {
 
 function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
   const dispatch = useDispatch();
+  const router = useRouter();
   const { begin, scope } = usePlaybackRequest();
   const [artist, setArtist] = useState({ id: artistId, title: initialName, description: "", thumbnail: "" });
   const [tracks, setTracks] = useState([]);
@@ -156,6 +159,8 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
           fallbackMessage: "We couldn’t load this artist. Please try again.",
         });
         if (cancelled) return;
+        // Song catalog: an old /artist/UC… link moves to the artist's MusicBrainz ID page.
+        if (isMbid(data?.artist?.id) && data.artist.id !== artistId) router.replace(artistPageHref(data.artist.id, data.artist.title));
         if (data?.artist) setArtist(data.artist);
         setTracks(Array.isArray(data?.tracks) ? data.tracks : []);
         setNextPageToken(typeof data?.nextPageToken === "string" ? data.nextPageToken : "");
@@ -170,7 +175,7 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
     };
     void load();
     return () => { cancelled = true; controller.abort(); };
-  }, [artistId, initialName, retryKey]);
+  }, [artistId, initialName, retryKey, router]);
 
   const seedKey = tracks.slice(0, 3).map((track) => track.id).filter(Boolean).join(",");
 
@@ -404,7 +409,8 @@ function AccountArtistProfile({ artistId, initialName = "", status, owner }) {
         {status === "authenticated" ? <button type="button" onClick={() => void toggleFollow()} disabled={followBusy || followLoading || Boolean(followError) || loading || Boolean(error)} aria-pressed={followed} className={styles.follow}>{followed ? <FiCheck size="1em" aria-hidden="true" /> : <FiPlus size="1em" aria-hidden="true" />}{followBusy ? "Saving…" : followLoading ? "Loading follow…" : followed ? "Following" : "Follow"}</button> : status === "unauthenticated" ? <Link href="/login" className={styles.follow}>Log in to follow</Link> : null}
         <ItemMenu label={`${displayTitle} artist options`} className={styles.artistMenu} actions={[
           { label: "Copy artist link", onSelect: async () => { await navigator.clipboard.writeText(window.location.href); toast.success("Artist link copied"); } },
-          { label: "Open artist on YouTube", onSelect: () => window.open(`https://www.youtube.com/channel/${encodeURIComponent(artistId)}`, "_blank", "noopener,noreferrer") },
+          // A MusicBrainz ID is not a YouTube channel.
+          ...(isMbid(artistId) ? [] : [{ label: "Open artist on YouTube", onSelect: () => window.open(`https://www.youtube.com/channel/${encodeURIComponent(artistId)}`, "_blank", "noopener,noreferrer") }]),
           { label: "About the artist", onSelect: () => {
             // ItemMenu restores its trigger when closing. Move focus afterward
             // so selecting About keeps the reader at the biography.
