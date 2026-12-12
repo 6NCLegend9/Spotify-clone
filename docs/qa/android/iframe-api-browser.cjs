@@ -141,7 +141,7 @@ const results = [];
       if (url.pathname === "/api/favourite") body = { success: true, data: { favourites: [] } };
       if (url.pathname === "/api/youtube-search") { searches.push(Object.fromEntries(url.searchParams)); body = { results: url.searchParams.get("type") === "video" ? [track] : [], source: catalog ? "catalog" : undefined, nextPageToken: "" }; }
       // The catalog's other videos of a song count as an alternative-upload search too.
-      if (url.pathname === "/api/catalog/alternates") { searches.push({ alternatesFor: url.searchParams.get("id") }); body = { tracks: [] }; }
+      if (url.pathname === "/api/catalog/alternates") { searches.push({ alternatesFor: url.searchParams.get("id") }); body = { tracks: [], source: catalog ? "catalog" : "off" }; }
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     });
     await page.goto(origin + "/search/SDK?type=video", { waitUntil: "domcontentloaded" });

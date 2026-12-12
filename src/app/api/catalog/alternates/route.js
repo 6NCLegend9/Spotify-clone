@@ -14,8 +14,10 @@ export async function GET(request) {
     if (limit.limited) return apiError("RATE_LIMITED", { retryAfter: limit.retryAfter });
     const id = request.nextUrl.searchParams.get("id")?.trim() || "";
     if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return apiError("VALIDATION_ERROR", { message: "A valid video id is required." });
-    const tracks = catalogEnabled() ? await songAlternates(id) : [];
-    return NextResponse.json({ tracks }, { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } });
+    // source tells the player whether it may fall back to a search ("off": YouTube mode only).
+    const enabled = catalogEnabled();
+    const tracks = enabled ? await songAlternates(id) : [];
+    return NextResponse.json({ tracks, source: enabled ? "catalog" : "off" }, { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } });
   } catch (error) {
     return handleApiError(error, "Song alternates");
   }

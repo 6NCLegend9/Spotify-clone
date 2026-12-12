@@ -119,8 +119,10 @@ let browser, page;
       searches.push(Object.fromEntries(url.searchParams));
       body = { results: url.searchParams.get("type") === "video" ? tracks : [], source: catalog ? "catalog" : undefined, nextPageToken: "" };
     }
-    // With the flag off the real route answers { tracks: [] }, as here in YouTube mode.
-    if (url.pathname === "/api/catalog/alternates") { lookups.push(url.searchParams.get("id")); body = { tracks: alternatesOf(url.searchParams.get("id")) }; }
+    // Catalog radio answers on its own; YouTube mode's empty Mix leaves radio to the keyword searches.
+    if (url.pathname === "/api/youtube-radio") body = catalog ? { results: tracks, source: "catalog", seed: url.searchParams.get("id") } : { results: [], source: "youtube-mix", seed: url.searchParams.get("id") };
+    // With the flag off the real route answers { tracks: [], source: "off" }, as here in YouTube mode.
+    if (url.pathname === "/api/catalog/alternates") { lookups.push(url.searchParams.get("id")); body = { tracks: alternatesOf(url.searchParams.get("id")), source: catalog ? "catalog" : "off" }; }
     if (url.pathname === "/api/catalog/broken" && request.method() === "POST") { reports.push(request.postDataJSON()?.id); body = { success: true, data: { marked: false } }; }
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
   };
@@ -144,6 +146,8 @@ let browser, page;
     await page.waitForFunction(() => window.qaYouTube.active()?.getPlayerState() === 1);
   }
   assert.equal(new Set(searchTransitions).size, 3, "Consecutive mobile Search skips advance to distinct songs");
+  const radioSearches = searches.filter(search => search.purpose === "radio").length;
+  assert.equal(radioSearches > 0, !catalog, `Radio keyword searches run only in YouTube mode (${radioSearches})`);
   // A fresh document ensures an outstanding startup fade-in. Skip while the
   // synthetic engine is buffering; it starts playing during the 800ms fade.
   await page.goto(origin + "/library/liked", { waitUntil: "domcontentloaded" });
@@ -173,11 +177,12 @@ let browser, page;
     assert.equal(searches.length, failed.searches, `Provider error ${code} never searches YouTube for another upload`);
   };
   const swaps = [];
-  for (const [offset, code, message] of [
-    [0, 150, "YouTube does not allow this video to play here."],
-    [1, 101, "YouTube does not allow this video to play here."],
-    [2, 100, "This video is unavailable or private."],
-    [3, 153, "YouTube could not verify this player."],
+  // The last column is the panel's YouTube link: a removed video (100) has none.
+  for (const [offset, code, message, youtubeLink] of [
+    [0, 150, "This video can't play inside HeyKasa.", "Play on YouTube"],
+    [1, 101, "This video can't play inside HeyKasa.", "Play on YouTube"],
+    [2, 100, "This video was removed or made private.", null],
+    [3, 153, "YouTube could not verify this player.", "Open YouTube"],
   ]) {
     const swap = alternatesOf(await activeId())[0];
     if (swap) {
@@ -202,6 +207,8 @@ let browser, page;
     const bounds = await feedback.boundingBox();
     assert(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 844, `Provider error ${code} recovery panel remains in the phone viewport`);
     assert.equal(await feedback.getByRole("button", { name: "Retry", exact: true }).count(), code === 153 ? 1 : 0, "Manual retry is shown only when useful");
+    // The link sits in the collapsed Details, so read the DOM rather than the accessibility tree.
+    assert.deepEqual(await feedback.locator("a[href^='https://www.youtube.com/watch']").allTextContents(), youtubeLink ? [youtubeLink] : [], `Provider error ${code} YouTube link`);
     await page.screenshot({ path: path.join(output, `mobile-provider-${code}.png`) });
     await next().tap();
     await waitTrack(tracks[3 + offset].title);
@@ -289,7 +296,7 @@ let browser, page;
     await layout.close();
   }
   assert.deepEqual(errors, [], "All phone and desktop/tablet layouts have no unhandled UI errors");
-  const result = { passed: true, scope: "Production mobile UI with synthetic provider and APIs", catalogMode: catalog, searchTransitions, catalogSwaps: swaps, catalogLookups: lookups, brokenReports: reports, layoutResults, startupRecovery, coverage: ["consecutive Search skips", "startup fade overlapping manual Skip", "consecutive Liked Songs skips", "terminal 100/101/150/153 preserve selection and queue", "visible recovery panel", "100/101/150: one broken report and one catalog lookup, no YouTube search", catalog ? "one in-place swap to the catalog's other video, which then ends at the error" : "no catalog alternates: error after the lookup", "no reload and no repeated lookup", "manual Skip after each error", "bounded zero-clock startup and manual Retry", "no unhandled UI exceptions"] };
+  const result = { passed: true, scope: "Production mobile UI with synthetic provider and APIs", catalogMode: catalog, searchTransitions, catalogSwaps: swaps, catalogLookups: lookups, brokenReports: reports, layoutResults, startupRecovery, coverage: ["consecutive Search skips", "startup fade overlapping manual Skip", "consecutive Liked Songs skips", "terminal 100/101/150/153 preserve selection and queue", "visible recovery panel", "error copy and YouTube link per code (none for 100)", catalog ? "catalog radio without keyword searches" : "radio keyword searches", "100/101/150: one broken report and one catalog lookup, no YouTube search", catalog ? "one in-place swap to the catalog's other video, which then ends at the error" : "no catalog alternates: error after the lookup", "no reload and no repeated lookup", "manual Skip after each error", "bounded zero-clock startup and manual Retry", "no unhandled UI exceptions"] };
   fs.writeFileSync(path.join(output, "results.json"), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 })().catch(async error => { await page?.screenshot({ path: path.join(output, "failure.png") }).catch(() => {}); console.error(error); process.exitCode = 1; }).finally(async () => { await browser?.close(); server.kill("SIGTERM"); log.end(); });

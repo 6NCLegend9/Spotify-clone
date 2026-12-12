@@ -1031,7 +1031,8 @@ function YouTubePlayer() {
     const rejected = rejectedIds || alternateAttemptRef.current.rejectedIds;
     if (failedTrack?.id) rejected.add(failedTrack.id);
     try {
-      // Another video of the same song from the catalog first; a search only when it has none.
+      // Another video of the same song from the catalog first. Only YouTube mode falls back to a
+      // search: in catalog mode a search finds other songs, not other uploads of this one.
       const own = await requestJson(`/api/catalog/alternates?id=${encodeURIComponent(failedTrack?.id || "")}`, {
         fallbackTitle: "Could not find another upload",
         fallbackMessage: "Choose another song or retry playback.",
@@ -1039,7 +1040,7 @@ function YouTubePlayer() {
       const sameSong = (Array.isArray(own?.tracks) ? own.tracks : [])
         .map((item) => decodeTrackFields(item))
         .find((item) => item?.id && !rejected.has(item.id));
-      if (sameSong || catalogOnly) return sameSong || null;
+      if (sameSong || catalogOnly || own?.source === "catalog") return sameSong || null;
       const data = await requestJson(
         buildYoutubeSearchUrl({ type: "video", q: query }, "queue"),
         {
@@ -1047,6 +1048,8 @@ function YouTubePlayer() {
           fallbackMessage: "Choose another song or retry playback.",
         },
       );
+      // The catalog lookup failed, but the search shows catalog mode: same rule.
+      if (data?.source === "catalog") return null;
       const results = Array.isArray(data?.results) ? data.results : [];
       return results
         .map((item) => decodeTrackFields(item))
@@ -2230,8 +2233,12 @@ function YouTubePlayer() {
           fallbackTitle: "Queue search is temporarily unavailable",
           fallbackMessage: "We couldn’t find more tracks right now.",
         }).catch(() => null));
+        const radioReplies = await Promise.all(radioSearches);
+        if (!isCurrent() || request.controller.signal.aborted) return [];
+        // Catalog radio already goes same artist, then similar artists, then genre: keyword searches add only load and noise.
+        const catalogRadio = radioReplies.some((data) => data?.source === "catalog" && data.results?.length > 0);
 
-        const searches = await Promise.all([...radioSearches, ...seeds.map((seed) => {
+        const searches = [...radioReplies, ...await Promise.all((catalogRadio ? [] : seeds).map((seed) => {
             const params = new URLSearchParams({ type: "video", q: seed });
             if (originArtist) params.set("seedArtist", originArtist);
             return requestJson(buildYoutubeSearchUrl(params, "radio"), {
@@ -2239,7 +2246,7 @@ function YouTubePlayer() {
               fallbackTitle: "Queue search is temporarily unavailable",
               fallbackMessage: "We couldn’t find more tracks right now.",
             }).catch(() => null);
-          })]);
+          }))];
 
         const pool = [];
         const seenCandidates = new Set();
@@ -3060,6 +3067,7 @@ function YouTubePlayer() {
       window.dispatchEvent(new Event("heykasa:playlists-changed"));
     } : undefined,
   };
+  const youtubeLinkLabel = playerError?.youtubeLinkLabel ?? "Open YouTube";
   return (
     <div
       data-testid="youtube-player"
@@ -3130,7 +3138,7 @@ function YouTubePlayer() {
               {playerError.canRetry !== false && <button type="button" onClick={handleRetryPlayback} className="min-h-12 rounded-md bg-[#0E7385] px-3 text-xs font-semibold text-white hover:bg-[#178EA2]">Retry</button>}
               <Link href={`/search/${encodeURIComponent(`${video.title || ""} ${video.channel || ""}`.trim().slice(0, 100))}`} className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white">Search other versions</Link>
               <button type="button" onClick={handleSkipPlaybackFailure} disabled={jamLocked} className="min-h-12 rounded-md bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Skip</button>
-              <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/20">Open YouTube</a>
+              {youtubeLinkLabel && <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/20">{youtubeLinkLabel}</a>}
             </div>
           </div>
         )}
@@ -3157,7 +3165,7 @@ function YouTubePlayer() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href={`/search/${encodeURIComponent(`${video.title || ""} ${video.channel || ""}`.trim().slice(0, 100))}`} className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white">Search other versions</Link>
                 <button type="button" onClick={handleSkipPlaybackFailure} disabled={jamLocked} className="min-h-12 rounded-md bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Skip</button>
-                <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/20">Open YouTube</a>
+                {youtubeLinkLabel && <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/20">{youtubeLinkLabel}</a>}
               </div>
             </details>
             {playerError.canRetry !== false && <button type="button" onClick={handleRetryPlayback} className="min-h-12 shrink-0 rounded-md bg-[#0E7385] px-3 text-xs font-semibold text-white hover:bg-[#178EA2]">Retry</button>}

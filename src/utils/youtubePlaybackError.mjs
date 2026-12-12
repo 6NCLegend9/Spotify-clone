@@ -44,7 +44,8 @@ export function sourceAudioFallbackMessage(reason) {
 
 /**
  * Map a YouTube IFrame error code (or synthetic stall token) to user copy and
- * whether a same-id manual retry is useful.
+ * whether a same-id manual retry is useful. youtubeLinkLabel names the player's
+ * YouTube link ("" hides it; absent means "Open YouTube").
  */
 export function youtubePlaybackError(value) {
   const code = Number(value);
@@ -52,12 +53,14 @@ export function youtubePlaybackError(value) {
     return {
       code,
       canRetry: false,
-      message: "YouTube does not allow this video to play here.",
-      detail: "Choose another upload or open it on YouTube. HeyKasa guest mode cannot remove this restriction.",
+      message: "This video can't play inside HeyKasa.",
+      detail: "Its owner only allows it on YouTube. Play it there, or skip to the next song.",
+      youtubeLinkLabel: "Play on YouTube",
     };
   }
   if (code === 100) {
-    return { code, canRetry: false, message: "This video is unavailable or private.", detail: "Search for another upload of this song." };
+    // Removed or private: YouTube has nothing to show either, so no link.
+    return { code, canRetry: false, message: "This video was removed or made private.", detail: "Skip to the next song, or search for another version.", youtubeLinkLabel: "" };
   }
   if (code === 153) {
     return { code, canRetry: true, message: "YouTube could not verify this player.", detail: "Try opening HeyKasa in your browser, or open the video on YouTube." };

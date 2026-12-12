@@ -148,13 +148,14 @@ function fixture(track = songs[0]) {
       context.resolveAlternateUpload = () => response.promise;
       return response;
     },
-    // The real alternate lookup; `alternates` may be an Error to simulate a catalog outage.
-    catalogFixture({ alternates, search = { results: [] } }) {
+    // The real alternate lookup with routed replies; `alternates` may be an Error to simulate a catalog outage.
+    // Replies carry the route's `source`: "catalog" in catalog mode, "off"/absent in YouTube mode.
+    catalogFixture({ alternates, search = { results: [] }, radio = { results: [] } }) {
       context.requestJson = async (url, options) => {
         calls.requests.push({ url, options });
         const { pathname } = new URL(url, 'http://localhost');
         if (pathname === '/api/catalog/alternates') { if (alternates instanceof Error) throw alternates; return alternates; }
-        return pathname === '/api/youtube-search' ? search : { success: true };
+        return pathname === '/api/youtube-search' ? search : pathname === '/api/youtube-radio' ? radio : { success: true };
       };
       context.resolveAlternateUpload = vm.runInContext(`(${bodies.get(lookup)})`, context);
     },
@@ -332,7 +333,7 @@ async function watchFor(f, milliseconds, { progressing = false } = {}) {
   await check('A failing video plays another catalog video of the song before any upload search', async () => {
     const f = fixture(), entry = f.state().youtubeVideo.queueEntryId;
     // The catalog lists the failed video too; it must be skipped.
-    f.catalogFixture({ alternates: { tracks: [songs[0], songs[1]] }, search: { results: [songs[2]] } });
+    f.catalogFixture({ alternates: { tracks: [songs[0], songs[1]], source: 'catalog' }, search: { results: [songs[2]], source: 'catalog' } });
     for (let failure = 0; failure < 3; failure++) await f.context.production.handlePlaybackFailure({ code: 5 });
     assert.equal(f.calls.reloads, 2, 'The same video is retried twice first');
     assert.deepEqual(f.calls.requests.map(request => request.url), [`/api/catalog/alternates?id=${songs[0].id}`], 'The catalog answers before any upload search, and a transient error is not reported as broken');
@@ -340,7 +341,8 @@ async function watchFor(f, milliseconds, { progressing = false } = {}) {
     assert.equal(f.state().youtubeVideo.queueEntryId, entry);
     assert.equal(f.state().isPlaying, true);
   });
-  for (const [label, alternates] of [['lists only the failed video', { tracks: [songs[0]] }], ['is unavailable', Error('Synthetic catalog outage')]]) {
+  // YouTube mode only: the route answers "off" (or failed and the search shows YouTube mode).
+  for (const [label, alternates] of [['is off (YouTube mode)', { tracks: [], source: 'off' }], ['is unavailable', Error('Synthetic catalog outage')]]) {
     await check(`When the catalog ${label}, recovery falls back to the upload search`, async () => {
       const f = fixture();
       f.catalogFixture({ alternates, search: { results: [songs[0], songs[2]] } });
@@ -352,11 +354,35 @@ async function watchFor(f, milliseconds, { progressing = false } = {}) {
       assert.equal(search.pathname, '/api/youtube-search');
       assert.equal(search.searchParams.get('purpose'), 'queue');
       assert.equal(f.state().youtubeVideo.id, songs[2].id, 'The first result that is not the failed video plays');
+      assert.deepEqual(f.calls.toasts, [`Trying another upload of “${songs[0].title}”.`]);
     });
   }
+  // Catalog mode: a search finds other songs, so a transient error with no other catalog video stops on the song.
+  for (const code of [2, 5, 'stall']) {
+    await check(`In catalog mode, transient error ${code} with no other catalog video stops without a search`, async () => {
+      const f = fixture(), before = f.state().youtubeVideo;
+      f.catalogFixture({ alternates: { tracks: [songs[0]], source: 'catalog' }, search: { results: [songs[2]], source: 'catalog' } });
+      for (let failure = 0; failure < 24 && !f.calls.errors.length; failure++) await f.context.production.handlePlaybackFailure({ code });
+      assert.deepEqual(f.calls.requests.map(request => request.url), [`/api/catalog/alternates?id=${songs[0].id}`], 'One catalog lookup and no search loop');
+      assert.equal(f.calls.reloads, code === 'stall' ? 0 : 2, 'Same-video retries are unchanged');
+      assert.equal(f.state().youtubeVideo.id, before.id, 'Another song is never swapped in');
+      assert.equal(f.state().youtubeVideo.queueEntryId, before.queueEntryId);
+      assert.deepEqual(f.calls.toasts, [], 'No "Trying another upload" when nothing was swapped');
+      assert.equal(f.calls.errors.length, 1); assert.equal(f.calls.errors[0].code, code);
+      assert.equal(f.calls.pauses, 1); assert.equal(f.state().isPlaying, false);
+    });
+  }
+  await check('In catalog mode, a failed catalog lookup never swaps in a search result', async () => {
+    const f = fixture(), before = f.state().youtubeVideo;
+    f.catalogFixture({ alternates: Error('Synthetic catalog outage'), search: { results: [songs[2]], source: 'catalog' } });
+    await f.context.production.handlePlaybackFailure({ code: 'stall' });
+    assert.equal(f.state().youtubeVideo.id, before.id);
+    assert.deepEqual(f.calls.toasts, []);
+    assert.equal(f.calls.errors.length, 1); assert.equal(f.state().isPlaying, false);
+  });
   await check('An unplayable video is reported and swapped for a catalog video of the same song', async () => {
     const f = fixture(), entry = f.state().youtubeVideo.queueEntryId;
-    f.catalogFixture({ alternates: { tracks: [songs[1]] }, search: { results: [songs[2]] } });
+    f.catalogFixture({ alternates: { tracks: [songs[1]], source: 'catalog' }, search: { results: [songs[2]], source: 'catalog' } });
     await f.context.production.handlePlaybackFailure({ code: 150 });
     assert.deepEqual(f.calls.requests.map(request => request.url), ['/api/catalog/broken', `/api/catalog/alternates?id=${songs[0].id}`]);
     // JSON: the options object comes from the player's VM realm.
@@ -365,15 +391,40 @@ async function watchFor(f, milliseconds, { progressing = false } = {}) {
     assert.equal(f.state().youtubeVideo.queueEntryId, entry);
     assert.equal(f.calls.errors.length, 0);
   });
-  await check('An unplayable video with no other catalog video stops without a YouTube search', async () => {
-    const f = fixture(), before = f.state().youtubeVideo;
-    f.catalogFixture({ alternates: { tracks: [songs[0]] }, search: { results: [songs[2]] } });
-    await f.context.production.handlePlaybackFailure({ code: 100 });
-    assert(!f.calls.requests.some(request => request.url.startsWith('/api/youtube-search')), 'A search result is never swapped in for an unplayable video');
-    assert.equal(f.state().youtubeVideo.id, before.id);
-    assert.equal(f.state().youtubeVideo.queueEntryId, before.queueEntryId);
-    assert.equal(f.calls.errors.length, 1); assert.equal(f.calls.errors[0].code, 100);
-    assert.equal(f.calls.pauses, 1); assert.equal(f.state().isPlaying, false);
+  for (const alternates of [{ tracks: [songs[0]], source: 'catalog' }, { tracks: [], source: 'off' }]) {
+    await check(`An unplayable video with no other catalog video stops without a YouTube search (${alternates.source})`, async () => {
+      const f = fixture(), before = f.state().youtubeVideo;
+      f.catalogFixture({ alternates, search: { results: [songs[2]] } });
+      await f.context.production.handlePlaybackFailure({ code: 100 });
+      assert(!f.calls.requests.some(request => request.url.startsWith('/api/youtube-search')), 'A search result is never swapped in for an unplayable video');
+      assert.equal(f.state().youtubeVideo.id, before.id);
+      assert.equal(f.state().youtubeVideo.queueEntryId, before.queueEntryId);
+      assert.equal(f.calls.errors.length, 1); assert.equal(f.calls.errors[0].code, 100);
+      assert.equal(f.calls.errors[0].message, 'This video was removed or made private.');
+      assert.equal(f.calls.errors[0].youtubeLinkLabel, '', 'A removed video gets no YouTube link');
+      assert.equal(f.calls.pauses, 1); assert.equal(f.state().isPlaying, false);
+    });
+  }
+  // Catalog radio already goes artist, similar artists, genre; YouTube mode keeps its keyword searches.
+  for (const mode of ['catalog', 'youtube']) {
+    await check(`A radio top-up in ${mode} mode ${mode === 'catalog' ? 'skips' : 'keeps'} the keyword searches`, async () => {
+      const f = fixture();
+      f.catalogFixture({ radio: { results: [songs[1]], source: mode === 'catalog' ? 'catalog' : 'youtube-mix' }, search: { results: [songs[2]] } });
+      await f.context.production.extendQueue();
+      const urls = f.calls.requests.map(request => new URL(request.url, 'http://localhost'));
+      assert.deepEqual(urls.filter(url => url.pathname === '/api/youtube-radio').map(url => url.searchParams.get('id')), [songs[0].id]);
+      const searches = urls.filter(url => url.pathname === '/api/youtube-search');
+      if (mode === 'catalog') assert.equal(searches.length, 0, 'Catalog radio answered, so no keyword searches');
+      else assert(searches.length > 0 && searches.every(url => url.searchParams.get('purpose') === 'radio'), 'YouTube mode still runs its keyword searches');
+      assert.deepEqual(f.state().youtubeQueue.slice(1).map(track => track.id).sort(), mode === 'catalog' ? [songs[1].id] : [songs[1].id, songs[2].id]);
+    });
+  }
+  await check('An empty catalog radio still falls back to the keyword searches', async () => {
+    const f = fixture();
+    f.catalogFixture({ radio: { results: [], source: 'catalog' }, search: { results: [songs[2]], source: 'catalog' } });
+    await f.context.production.extendQueue();
+    assert(f.calls.requests.some(request => request.url.startsWith('/api/youtube-search')));
+    assert.equal(f.state().youtubeQueue.at(-1).id, songs[2].id);
   });
   for (const change of ['none', 'Pause', 'occurrence', 'owner-same-recording', 'context', 'mode-before-render', 'selection-before-render', 'privacy-clear']) {
     await check(`Radio extension handles ${change} without crossing its source scope`, async () => {
