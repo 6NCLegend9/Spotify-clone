@@ -8,6 +8,7 @@ import loadingBarReducer from "./features/loadingBarSlice";
 import languagesReducer from "./features/languagesSlice";
 import settingsReducer from "./features/settingsSlice";
 import appearanceReducer from "./features/appearanceSlice";
+import transitionsReducer from "./features/transitionsSlice";
 import { migrateEqBands } from "@/utils/eqPresets";
 import { migrateLegacySettings } from "@/utils/settingsMigration.mjs";
 import { applyExplicitContentPolicy } from "@/utils/explicitContent.mjs";
@@ -67,6 +68,7 @@ const combinedReducer = combineReducers({
   languages: languagePersistedReducer,
   settings: settingsPersistedReducer,
   appearance: appearanceReducer,
+  transitions: transitionsReducer,
 });
 
 // Passing undefined state makes every slice fall back to its initial state.
