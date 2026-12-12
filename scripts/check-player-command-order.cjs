@@ -16,18 +16,20 @@ const parsed = ts.createSourceFile(componentFile, component, ts.ScriptTarget.Lat
 const names = ['capturePlaybackScope', 'getNextVideo', 'extendQueue', 'playNextOrContinue', 'handlePlaybackFailure',
   'emptyRecovery', 'clearActiveBufferTimers', 'scheduleActiveBufferRecovery', 'watchActiveProgress'];
 const timings = ['STARTUP_GRACE_MS', 'ACTIVE_BUFFER_RECOVERY_MS', 'HEALTHY_PLAYBACK_RESET_MS', 'STALL_NUDGE_MS', 'STALL_RELOAD_MS'];
+// Kept out of the shared callbacks: most cases stub it, catalogFixture() runs the real one.
+const lookup = 'resolveAlternateUpload';
 const bodies = new Map();
 function visit(node) {
-  if (ts.isVariableDeclaration(node) && [...names, ...timings].includes(node.name.getText(parsed))) {
+  if (ts.isVariableDeclaration(node) && [...names, ...timings, lookup].includes(node.name.getText(parsed))) {
     bodies.set(node.name.getText(parsed), node.initializer.getText(parsed));
   }
   ts.forEachChild(node, visit);
 }
 visit(parsed);
-for (const name of [...names.slice(1), ...timings]) assert(bodies.has(name), `Missing actual player callback/timing: ${name}`);
+for (const name of [...names.slice(1), ...timings, lookup]) assert(bodies.has(name), `Missing actual player callback/timing: ${name}`);
 // The old implementation has no scope helper. Do not invent a guard for it:
 // the exact old callbacks must still demonstrate the original failures.
-const callbacks = [...bodies].map(([name, source]) => `const ${name} = ${source};`).join('\n');
+const callbacks = [...bodies].filter(([name]) => name !== lookup).map(([name, source]) => `const ${name} = ${source};`).join('\n');
 const loaded = { exports: {} };
 new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(playerFile, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -146,6 +148,16 @@ function fixture(track = songs[0]) {
       context.resolveAlternateUpload = () => response.promise;
       return response;
     },
+    // The real alternate lookup; `alternates` may be an Error to simulate a catalog outage.
+    catalogFixture({ alternates, search = { results: [] } }) {
+      context.requestJson = async (url, options) => {
+        calls.requests.push({ url, options });
+        const { pathname } = new URL(url, 'http://localhost');
+        if (pathname === '/api/catalog/alternates') { if (alternates instanceof Error) throw alternates; return alternates; }
+        return pathname === '/api/youtube-search' ? search : { success: true };
+      };
+      context.resolveAlternateUpload = vm.runInContext(`(${bodies.get(lookup)})`, context);
+    },
   };
 }
 function select(f, track = songs[2], queue = [songs[2], songs[3]]) {
@@ -178,6 +190,7 @@ async function watchFor(f, milliseconds, { progressing = false } = {}) {
     ...await import(local('src/utils/explicitContent.mjs')),
     ...await import(local('src/utils/youtubeSearchUrl.mjs')),
     ...await import(local('src/components/MusicPlayer/media/mediaPlayerStates.mjs')),
+    decodeTrackFields: (await import(local('src/utils/text.js'))).decodeTrackFields,
   };
   await check('Zero-time startup expires after grace with one retryable paused error', async () => {
     const f = fixture(), selected = f.state().youtubeVideo.queueEntryId;
@@ -315,6 +328,52 @@ async function watchFor(f, milliseconds, { progressing = false } = {}) {
     const pending = f.context.production.handlePlaybackFailure({ code: 'stall' });
     f.dispatch(actions.playPause(false)); const before = f.state();
     response.resolve(null); await pending; assertUnchanged(f, before);
+  });
+  await check('A failing video plays another catalog video of the song before any upload search', async () => {
+    const f = fixture(), entry = f.state().youtubeVideo.queueEntryId;
+    // The catalog lists the failed video too; it must be skipped.
+    f.catalogFixture({ alternates: { tracks: [songs[0], songs[1]] }, search: { results: [songs[2]] } });
+    for (let failure = 0; failure < 3; failure++) await f.context.production.handlePlaybackFailure({ code: 5 });
+    assert.equal(f.calls.reloads, 2, 'The same video is retried twice first');
+    assert.deepEqual(f.calls.requests.map(request => request.url), [`/api/catalog/alternates?id=${songs[0].id}`], 'The catalog answers before any upload search, and a transient error is not reported as broken');
+    assert.equal(f.state().youtubeVideo.id, songs[1].id);
+    assert.equal(f.state().youtubeVideo.queueEntryId, entry);
+    assert.equal(f.state().isPlaying, true);
+  });
+  for (const [label, alternates] of [['lists only the failed video', { tracks: [songs[0]] }], ['is unavailable', Error('Synthetic catalog outage')]]) {
+    await check(`When the catalog ${label}, recovery falls back to the upload search`, async () => {
+      const f = fixture();
+      f.catalogFixture({ alternates, search: { results: [songs[0], songs[2]] } });
+      await f.context.production.handlePlaybackFailure({ code: 'stall' });
+      const [catalog, search, ...rest] = f.calls.requests.map(request => new URL(request.url, 'http://localhost'));
+      assert.equal(rest.length, 0);
+      assert.equal(catalog.pathname, '/api/catalog/alternates');
+      assert.equal(catalog.searchParams.get('id'), songs[0].id);
+      assert.equal(search.pathname, '/api/youtube-search');
+      assert.equal(search.searchParams.get('purpose'), 'queue');
+      assert.equal(f.state().youtubeVideo.id, songs[2].id, 'The first result that is not the failed video plays');
+    });
+  }
+  await check('An unplayable video is reported and swapped for a catalog video of the same song', async () => {
+    const f = fixture(), entry = f.state().youtubeVideo.queueEntryId;
+    f.catalogFixture({ alternates: { tracks: [songs[1]] }, search: { results: [songs[2]] } });
+    await f.context.production.handlePlaybackFailure({ code: 150 });
+    assert.deepEqual(f.calls.requests.map(request => request.url), ['/api/catalog/broken', `/api/catalog/alternates?id=${songs[0].id}`]);
+    // JSON: the options object comes from the player's VM realm.
+    assert.equal(JSON.stringify(f.calls.requests[0].options), JSON.stringify({ method: 'POST', body: { id: songs[0].id } }));
+    assert.equal(f.state().youtubeVideo.id, songs[1].id);
+    assert.equal(f.state().youtubeVideo.queueEntryId, entry);
+    assert.equal(f.calls.errors.length, 0);
+  });
+  await check('An unplayable video with no other catalog video stops without a YouTube search', async () => {
+    const f = fixture(), before = f.state().youtubeVideo;
+    f.catalogFixture({ alternates: { tracks: [songs[0]] }, search: { results: [songs[2]] } });
+    await f.context.production.handlePlaybackFailure({ code: 100 });
+    assert(!f.calls.requests.some(request => request.url.startsWith('/api/youtube-search')), 'A search result is never swapped in for an unplayable video');
+    assert.equal(f.state().youtubeVideo.id, before.id);
+    assert.equal(f.state().youtubeVideo.queueEntryId, before.queueEntryId);
+    assert.equal(f.calls.errors.length, 1); assert.equal(f.calls.errors[0].code, 100);
+    assert.equal(f.calls.pauses, 1); assert.equal(f.state().isPlaying, false);
   });
   for (const change of ['none', 'Pause', 'occurrence', 'owner-same-recording', 'context', 'mode-before-render', 'selection-before-render', 'privacy-clear']) {
     await check(`Radio extension handles ${change} without crossing its source scope`, async () => {

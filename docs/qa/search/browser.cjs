@@ -18,6 +18,11 @@ const channelId = "UCabcdefghijklmnopqrstuv";
 const artist = { id: channelId, title: "Blue Artist", thumbnail: "/icon-192x192.png" };
 const tracks = Array.from({ length: 8 }, (_, index) => ({ id: `qa${String(index).padStart(9, "0")}`, title: `Blue song ${index + 1}`, channel: artist.title, channelId, duration: 180 + index, thumbnail: "/icon-192x192.png" }));
 const playlist = { id: "PLabcdefghijklmnopqrstuv", title: "Blue essentials", channel: artist.title, thumbnail: "/icon-192x192.png" };
+// CATALOG_SOURCE=database answers in the same contracts: artist IDs are MusicBrainz IDs, playlists are list slugs.
+const mbid = "00000000-0000-4000-8000-0000000000a1";
+const catalogArtist = { id: mbid, title: "Catalog Choir", channel: "Catalog Choir", channelId: mbid, thumbnail: "/icon-192x192.png" };
+const catalogTracks = [1, 2].map(n => ({ id: `qc${String(n).padStart(9, "0")}`, title: `Catalog hymn ${n}`, channel: catalogArtist.title, channelId: mbid, artists: [{ name: catalogArtist.title, channelId: mbid }], duration: 200 + n, thumbnail: "/icon-192x192.png" }));
+const catalogList = { id: "genre:choral", title: "Choral", channel: "", thumbnail: "/icon-192x192.png" };
 let browser, currentPage;
 const results = [];
 (async () => {
@@ -38,15 +43,19 @@ const results = [];
     });
     const page = await context.newPage(); currentPage = page;
     const errors = [], writes = [], searchRequests = [];
-    let recents = ["Blue evening", "Blue sunrise"], favourites = [], failSearch = false;
+    let recents = ["Blue evening", "Blue sunrise"], favourites = [], failSearch = false, signedIn = true;
     page.on("pageerror", error => errors.push(error.message));
     await context.route("**/*", async route => {
       const request = route.request(), url = new URL(request.url());
       if (url.origin !== origin) return route.abort();
       if (!url.pathname.startsWith("/api/")) return route.continue();
       let body = { success: true, data: [] };
-      if (url.pathname === "/api/auth/session") body = { user: { id: "507f1f77bcf86cd799439013", name: "Search QA", email: "qa@example.invalid" }, expires: "2099-01-01T00:00:00Z" };
-      if (url.pathname === "/api/settings") body = { authenticated: true, settings: { privateSession: false, explicitContent: true } };
+      if (url.pathname === "/api/auth/session") body = signedIn ? { user: { id: "507f1f77bcf86cd799439013", name: "Search QA", email: "qa@example.invalid" }, expires: "2099-01-01T00:00:00Z" } : {};
+      if (url.pathname === "/api/settings") body = { authenticated: signedIn, settings: { privateSession: false, explicitContent: true } };
+      if (url.pathname === "/api/catalog/request") {
+        writes.push({ endpoint: "song-request", method: request.method(), payload: request.postDataJSON() });
+        body = { success: true, data: { requested: true }, message: "Song requested" };
+      }
       if (url.pathname === "/api/userPlaylists") body = { success: true, data: { playlists: [] } };
       if (url.pathname === "/api/followedArtists") body = { success: true, data: [], artists: [] };
       if (url.pathname === "/api/media/resolve") body = { enabled: false };
@@ -71,6 +80,8 @@ const results = [];
         if (failSearch) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Synthetic search outage" }) });
         const type = url.searchParams.get("type"), empty = url.searchParams.get("q") === "No synthetic matches";
         body = { results: empty ? [] : type === "channel" ? [artist] : type === "playlist" ? [playlist] : url.searchParams.has("pageToken") ? [tracks[5], tracks[6], tracks[7]] : tracks.slice(0, 6), nextPageToken: empty || type !== "video" || url.searchParams.has("pageToken") ? "" : "synthetic-page-2" };
+        const query = url.searchParams.get("q") || "";
+        if (query.startsWith("Catalog")) body = { results: query === "Catalog missing song" ? [] : type === "channel" ? [catalogArtist] : type === "playlist" ? [catalogList] : catalogTracks, source: "catalog", nextPageToken: "" };
       }
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
     });
@@ -139,6 +150,7 @@ const results = [];
     assert.equal(await result.getByRole("button", { name: "All", exact: true }).getAttribute("aria-pressed"), "true");
     assert((await result.getByRole("link", { name: "Blue Artist Artist", exact: true }).first().getAttribute("href")).startsWith(`/artist/${channelId}`));
     assert((await result.getByRole("link", { name: "View playlist Blue essentials", exact: true }).getAttribute("href")).startsWith(`/youtube-playlist/${playlist.id}`));
+    assert.equal(await result.getByRole("button", { name: "Request this song", exact: true }).count(), 0, "YouTube-sourced results have no request button");
     await result.getByRole("button", { name: "Songs", exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll("[data-search-track]").length === 6);
     await result.getByRole("button", { name: "Load more results", exact: true }).click();
@@ -262,12 +274,31 @@ const results = [];
     await page.getByRole("region", { name: "Search results for Blue song 1", exact: true }).waitFor();
     await page.goto(origin + "/search/No%20synthetic%20matches", { waitUntil: "domcontentloaded" });
     await page.getByRole("heading", { name: "No music found", exact: true }).waitFor();
+    await page.goto(origin + "/search/Catalog%20Choir", { waitUntil: "domcontentloaded" });
+    const catalogResult = page.getByRole("region", { name: "Search results for Catalog Choir", exact: true });
+    // An exact catalog artist match becomes the Top result once the artist results load.
+    await catalogResult.getByRole("region", { name: "Top result", exact: true }).locator(`a[href^="/artist/${mbid}?"]`).waitFor();
+    const artistHrefs = await catalogResult.locator("a[href^='/artist']").evaluateAll(nodes => nodes.map(node => node.getAttribute("href")));
+    assert(artistHrefs.length >= 4 && artistHrefs.every(href => href.startsWith(`/artist/${mbid}?`)), `Top result, song credits and artist card open the MusicBrainz artist page: ${artistHrefs}`);
+    assert((await catalogResult.getByRole("link", { name: "View playlist Choral", exact: true }).getAttribute("href")).startsWith(`/youtube-playlist/${encodeURIComponent(catalogList.id)}?`), "Catalog lists link by slug");
+    await catalogResult.getByRole("button", { name: "Request this song", exact: true }).click();
+    await catalogResult.getByText("Requested. We will add “Catalog Choir” if we can find it.", { exact: true }).waitFor();
+    assert.deepEqual(writes.filter(write => write.endpoint === "song-request"), [{ endpoint: "song-request", method: "POST", payload: { query: "Catalog Choir" } }], "One request carries the searched text");
+    assert.equal(await catalogResult.getByRole("button", { name: "Request this song", exact: true }).count(), 0, "The button turns into the confirmation");
+    signedIn = false;
+    await page.goto(origin + "/search/Catalog%20missing%20song", { waitUntil: "domcontentloaded" });
+    const missing = page.getByRole("region", { name: "Search results for Catalog missing song", exact: true });
+    await missing.getByRole("heading", { name: "No music found", exact: true }).waitFor();
+    await missing.getByText("Missing a song?", { exact: false }).waitFor();
+    assert.equal(await missing.getByRole("link", { name: "Log in", exact: true }).getAttribute("href"), "/login", "Signed-out visitors get a log-in hint");
+    assert.equal(await missing.getByRole("button", { name: "Request this song", exact: true }).count(), 0, "Signed-out visitors cannot send a request");
+    signedIn = true;
     failSearch = true;
     await page.goto(origin + "/search/Synthetic%20outage", { waitUntil: "domcontentloaded" });
     await page.getByText("Search is temporarily unavailable", { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2), false, "No horizontal page overflow");
     assert.deepEqual(errors, [], "No unhandled UI exceptions");
-    results.push({ device, passed: true, coverage: ["recent removal", "mixed results", "song preview", "filters", "pagination deduplication", "artist links", "playlist links", ...(device === "mobile" ? ["Home-to-Search focus", "mobile input font", "query fill", "live track menu", "simulated keyboard viewport"] : ["desktop live results", "non-search empty focus", "track menu"]), "save track", "playback dispatch", "clear", "dismiss", "explicit artist navigation", "artist-name search index", "query history", "song submission opens results", "empty results", "API failure", "overflow", "unhandled errors"] });
+    results.push({ device, passed: true, coverage: ["recent removal", "mixed results", "song preview", "filters", "pagination deduplication", "artist links", "playlist links", ...(device === "mobile" ? ["Home-to-Search focus", "mobile input font", "query fill", "live track menu", "simulated keyboard viewport"] : ["desktop live results", "non-search empty focus", "track menu"]), "save track", "playback dispatch", "clear", "dismiss", "explicit artist navigation", "artist-name search index", "query history", "song submission opens results", "empty results", "catalog MusicBrainz artist links", "catalog list slugs", "catalog song request", "signed-out request hint", "API failure", "overflow", "unhandled errors"] });
     await context.close();
   }
   fs.writeFileSync(path.join(output, "results.json"), JSON.stringify(results, null, 2));
