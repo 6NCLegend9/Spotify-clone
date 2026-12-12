@@ -2,7 +2,8 @@
 // songs picked for you, tuned by the listener's Kasa Mix settings.
 export const KASA_MIX_BLENDS = { familiar: 0.25, balanced: 0.5, new: 0.75 };
 
-const artistOf = (track) => String(track?.channel || track?.artist || "").trim().toLocaleLowerCase();
+// Catalog tracks join every credit in channel ("Rihanna, Drake"); the first credited artist is the artist.
+const artistOf = (track) => String(track?.artists?.[0]?.name || track?.channel || track?.artist || "").trim().toLocaleLowerCase();
 
 // Small deterministic shuffle so a mix stays the same until the listener refreshes it.
 function seededShuffle(list, seed) {
@@ -46,7 +47,7 @@ export function buildKasaMix({ familiar = [], fresh = [], blend = "balanced", le
 export function mixArtistChoices(familiar, limit = 12) {
   const counts = new Map();
   for (const track of familiar) {
-    const name = String(track?.channel || "").trim();
+    const name = String(track?.artists?.[0]?.name || track?.channel || "").trim();
     if (name) counts.set(name, (counts.get(name) || 0) + 1);
   }
   return [...counts].sort((first, second) => second[1] - first[1]).slice(0, limit).map(([name]) => name);

@@ -36,6 +36,10 @@ test("top artists add up minutes across their songs", () => {
   const artists = topArtists([{ id: "a", minutes: 10, plays: 2 }, { id: "b", minutes: 5, plays: 1 }, { id: "c", minutes: 12, plays: 1 }],
     [{ id: "a", channel: "Nova" }, { id: "b", channel: "Nova" }, { id: "c", channel: "Kite" }]);
   assert.deepEqual(artists.map((artist) => [artist.name, artist.minutes]), [["Nova", 15], ["Kite", 12]]);
+  // Catalog tracks join every credit in channel; minutes go to the first credited artist.
+  const collab = { id: "d", channel: "Nova, Kite", artists: [{ name: "Nova", channelId: "" }, { name: "Kite", channelId: "" }] };
+  assert.deepEqual(topArtists([{ id: "a", minutes: 10, plays: 2 }, { id: "d", minutes: 3, plays: 1 }], [{ id: "a", channel: "Nova" }, collab])
+    .map((artist) => [artist.name, artist.minutes]), [["Nova", 13]]);
 });
 
 test("Your Year follows the listening insights switch", () => {
@@ -63,6 +67,13 @@ test("Kasa Mix follows the blend, length, leave-out list and has no repeats", ()
   assert.deepEqual(buildKasaMix({ familiar, fresh, seed: "same" }).map((track) => track.id), buildKasaMix({ familiar, fresh, seed: "same" }).map((track) => track.id), "same seed, same mix");
   assert.equal(buildKasaMix({ familiar: [], fresh: [], seed: "z" }).length, 0);
   assert.deepEqual(mixArtistChoices([song("a", "B"), song("b", "A"), song("c", "B")]), ["B", "A"]);
+});
+
+test("Kasa Mix treats a catalog collab as its first credited artist", () => {
+  const collab = { ...song("w", "Rihanna, Drake"), artists: [{ name: "Rihanna", channelId: "" }, { name: "Drake", channelId: "" }] };
+  const familiar = [collab, song("r", "Rihanna"), song("d", "Drake")];
+  assert.deepEqual(mixArtistChoices(familiar), ["Rihanna", "Drake"]);
+  assert.deepEqual(buildKasaMix({ familiar, skipArtists: ["Rihanna"], seed: "c" }).map((track) => track.id), ["d"], "leaving out Rihanna leaves out her collab");
 });
 
 test("Kasa Mix settings are validated", () => {

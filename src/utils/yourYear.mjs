@@ -50,7 +50,9 @@ export function topArtists(topTracks, metadata, limit = 5) {
   const byId = new Map((metadata || []).map((track) => [track.id, track]));
   const artists = new Map();
   for (const entry of topTracks || []) {
-    const name = String(byId.get(entry.id)?.channel || "").trim();
+    // Catalog tracks join every credit in channel ("Rihanna, Drake"); minutes go to the first credited artist.
+    const track = byId.get(entry.id);
+    const name = String(track?.artists?.[0]?.name || track?.channel || "").trim();
     if (!name) continue;
     const artist = artists.get(name) || { name, minutes: 0, plays: 0 };
     artist.minutes += entry.minutes; artist.plays += entry.plays;

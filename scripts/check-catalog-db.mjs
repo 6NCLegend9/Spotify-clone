@@ -70,7 +70,8 @@ const songs = [
   song("golfg000002", G, "Neon Lights", 980, ["pop"]),
   song("golfg000003", G, "Open Window", 970, ["pop"]),
   song("orphn000001", A, "No Credits Here", 10, [], { artists: [{ name: "Unknown Artist" }] }),
-  song("duets000001", A, "Twin Flame", 5, ["folk"], { artists: [{ name: "Alpha Band", mbid: A }, { name: "Bravo Duo", mbid: B }] }),
+  // A rock duet credited to Alpha Band first: in radio it counts as Alpha Band, not as a new "Alpha Band, Bravo Duo" artist.
+  song("duets000001", A, "Twin Flame", 5, ["rock"], { artists: [{ name: "Alpha Band", mbid: A }, { name: "Bravo Duo", mbid: B }] }),
 ];
 const lists = [
   { _id: "top", title: "Top songs", kind: "top", songs: ["foxtr000001", "alpha000004", "golfg000001", "alphaalt001", "alpha000001"] },
@@ -153,7 +154,7 @@ test("getSongs reads at most 200 distinct IDs, counted after duplicates are remo
 test("radio plays the seed artist, then similar artists, then the genre, without the seed or broken songs", async () => {
   const tracks = await catalog.radio("alpha000001");
   // One more song by the seed artist, then similar artists most similar first (Charlie, then the more popular Bravo),
-  // then rock (Delta, Echo); no jazz or pop.
+  // then rock (Delta, Echo); no jazz or pop. The rock duet "Twin Flame" is Alpha Band's, who already played.
   assert.deepEqual(ids(tracks), [
     "alpha000002", "charl000001", "bravo000001", "delta000001", "charl000002", "bravo000002", "delta000002", "echos000001", "echos000002",
   ]);
@@ -176,7 +177,10 @@ test("radio keeps variety and leaves out songs the listener already has, even as
 
 test("radio after a duet caps its first credited artist at one song", async () => {
   const tracks = await catalog.radio("duets000001");
-  assert.deepEqual(ids(tracks), ["alpha000001", "charl000001", "bravo000001", "charl000002", "bravo000002"]);
+  // The duet is rock, so rock (Delta, Echo) follows the similar artists; Alpha Band still plays once.
+  assert.deepEqual(ids(tracks), [
+    "alpha000001", "charl000001", "bravo000001", "delta000001", "charl000002", "bravo000002", "delta000002", "echos000001", "echos000002",
+  ]);
   assert.equal(tracks.filter((track) => track.channel === "Alpha Band").length, 1);
 });
 
