@@ -41,6 +41,8 @@ function handler(file, model = Room, overrides = {}) {
     "@/utils/jamRooms.mjs": rooms,
     "@/utils/jamAuthorization.mjs": { jamEventRole },
     "@/utils/jamSigning": { jamPublicKey: () => "isolated-index-test", signJamEvent: value => value },
+    "@/utils/catalog.mjs": { catalogEnabled: () => false },
+    "@/utils/catalogPlayback.mjs": { trackRef: value => value, withCatalogDetails: async values => values },
     ...overrides,
   };
   const realRequire = createRequire(source);

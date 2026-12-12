@@ -7,6 +7,8 @@ import { FRIEND_CODE, MAX_FRIENDS, friendActivity } from "@/utils/friends.mjs";
 import { isRateLimited } from "@/utils/rateLimit";
 import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
 import { getAuthenticatedAccount } from "@/utils/userAccount";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { withCatalogDetails } from "@/utils/catalogPlayback.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -56,6 +58,15 @@ export async function GET(request) {
     const friends = users.map((friend) => ({ id: String(friend._id), name: friend.userName, image: friend.imageUrl || "",
       activity: friendActivity(dataById.get(String(friend.userData))) }))
       .sort((first, second) => (Date.parse(second.activity?.playedAt) || 0) - (Date.parse(first.activity?.playedAt) || 0) || first.name.localeCompare(second.name));
+    if (catalogEnabled()) {
+      // History keeps only IDs in catalog mode: the friend's latest song is described from the catalog.
+      const songs = await withCatalogDetails(friends.map((friend) => friend.activity).filter(Boolean));
+      const byId = new Map(songs.map((song) => [song.id, song]));
+      for (const friend of friends) {
+        const song = friend.activity && byId.get(friend.activity.id);
+        if (song) Object.assign(friend.activity, { title: song.title || friend.activity.title, channel: song.channel || friend.activity.channel, thumbnail: song.thumbnail || friend.activity.thumbnail });
+      }
+    }
     return NextResponse.json({ success: true, code: await ensureCode(userData), shareListening: userData.settings?.shareListening === true, friends }, { headers: NO_STORE });
   } catch (error) {
     return handleApiError(error, "load friends");

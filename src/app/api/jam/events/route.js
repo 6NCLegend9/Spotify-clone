@@ -6,8 +6,14 @@ import { isRateLimited } from "@/utils/rateLimit";
 import { jamEventRole } from "@/utils/jamAuthorization.mjs";
 import { signJamEvent } from "@/utils/jamSigning";
 import { persistentRoomExpiry, sanitizeArcadeScore, sanitizeSavedQueue, sanitizeSavedTrack } from "@/utils/jamRooms.mjs";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { trackRef } from "@/utils/catalogPlayback.mjs";
 
 export const runtime = "nodejs";
+
+// In catalog mode a saved Jam keeps IDs only (no YouTube titles or pictures stored).
+const savedQueue = (queue) => (catalogEnabled() ? sanitizeSavedQueue(queue).map(trackRef) : sanitizeSavedQueue(queue));
+const savedTrack = (track) => (catalogEnabled() ? trackRef(sanitizeSavedTrack(track)) : sanitizeSavedTrack(track));
 export async function POST(request) {
   try {
     if (!isTrustedRequestOrigin(request)) return apiError("FORBIDDEN");
@@ -49,8 +55,8 @@ export async function POST(request) {
           $set: {
             closed: true,
             expiresAt: persistentRoomExpiry(),
-            savedQueue: sanitizeSavedQueue(body.payload.queue || room.savedQueue),
-            savedTrack: sanitizeSavedTrack(body.payload.track || room.savedTrack),
+            savedQueue: savedQueue(body.payload.queue || room.savedQueue),
+            savedTrack: savedTrack(body.payload.track || room.savedTrack),
           },
         });
       } else {
@@ -63,8 +69,8 @@ export async function POST(request) {
         hostSeenAt: new Date(),
       };
       if (room.persistent && body.event === "sync") {
-        update.savedQueue = sanitizeSavedQueue(body.payload.queue);
-        update.savedTrack = sanitizeSavedTrack(body.payload.track);
+        update.savedQueue = savedQueue(body.payload.queue);
+        update.savedTrack = savedTrack(body.payload.track);
       }
       await JamRoom.updateOne({ _id: room._id, closed: false }, { $set: update });
     }

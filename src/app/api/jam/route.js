@@ -13,8 +13,13 @@ import {
   persistentRoomExpiry,
   summarizePersistentRoom,
 } from "@/utils/jamRooms.mjs";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { withCatalogDetails } from "@/utils/catalogPlayback.mjs";
 
 export const runtime = "nodejs";
+
+// Saved Jam queues keep IDs only in catalog mode; titles and pictures come from the catalog.
+const withDetails = async (tracks) => (catalogEnabled() ? withCatalogDetails(tracks) : tracks.filter(Boolean));
 
 function mintCode() {
   return Array.from({ length: JAM_CODE_LENGTH }, () => JAM_CODE_ALPHABET[randomInt(JAM_CODE_ALPHABET.length)]).join("");
@@ -113,8 +118,9 @@ export async function GET(request) {
       hostId: String(user._id),
       persistent: true,
     }).sort({ name: 1 }).limit(12).lean();
+    const current = new Map((await withDetails(rooms.map((room) => room.savedTrack))).map((track) => [track.id, track]));
     return apiSuccess(
-      { rooms: rooms.map(summarizePersistentRoom).filter(Boolean) },
+      { rooms: rooms.map((room) => summarizePersistentRoom({ ...room, savedTrack: current.get(room.savedTrack?.id) || room.savedTrack })).filter(Boolean) },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
@@ -139,8 +145,8 @@ export async function POST(request) {
         return apiSuccess({
           ...grant(opened.room, userId, {
             restored: opened.restored,
-            queue: opened.restored ? opened.room.savedQueue || [] : undefined,
-            track: opened.restored ? opened.room.savedTrack || null : undefined,
+            queue: opened.restored ? await withDetails(opened.room.savedQueue || []) : undefined,
+            track: opened.restored ? (await withDetails([opened.room.savedTrack]))[0] || null : undefined,
           }),
         }, { headers: { "Cache-Control": "private, no-store" } });
       }
