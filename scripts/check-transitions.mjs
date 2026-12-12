@@ -195,3 +195,23 @@ test("the player uses the per-pair override, the style curves and the YouTube sa
   assert.match(deck, /transitionGains\(style, progress\)/);
   assert.doesNotMatch(deck, /Math\.cos|Math\.sin/, "no fixed equal-power curve left in the ramp");
 });
+
+test("radio order prefers songs that mix well, without moving any song far or repeating an artist", async () => {
+  const { mixFriendlyOrder, mixScore } = await import("../src/utils/transitions.mjs");
+  const seed = { id: "seed", channel: "A", bpm: 120, key: "8A" };
+  const tracks = [
+    { id: "far", channel: "B", bpm: 90, key: "3B" },
+    { id: "same-artist", channel: "A", bpm: 120, key: "8A" },
+    { id: "match", channel: "C", bpm: 121, key: "9A" },
+    { id: "late", channel: "D", bpm: 120, key: "8A" },
+    { id: "last", channel: "E" },
+  ];
+  assert.equal(mixScore(seed, tracks[2]), 2);
+  assert.equal(mixScore(seed, tracks[1]), 0, "same artist back to back loses its match points");
+  const order = mixFriendlyOrder(tracks, seed).map((track) => track.id);
+  assert.equal(order[0], "match");
+  assert.deepEqual([...order].sort(), tracks.map((track) => track.id).sort(), "every song stays, none added");
+  tracks.forEach((track, index) => assert.ok(order.indexOf(track.id) >= index - 3, `${track.id} moves at most window − 1 places earlier`));
+  assert.deepEqual(mixFriendlyOrder([], seed), []);
+  assert.deepEqual(mixFriendlyOrder(tracks.slice(0, 1), seed).map((track) => track.id), ["far"]);
+});

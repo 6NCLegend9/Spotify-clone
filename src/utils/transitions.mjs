@@ -106,3 +106,28 @@ export function transitionGains(style, progress) {
 export function transitionKey(fromId, toId) {
   return `${fromId}>${toId}`;
 }
+
+const leadArtist = (track) => String(track?.artists?.[0]?.name || track?.channel || "").toLowerCase();
+
+/** How well b follows a: +1 compatible key, +1 close tempo, −2 same lead artist back to back. */
+export function mixScore(a, b) {
+  const sameArtist = leadArtist(a) && leadArtist(a) === leadArtist(b);
+  return (keysCompatible(a?.key, b?.key) ? 1 : 0) + (tempoClose(a?.bpm, b?.bpm) ? 1 : 0) - (sameArtist ? 2 : 0);
+}
+
+/** Radio order that mixes well: each next song is the best match among the next `window` in line,
+ *  so the variety the list already has moves by at most window − 1 places. */
+export function mixFriendlyOrder(tracks, start, window = 4) {
+  const rest = [...(tracks || [])];
+  const ordered = [];
+  let previous = start;
+  while (rest.length) {
+    let best = 0;
+    for (let index = 1; index < Math.min(window, rest.length); index += 1) {
+      if (mixScore(previous, rest[index]) > mixScore(previous, rest[best])) best = index;
+    }
+    [previous] = rest.splice(best, 1);
+    ordered.push(previous);
+  }
+  return ordered;
+}

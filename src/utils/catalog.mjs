@@ -4,6 +4,7 @@ import CatalogSong from "@/models/CatalogSong";
 import CatalogArtist from "@/models/CatalogArtist";
 import CatalogList from "@/models/CatalogList";
 import { diversifyRadioTracks } from "@/utils/radioSeed.mjs";
+import { mixFriendlyOrder } from "@/utils/transitions.mjs";
 import { cleanTitle } from "@/utils/text";
 import {
   artistSearchPipeline, catalogTrack, escapeRegex, isMbid, songSearchPipeline, videoThumbnail,
@@ -140,12 +141,14 @@ export async function radio(seedId, { limit = 24, excludeTracks = [] } = {}) {
     seed.genres?.length ? topSongs({ genres: { $in: seed.genres.slice(0, 3) } }, 40) : [],
   ]);
   const seedTrack = catalogTrack(seed, seedId);
-  return diversifyRadioTracks([...own, ...similar.flat(), ...genre].map((song) => catalogTrack(song)), {
+  const varied = diversifyRadioTracks([...own, ...similar.flat(), ...genre].map((song) => catalogTrack(song)), {
     // The first credited artist, not "A, B": a duet seed still caps its main artist at one song.
     seedArtist: seed.artists?.[0]?.name || "",
     excludeTracks: [seedTrack, ...excludeTracks],
     limit,
   });
+  // Songs whose key and tempo suit the one before play first (Auto transitions then blend them).
+  return mixFriendlyOrder(varied, seedTrack);
 }
 
 /** A nightly list (top, genre, decade, new) with its songs, each once, by the video that plays now. */
