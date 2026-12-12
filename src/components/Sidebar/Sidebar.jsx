@@ -18,11 +18,11 @@ import {
   X as IoClose,
 } from "lucide-react";
 
-import { canUseArcade } from "@/utils/arcadeAccess";
 
 import { useNav } from "../Layout/AppShell";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import Playlists from "./Playlists";
+import { friendsIcon, mixIcon, yearIcon } from "../FeatureIcon";
 import ItemMenu from "../ItemMenu";
 import { requestJamOpen } from "@/utils/jam.mjs";
 
@@ -40,8 +40,11 @@ const Sidebar = () => {
     ["Your Library", "/library", FiDisc],
     ["Recently Played", "/recently-played", FiDisc],
     ["Liked Songs", "/library/liked", FiHeart],
+    ["Kasa Mix", "/kasa-mix", mixIcon],
+    ["Your Year", "/your-year", yearIcon],
     ["Following", "/following", FiUsers],
-    ...(canUseArcade(session?.user?.email) ? [["Beat Arcade", "/arcade", MdSportsEsports]] : []),
+    ["Friends", "/friends", friendsIcon],
+    ...(session?.user?.arcade === true ? [["Beat Arcade", "/arcade", MdSportsEsports]] : []),
     ["Settings", "/settings", FiSettings],
   ];
   return (
@@ -63,7 +66,7 @@ const Sidebar = () => {
       </nav>}
       <div id="sidebar-library-content" className="kasa-library-scroll">
         <Playlists compact={collapsed} />
-        {!collapsed && <details className="kasa-sidebar-extra phone-only-block"><summary>More from HayKasa</summary>
+        {!collapsed && <details className="kasa-sidebar-extra phone-only-block"><summary>More from HeyKasa</summary>
           <nav aria-label="Library and account">
             {links.filter(([, href]) => href !== "/").map(([label, href, Icon]) => (
               <Link key={href} href={href} onClick={go} aria-current={isActive(href) ? "page" : undefined} className={`nav-link ${isActive(href) ? "is-active" : ""}`}><Icon aria-hidden="true" className="text-lg shrink-0" /><span>{label}</span></Link>

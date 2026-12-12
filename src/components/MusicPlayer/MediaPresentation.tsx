@@ -11,6 +11,8 @@ import { ChevronDown, ListMusic, Maximize2, Mic2, Minimize2, Music2, Pause, Play
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent } from "react";
 import type { PlayerDockProps } from "./player.types";
 import { PlayerIconButton, Transport } from "./PlayerDock";
+import SleepTimerButton from "./SleepTimerButton";
+import RemoteButton from "./RemoteButton";
 import PlayerTimeline from "./PlayerTimeline";
 import styles from "./mediaPresentation.module.css";
 import { resolveInitialMediaVideoMode, resolveMediaVideoModeAfterCapabilityChange, shouldExposeLiveVideoViewport, shouldRenderMobileVideoPoster } from "./mediaPresentationState.mjs";
@@ -18,6 +20,25 @@ import { setFullScreen } from "@/redux/features/playerSlice";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { COMPACT_TOUCH_QUERY } from "@/utils/responsivePolicy.mjs";
 import { HIDDEN_YOUTUBE_VIEWPORT } from "@/utils/youtubePresentationPolicy.mjs";
+
+// The artist's picture for "Artists on this track". The artist endpoint is CDN-cached, so a
+// credit costs at most one request per artist; a credit without a channel is looked up by name.
+const artistPortraits = new Map<string, Promise<string>>();
+function ArtistCreditAvatar({ channelId, name }: { channelId?: string; name: string }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    setSrc("");
+    const key = channelId || name;
+    if (!key) return undefined;
+    let active = true;
+    if (!artistPortraits.has(key)) artistPortraits.set(key, fetch(`/api/artist-sections?${channelId ? "id" : "name"}=${encodeURIComponent(key)}`)
+      .then((response) => response.ok ? response.json() : null).then((data) => String(data?.artist?.thumbnail || "")).catch(() => ""));
+    void artistPortraits.get(key)!.then((url) => { if (active) setSrc(url); });
+    return () => { active = false; };
+  }, [channelId, name]);
+  return <span className={styles.artistAvatar} aria-hidden="true">{src ? <img src={src} alt="" width={44} height={44} onError={() => setSrc("")} /> : <Music2 size={22} />}</span>;
+}
+
 
 const SyncedLyrics = dynamic(() => import("./SyncedLyrics"), { ssr: false });
 const ClockedSyncedLyrics = dynamic(() => import("./ClockedSyncedLyrics"), { ssr: false });
@@ -532,6 +553,8 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
     <div className={styles.mobileExtras}>{props.qualityControl}{props.volume}
       {canLyrics && <PlayerIconButton label={view === "lyrics" ? "Close lyrics" : "Show live lyrics"} active={view === "lyrics"} onClick={view === "lyrics" ? close : openLyrics}><Mic2 size={20} /></PlayerIconButton>}
       <PlayerIconButton label="Show queue" onClick={openQueue}><ListMusic size={20} /></PlayerIconButton>
+      <SleepTimerButton />
+      <RemoteButton />
       {props.trackActions}
     </div>
   </div>;
@@ -569,7 +592,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
           {!mobile && artistCredits.length > 0 && <section className={styles.detailCard} aria-label="Artists on this track">
             <h3>Artists on this track</h3>
             {artistCredits.map((artist) => <Link key={artist.channelId || artist.name} href={artistPageHref(artist.channelId, artist.name)} onClick={dismiss} className={styles.artistCredit}>
-              <span className={styles.artistAvatar} aria-hidden="true"><Music2 size={22} /></span>
+              <ArtistCreditAvatar channelId={artist.channelId} name={artist.name} />
               <span><strong>{artist.name}</strong><small>Visit artist</small></span>
             </Link>)}
           </section>}
@@ -591,7 +614,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
           </section>}
           {mobile && <section className={styles.detailCard} aria-label="Track information">
             <h3>Track information</h3><dl><dt>Title</dt><dd>{props.track.title}</dd>
-            {props.track.channel && <><dt>Artist / channel</dt><dd>{props.track.channel}</dd></>}
+            {props.track.channel && <><dt>Artist</dt><dd>{props.track.channel}</dd></>}
             {playbackContext?.name && <><dt>Playing from</dt><dd>{playbackContext.name}</dd></>}
             </dl>
           </section>}

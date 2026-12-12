@@ -56,17 +56,18 @@ assert.equal(discovery.selectHomeDiscovery([pool.slice(0, 3)], { seenIds: pool.m
 assert.equal(discovery.discoverySeenIds([...pool, ...pool].map(t => t.id)).length, 80);
 assert.equal(discovery.discoverySeenIds(Array.from({ length: 200 }, (_, i) => track(i).id)).length, 96);
 assert.equal(discovery.discoverySeenIds([null, {}, '<script>', 'bad']).length, 0);
+let providerSource = '';
 let account = { userData: structuredClone(profile) }, rotation = 0, providerCalls = 0, limited = false;
 const providerQueries = [];
 const route = load('src/app/api/recommendations/route.js', {
   'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status || 200, headers: options.headers || {} }) } },
   '@/models/UserData': {}, '@/models/Genre': {}, '@/services/genreCatalog': {}, '@/utils/genreTaxonomy': {}, '@/utils/trustedOrigin': {},
-  '@/utils/youtubeApi': { youtubeFetch: async (endpoint, params) => {
+  '@/utils/youtubeApi': { searchMusicGenreSongs: async () => [], searchMusicSimilarSongs: async () => [], youtubeFetch: async (endpoint, params) => {
     providerCalls++;
     providerQueries.push({ endpoint, ...params });
     if (params.type === 'playlist') return { ok: true, data: { items: Array.from({ length: 12 }, (_, i) => ({ id: { playlistId: `PLfixture${String(i).padStart(8, '0')}` }, snippet: { title: `Playlist number ${i}`, channelTitle: 'Curator' } })) } };
     const items = pool.map(t => ({ id: endpoint === 'videos' ? t.id : { videoId: t.id }, snippet: { title: t.title, channelTitle: t.channel, publishedAt: new Date().toISOString() }, status: { embeddable: true, privacyStatus: 'public' } }));
-    return { ok: true, data: { items } };
+    return { ok: true, data: { items }, ...(providerSource ? { source: providerSource } : {}) };
   } },
   '@/utils/text': { cleanTitle: s => s, cleanArtist: s => s },
   '@/utils/explicitContent.mjs': explicit,
@@ -78,6 +79,8 @@ const route = load('src/app/api/recommendations/route.js', {
   '@/utils/userAccount': { getAuthenticatedAccount: async () => account },
   '@/utils/recommendationFeedback.mjs': feedback,
   '@/utils/homeDiscovery.mjs': discovery,
+  '@/utils/catalog.mjs': { catalogEnabled: () => false },
+  '@/utils/catalogLists.mjs': {},
   'node:crypto': { randomInt: () => rotation++ },
 });
 const get = (query = '') => route.GET({ url: `https://example.invalid/api/recommendations${query}` });
@@ -161,6 +164,10 @@ async function highlightCheck() {
 }
 
 (async () => {
+  // The plain video search has no music filter: Home must not build its shelves from it.
+  providerSource = 'fallback';
+  assert.notEqual((await get()).body.source, 'search', 'Home takes nothing from the plain video search');
+  providerSource = ''; rotation = 0;
   let result = await get();
   assert.equal(result.status, 200); assert.equal(result.headers['Cache-Control'], 'private, no-store');
   const firstIds = discovery.homeDiscoveryIds(result.body.sections);
@@ -204,8 +211,9 @@ async function highlightCheck() {
     const refreshed = await get(`?seen=${seen.join(',')}&seenPlaylists=${seenPlaylists.join(',')}`);
     fixtures[name] = { initial: response.body, refreshed: refreshed.body };
   }
-  const composed = discovery.composeHomePage({ status: 'authenticated', history: [...pool.slice(0, 20), pool[0]], releases: [pool[2], ...pool.slice(20, 24)], playlists: [{ _id: 'library1', name: 'Mine' }], forYou: { tracks: pool.slice(18, 45), playlists: [{ id: 'PLone', title: 'Same' }] }, explore: { tracks: pool.slice(20, 70), playlists: [{ id: 'PLtwo', title: 'Same' }, { id: 'PLthree', title: 'Different' }] } });
-  const entirePage = [...composed.quickItems.filter(t => t.type === 'track'), ...composed.history, ...composed.forYou.tracks, ...composed.explore.tracks];
+  const composed = discovery.composeHomePage({ status: 'authenticated', history: [...pool.slice(0, 20), pool[0]], releases: [pool[2], ...pool.slice(20, 24), pool[75]], playlists: [{ _id: 'library1', name: 'Mine' }], forYou: { tracks: pool.slice(18, 45), playlists: [{ id: 'PLone', title: 'Same' }] }, explore: { tracks: pool.slice(20, 70), playlists: [{ id: 'PLtwo', title: 'Same' }, { id: 'PLthree', title: 'Different' }] } });
+  const entirePage = [...composed.quickItems.filter(t => t.type === 'track'), ...composed.history, ...composed.newReleases, ...composed.forYou.tracks, ...composed.explore.tracks];
+  assert.deepEqual(composed.newReleases.map(t => t.id), [pool[75].id], 'Releases not already on the page get their own shelf');
   assert.equal(new Set(entirePage.map(t => t.id)).size, entirePage.length, 'Whole page including quick access, history, releases and both halves has no repeated IDs');
   assert.equal(new Set(entirePage.map(identities.canonicalSongIdentity)).size, entirePage.length, 'No repeated recordings anywhere on homepage');
   assert.equal(composed.forYou.tracks.length, composed.explore.tracks.length);

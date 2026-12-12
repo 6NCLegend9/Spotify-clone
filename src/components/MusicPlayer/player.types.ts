@@ -22,6 +22,7 @@ export interface PlayerDockProps {
   position: number;
   duration: number;
   disabled?: boolean;
+  playDisabled?: boolean;
   nextDisabled?: boolean;
   shuffle: boolean;
   repeat: boolean;

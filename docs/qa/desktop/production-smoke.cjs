@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const ORIGIN = 'https://haykasa.vercel.app';
+const ORIGIN = 'https://heykasa.vercel.app';
 const REPOSITORY = '6NCLegend9/Spotify-clone';
 const output = path.resolve(process.env.HAYKASA_DESKTOP_EVIDENCE || 'artifacts/production-desktop');
 const scratch = path.resolve(process.env.HAYKASA_DESKTOP_SCRATCH || output);
@@ -13,6 +13,61 @@ const save = (name, value) => fs.writeFileSync(path.join(output, name), JSON.str
 const safeError = value => String(value).replace(/https?:\/\/[^\s)]+/g, value => {
   try { const url = new URL(value); return `${url.origin}${url.pathname}`; } catch { return '[URL]'; }
 }).slice(0, 800);
+
+// /api/youtube-search ids per mode: YouTube channels and playlists today, MusicBrainz
+// artist ids and catalog list slugs once production runs CATALOG_SOURCE=database.
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const SEARCH_IDS = {
+  youtube: { video: VIDEO_ID, channel: /^UC[A-Za-z0-9_-]{22}$/, playlist: /^[A-Za-z0-9_-]{12,}$/ },
+  catalog: { video: VIDEO_ID, channel: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    playlist: /^(?:top|new|genre:[a-z0-9-]+|decade:\d{4}s)$/ },
+};
+
+// The search page's own song, artist and playlist requests. Each is checked in the mode
+// it answered in, so a CDN-cached YouTube answer next to a catalog one right after the flip still passes.
+function checkSearch(responses, isAllowedArtworkUrl) {
+  const summary = {};
+  for (const type of ['video', 'channel', 'playlist']) {
+    const response = responses[type];
+    assert.ok(response, `No readable ${type} search response from the search page`);
+    assert.equal(response.status, 200, `${type} search returned ${response.status}`);
+    const mode = response.body.source === 'catalog' ? 'catalog' : 'youtube';
+    const results = response.body.results;
+    assert.ok(Array.isArray(results), `${type} search returned no results list`);
+    // A 2pac playlist is optional: catalog lists are charts, genres and decades.
+    if (type !== 'playlist') assert.ok(results.length > 0, `2pac ${type} search returned nothing (${mode} mode)`);
+    for (const item of results) {
+      assert.match(String(item.id), SEARCH_IDS[mode][type], `${mode} ${type} result has an unexpected id`);
+      if (type !== 'video') continue;
+      assert.ok(!item.channelId || SEARCH_IDS[mode].channel.test(item.channelId), `${mode} song ${item.id} has an unexpected artist id`);
+      // The desktop mini player, album accent and Discord artwork only accept its allow-listed hosts.
+      if (mode === 'catalog') assert.equal(item.thumbnail, `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`);
+      else assert.ok(!item.thumbnail || isAllowedArtworkUrl(item.thumbnail), `Song ${item.id} artwork is outside the desktop allow-list`);
+    }
+    summary[type] = { mode, source: response.body.source, count: results.length, ids: results.slice(0, 3).map(item => item.id) };
+  }
+  return summary;
+}
+
+function selfTest() {
+  const allowed = url => new URL(url).hostname === 'i.ytimg.com';
+  const song = { id: 'dQw4w9WgXcQ', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' };
+  const ucId = `UC${'a'.repeat(22)}`;
+  const mbid = '00000000-0000-4000-8000-000000000001';
+  const run = (source, channelId, artistId, listIds) => checkSearch({
+    video: { status: 200, body: { source, results: [{ ...song, channelId }] } },
+    channel: { status: 200, body: { source, results: [{ id: artistId }] } },
+    playlist: { status: 200, body: { source, results: listIds.map(id => ({ id })) } },
+  }, allowed);
+  assert.equal(run('official', ucId, ucId, [`PL${'b'.repeat(32)}`]).video.mode, 'youtube');
+  assert.equal(run('catalog', mbid, mbid, ['genre:hip-hop', 'decade:1990s', 'top']).channel.mode, 'catalog');
+  assert.equal(run('catalog', mbid, mbid, []).playlist.count, 0);
+  assert.throws(() => run('catalog', ucId, mbid, []), /unexpected artist id/);
+  assert.throws(() => run('catalog', mbid, ucId, []), /unexpected id/);
+  assert.throws(() => run('official', ucId, ucId, ['genre:rock']), /unexpected id/);
+  assert.throws(() => checkSearch({ video: { status: 503, body: {} } }, allowed), /returned 503/);
+  console.log('Search response checks accept YouTube and catalog shapes and reject mixed ids.');
+}
 
 async function preflight() {
   const responses = [];
@@ -64,7 +119,7 @@ async function preflight() {
   const sha256 = crypto.createHash('sha256').update(data).digest('hex');
   assert.equal(`sha256:${sha256}`, asset.digest);
   assert.equal(data.subarray(0, 2).toString(), 'MZ');
-  fs.writeFileSync(path.join(scratch, 'HayKasa-public-setup.exe'), data);
+  fs.writeFileSync(path.join(scratch, 'HeyKasa-public-setup.exe'), data);
   save('release.json', { checkedAt: new Date().toISOString(), tag: release.tag_name, target: release.target_commitish, sourceCommit: source.sha,
     publishedAt: release.published_at, releaseUrl: release.html_url, installerUrl: url.href,
     name: asset.name, sizeBytes: asset.size, sha256 });
@@ -73,6 +128,7 @@ async function preflight() {
 
 async function browserSmoke() {
   const { chromium } = require('playwright');
+  const { isAllowedArtworkUrl } = await import(require('node:url').pathToFileURL(path.join(__dirname, '../../../desktop/src/artworkPalette.mjs')).href);
   let browser;
   const report = { checkedAt: new Date().toISOString(), scope: 'Installed public Windows executable; live production website and APIs; fresh runner profile; no mocks',
     audiblePlaybackVerified: false, pages: [], consoleErrors: [], pageErrors: [], failedRequests: [] };
@@ -95,6 +151,14 @@ async function browserSmoke() {
     page.on('console', message => { if (message.type() === 'error') report.consoleErrors.push(safeError(message.text())); });
     page.on('pageerror', error => report.pageErrors.push(safeError(error.message)));
     page.on('requestfailed', request => report.failedRequests.push({ url: safeError(request.url()), error: request.failure()?.errorText }));
+    const searchApi = {};
+    page.on('response', async response => {
+      const url = new URL(response.url());
+      if (url.origin !== ORIGIN || url.pathname !== '/api/youtube-search' || url.searchParams.get('q') !== '2pac') return;
+      // The page can abort and repeat a search while its session loads; keep the last readable answer.
+      const body = await response.json().catch(() => null);
+      if (body) searchApi[url.searchParams.get('type')] = { status: response.status(), body };
+    });
     for (const [name, route] of [['home', '/'], ['search', '/search/2pac'], ['settings', '/settings']]) {
       const navigation = await page.goto(`${ORIGIN}${route}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await page.waitForTimeout(6000);
@@ -117,6 +181,9 @@ async function browserSmoke() {
       assert.equal(navigation?.status(), 200, 'Production app routes must return a successful document');
       assert.equal(state.session.authenticated, false, 'A fresh installed desktop profile must remain a guest');
       if (name === 'search') {
+        // Artists and playlists load after the songs; check before Play starts radio searches.
+        for (let waited = 0; waited < 30000 && !(searchApi.video && searchApi.channel && searchApi.playlist); waited += 500) await page.waitForTimeout(500);
+        report.search = checkSearch(searchApi, isAllowedArtworkUrl);
         const play = page.locator('button[aria-label^="Play "]:visible').first();
         if (await play.count()) {
           await play.click({ timeout: 10000 });
@@ -167,5 +234,6 @@ async function browserSmoke() {
 (async () => {
   if (process.argv[2] === 'preflight') await preflight();
   else if (process.argv[2] === 'browser') await browserSmoke();
-  else throw new Error('Expected preflight or browser');
+  else if (process.argv[2] === 'selftest') selfTest();
+  else throw new Error('Expected preflight, browser or selftest');
 })().catch(error => { save('fatal-error.json', { error: safeError(error.message) }); console.error(safeError(error.message)); process.exitCode = 1; });

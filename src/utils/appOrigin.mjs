@@ -1,4 +1,13 @@
-export const PRODUCTION_SITE_URL = "https://haykasa.vercel.app";
+export const PRODUCTION_SITE_URL = "https://heykasa.vercel.app";
+// The address before the HeyKasa rename. Installed desktop and Android apps
+// from before the rename still load it, so it stays trusted and is not redirected for them.
+export const PREVIOUS_SITE_URL = "https://haykasa.vercel.app";
+const INSTALLED_APP = /\bElectron\/|\bHayKasaAndroid\//;
+
+// Browsers on the old address move to the new one; apps from before the rename stay.
+export function movesToProductionHost(host, userAgent = "") {
+  return host === new URL(PREVIOUS_SITE_URL).host && !INSTALLED_APP.test(userAgent);
+}
 export const LEGACY_SITE_ORIGINS = new Set([
   "https://spotify-clone-iota-pink.vercel.app",
 ]);

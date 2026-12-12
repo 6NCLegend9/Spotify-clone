@@ -322,7 +322,7 @@ export default function AppShell({ children }) {
                   <Link href="/privacy" className="transition hover:text-white">Privacy Policy</Link>
                   <Link href="/accessibility" className="transition hover:text-white">Accessibility</Link>
                 </div>
-                <p className="mt-4">&copy; {new Date().getFullYear()} HayKasa Music. All rights reserved.</p>
+                <p className="mt-4">&copy; {new Date().getFullYear()} HeyKasa Music. All rights reserved.</p>
               </footer>
             )}
           </div>
@@ -369,11 +369,11 @@ export default function AppShell({ children }) {
             "aria-live": "polite",
           },
           style: {
-            background: "rgba(11,22,41, 0.86)",
+            background: "rgba(12,28,56, 0.86)",
             color: "#fff",
-            border: "1px solid rgba(9,97,146, 0.18)",
+            border: "1px solid rgba(14,115,133, 0.18)",
             backdropFilter: "blur(18px)",
-            boxShadow: "0 16px 48px rgba(6,13,27, 0.45)",
+            boxShadow: "0 16px 48px rgba(7,19,40, 0.45)",
           },
         }}
       />

@@ -5,9 +5,9 @@ import {
 
 export { DESKTOP_API_VERSION, DESKTOP_CAPABILITIES };
 
-export const PRODUCT_NAME = "HayKasa";
+export const PRODUCT_NAME = "HeyKasa";
 export const DESKTOP_RENDERER_CACHE_SCHEMA = 1;
-export const PRODUCTION_APP_URL = "https://haykasa.vercel.app";
+export const PRODUCTION_APP_URL = "https://heykasa.vercel.app";
 
 // The packaged client receives no GitHub write credentials, release signing
 // secrets, or artifact-origin configuration. It checks the production manifest

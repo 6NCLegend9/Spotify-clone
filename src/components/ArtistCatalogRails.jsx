@@ -26,20 +26,24 @@ function Rail({ title, id, items, children, controls }) {
   </section>;
 }
 
+// Song-catalog releases have no type (""), so they show no type label.
+export const RELEASE_TYPES = { album: "Album", single: "Single", ep: "EP" };
+
 export function ArtistDiscography({ releases, onPlay, busyId }) {
   const [filter, setFilter] = useState("popular");
   const availableReleases = releases.filter(release => musicReleaseHref(release?.id));
   const items = availableReleases.filter(release => filter === "popular" || (filter === "albums" ? release.type === "album" : release.type === "single" || release.type === "ep"));
   if (!availableReleases.length) return null;
   const filters = [["popular", "Popular releases"], ["albums", "Albums"], ["singles", "Singles and EPs"]];
-  const controls = <div className={styles.filters} role="group" aria-label="Discography filters">{filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={styles.filter} onClick={() => setFilter(value)}>{label}</button>)}</div>;
+  // Nothing to filter by when no release has a type.
+  const controls = availableReleases.some(release => RELEASE_TYPES[release.type]) ? <div className={styles.filters} role="group" aria-label="Discography filters">{filters.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={styles.filter} onClick={() => setFilter(value)}>{label}</button>)}</div> : null;
   return <div className={styles.discography}>
     {items.length ? <Rail title="Discography" id="artist-discography-title" items={items} controls={controls}>
       {items.map(release => <article key={release.id} className={styles.catalogCard}>
         <Link href={musicReleaseHref(release.id)} prefetch={false} aria-label={cleanTitle(release.title, "Release")} className={styles.catalogLink}>
           <MediaImage src={release.thumbnail} size="hq" alt="" className={styles.releaseArt} />
           <h3 className={styles.cardTitle}>{cleanTitle(release.title, "Release")}</h3>
-          <p className={styles.cardDescription}>{[release.year, release.type === "ep" ? "EP" : release.type === "single" ? "Single" : "Album"].filter(Boolean).join(" · ")}</p>
+          <p className={styles.cardDescription}>{[release.year, RELEASE_TYPES[release.type]].filter(Boolean).join(" · ")}</p>
         </Link>
         <button type="button" className={styles.cardPlay} disabled={Boolean(busyId)} aria-busy={busyId === release.id} aria-label={`Play ${cleanTitle(release.title, "release")}`} onClick={() => void onPlay(release)}><FiPlay size="1em" fill="currentColor" aria-hidden="true" /></button>
       </article>)}

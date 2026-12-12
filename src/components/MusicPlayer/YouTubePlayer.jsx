@@ -22,8 +22,6 @@ import {
   queueEntryIdentity,
   queueOccurrenceMatches,
   queueTrackIndex,
-  restoreQueueOrder,
-  shuffleUpcoming,
 } from "@/utils/playerQueue.mjs";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { useSession } from "next-auth/react";
@@ -33,10 +31,11 @@ import {
   playPreviousFromHistory,
   setYoutubeVideo,
   replaceCurrentYoutubeTrack,
-  setYoutubeQueue,
+  setQueueShuffle,
   addToQueue,
   appendToQueue,
   setPlaybackPosition,
+  setLocalHold,
   editQueue,
   undoQueueEdit,
   expireQueueUndo,
@@ -57,6 +56,8 @@ import { requestJson } from "@/services/http";
 import { applyLatestOutputVolume, armVolumeRestore, youtubePlaybackVolume, bandsForPreset } from "@/utils/eqPresets";
 import { THUMB_FALLBACK } from "@/utils/imageOptimize";
 import {
+  ANDROID_VISIBILITY_EVENT,
+  DESKTOP_PLAY_PAUSE_EVENT,
   DESKTOP_PREV_EVENT,
   DESKTOP_SKIP_EVENT,
   JAM_AUX_SKIP_EVENT,
@@ -68,14 +69,17 @@ import { decodeTrackFields } from "@/utils/text";
 import { buildRadioDiscoveryQueries, collectRadioArtistExclusions, diversifyRadioTracks, radioArtistIdentity } from "@/utils/radioSeed.mjs";
 import { buildYoutubeSearchUrl } from "@/utils/youtubeSearchUrl.mjs";
 import { createPlaybackClockStore, publishPlaybackTick } from "./playbackClock";
-import useYoutubeCaptions from "@/hooks/useYoutubeCaptions";
 import useWakeLock from "@/hooks/useWakeLock";
 import useKeyboardShortcuts from "@/hooks/useKeyboardShortcuts";
 import { updateSetting } from "@/redux/features/settingsSlice";
 import { authenticatedPlaybackOwner, shouldDeferYoutubeResume } from "@/utils/youtubeResumePolicy.mjs";
+import { accountStorageGeneration } from "@/utils/accountStorage.mjs";
 import { publishMediaMetadata, publishMediaPlaybackState } from "@/utils/mediaSessionCompatibility.mjs";
 import { shouldHoldPlaybackWakeLock } from "@/utils/wakeLockPolicy.mjs";
 import { hiddenYoutubeViewportStyle, HIDDEN_YOUTUBE_VIEWPORT } from "@/utils/youtubePresentationPolicy.mjs";
+import { effectiveCrossfadeSeconds } from "@/utils/crossfade.mjs";
+import { sleepTimerState, takeEndOfTrackSleepTimer } from "@/utils/sleepTimer.mjs";
+import { createDeckCrossfade } from "./deckCrossfade";
 const ClockedCaptionKaraoke = dynamic(() => import("./ClockedCaptionKaraoke"), { ssr: false });
 
 const handleThumbError = (event) => {
@@ -100,7 +104,10 @@ const otherDeck = (key) => (key === "A" ? "B" : "A");
 const mediaLoadOptions = (player, track, startSeconds) => ({
   videoId: track.id,
   startSeconds,
-  ...(player?.provider === "native" ? { title: track.title || "" } : {}),
+  ...(player?.provider === "native" ? {
+    title: track.title || "",
+    ...(startSeconds === 0 && track.queueEntryId ? { occurrenceId: track.queueEntryId } : {}),
+  } : {}),
 });
 const SEEK_GUARD_MS = 5000;
 const TRACK_CHANGE_GUARD_MS = 8000;
@@ -145,17 +152,15 @@ const recordPlayEvent = (id, event) => {
 function YouTubePlayer() {
   const dispatch = useDispatch();
   const store = useStore();
-  const [shuffle, setShuffle] = useState(false);
   const [repeatMode, setRepeatMode] = useState("off");
   const repeat = repeatMode !== "off";
   const repeatModeRef = useRef(repeatMode);
   repeatModeRef.current = repeatMode;
   const repeatRef = useRef(false);
-  const unshuffledRef = useRef([]);
   repeatRef.current = repeat;
   const { data: session, status } = useSession();
   const jam = useJam();
-  const { youtubeVideo: rawVideo, youtubeQueue: rawQueue, isPlaying, restorePosition, playbackOwner, queueUndo, queueManualEnd, queueMode, playbackContext, history: playbackHistory } = useSelector(
+  const { youtubeVideo: rawVideo, youtubeQueue: rawQueue, isPlaying, restorePosition, playbackOwner, queueUndo, queueManualEnd, queueMode, playbackContext, shuffleEnabled: shuffle, history: playbackHistory, localHold } = useSelector(
     (state) => state.player,
   );
   const backgroundAccountRef = useRef(false);
@@ -169,6 +174,7 @@ function YouTubePlayer() {
     dataSaver,
     audioOnly,
     normalization,
+    normalizeLoudness,
     eqPreset,
     eqBands,
     monoAudio,
@@ -179,18 +185,30 @@ function YouTubePlayer() {
     captions,
     fadeEnabled,
     fadeSeconds,
+    crossfadeSeconds: crossfadeSetting,
     privateSession,
     listeningInsights,
     owner: settingsOwner,
   } = useSelector((state) => state.settings);
-  const transitionMode = "off";
-  const crossfadeSeconds = 0;
+  // Overlapping crossfade needs two YouTube players sounding at once, which
+  // phones, data saver and the native Android engine cannot do.
+  const [overlapEnvironment, setOverlapEnvironment] = useState({ coarsePointer: false, finePointer: true });
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    setOverlapEnvironment({
+      coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+      finePointer: window.matchMedia("(any-pointer: fine)").matches,
+    });
+  }, []);
+  const crossfadeSeconds = effectiveCrossfadeSeconds(crossfadeSetting, { ...overlapEnvironment, dataSaver });
+  const transitionMode = crossfadeSeconds > 0 ? "crossfade" : "off";
   const videoId = video?.id || "";
   const playbackVolume = youtubePlaybackVolume(undefined, normalization);
   const captionsEnabled = captions !== false;
   const letterShortcutsEnabled = keyboardShortcuts !== false;
   const isJamGuest = jam?.role === "guest" && Boolean(jam.code);
   const jamLocked = isJamGuest && jam?.hasAux !== true;
+  const guestHeld = isJamGuest && localHold === true; // the guest may press Play to undo their own pause
   const userPausedRef = useRef(false);
   const waitingForProviderRef = useRef(null);
   const pageHiddenWhilePlayingRef = useRef(false);
@@ -224,6 +242,7 @@ function YouTubePlayer() {
   const activeDeckRef = useRef("A");
   const [activeDeck, setActiveDeck] = useState("A");
   const [fadeProgress, setFadeProgress] = useState(0);
+  const crossfadeArrivalRef = useRef(null);
   const crossfadeInProgressRef = useRef(false);
   const crossfadeTimerRef = useRef(null);
   const waitForPlayRef = useRef(null);
@@ -255,9 +274,10 @@ function YouTubePlayer() {
   const fallbackOccurrenceRef = useRef(null);
   const sourceContextRef = useRef("");
   const audioSettingsRef = useRef({});
-  audioSettingsRef.current = { bands: bandsForPreset(eqPreset, eqBands), normalization, monoAudio };
+  audioSettingsRef.current = { bands: bandsForPreset(eqPreset, eqBands), normalization, normalizeLoudness, monoAudio };
   const [deliveredVideoQuality, setDeliveredVideoQuality] = useState("");
   const [playerError, setPlayerError] = useState(null);
+  const [androidUpdateRequired, setAndroidUpdateRequired] = useState(false);
   const [addQuery, setAddQuery] = useState("");
   const [addResults, setAddResults] = useState([]);
   const [addSearching, setAddSearching] = useState(false);
@@ -267,10 +287,27 @@ function YouTubePlayer() {
   useWakeLock(shouldHoldPlaybackWakeLock({ isPlaying, mediaTheater, videoVisible }));
   const karaokeHasLinesRef = useRef(false);
   const karaokeSurface = Boolean(mediaTheater);
-  const karaokeLines = useYoutubeCaptions(videoId, karaokeSurface && captionsEnabled);
+  // Karaoke in the theater view uses LRCLIB synced lyrics; YouTube captions are not ours to read.
+  const karaokeLyrics = useSyncedLyrics({
+    title: video?.title || "",
+    artist: video?.channel || "",
+    duration,
+    enabled: Boolean(video?.title) && karaokeSurface && captionsEnabled,
+  });
+  const karaokeLines = karaokeLyrics.data?.synced ? karaokeLyrics.lines : [];
   const karaokeHasLines = karaokeLines.length > 0;
   karaokeHasLinesRef.current = karaokeHasLines;
-  const autoExtendingRef = useRef(false);
+  const autoExtendingRef = useRef(null);
+  const lastExtendScopeRef = useRef(null);
+  const asyncPlaybackLifetimeRef = useRef(null);
+  useEffect(() => {
+    const lifetime = {};
+    asyncPlaybackLifetimeRef.current = lifetime;
+    return () => {
+      if (asyncPlaybackLifetimeRef.current === lifetime) asyncPlaybackLifetimeRef.current = null;
+      autoExtendingRef.current?.controller?.abort();
+    };
+  }, []);
   const lastExtendEmptyRef = useRef(false);
   const lastExtendAtRef = useRef(0);
   const extendQueueRef = useRef(async () => []);
@@ -284,6 +321,9 @@ function YouTubePlayer() {
   const isPlayingRef = useRef(isPlaying);
   const savedProgressRef = useRef({ identity: null, position: 0 });
   const isJamGuestRef = useRef(isJamGuest);
+  const androidHiddenRef = useRef(typeof window !== "undefined" && window.__heykasaAndroidHidden === true);
+  // Off screen in the Android app, or a Jam guest's own pause: nothing may start the player.
+  const playbackHeld = () => androidHiddenRef.current || store.getState().player.localHold === true;
   const jamRef = useRef(jam);
   const seekGuardRef = useRef({ seeking: false, until: 0, target: null, videoId: null });
   const nearEndStreakRef = useRef(0);
@@ -325,6 +365,11 @@ function YouTubePlayer() {
     () => (Array.isArray(queue) ? queue.filter((item) => item?.id) : []),
     [queue],
   );
+  const nativeQueueEligible = backgroundAccountRef.current && !jam?.code && !privateSession && queueManualEnd
+    && safeQueue.length > 0 && safeQueue.length <= 100
+    && safeQueue.every((track) => /^[A-Za-z0-9:_-]{1,160}$/.test(track.queueEntryId || "")
+      && /^[A-Za-z0-9_-]{11}$/.test(track.id || ""))
+    && safeQueue.some((track) => track.queueEntryId === video?.queueEntryId && track.id === video?.id);
   queueRef.current = safeQueue;
   isPlayingRef.current = isPlaying;
   isJamGuestRef.current = isJamGuest;
@@ -387,6 +432,35 @@ function YouTubePlayer() {
       || (waitingForProviderRef.current !== null
         && waitingForProviderRef.current === queueEntryIdentity(videoRef.current)));
 
+  // Queue-only preparation may finish while paused. Changing playback also
+  // requires the command revision captured after the initiating Play/Next.
+  const capturePlaybackScope = ({ intent = true } = {}) => {
+    const initial = store.getState();
+    const revision = initial.player.playbackIntentRevision;
+    const identity = queueEntryIdentity(videoRef.current);
+    const id = videoRef.current?.id;
+    const owner = playbackOwner;
+    const mode = queueMode;
+    const manualEnd = queueManualEnd;
+    const context = JSON.stringify(playbackContext);
+    const room = JSON.stringify([jamRef.current?.code, jamRef.current?.role, jamRef.current?.status]);
+    const privateMode = initial.settings.privateSession === true;
+    const generation = accountStorageGeneration();
+    const lifetime = asyncPlaybackLifetimeRef.current;
+    return () => {
+      const latest = store.getState();
+      const player = latest.player;
+      return Boolean(lifetime) && asyncPlaybackLifetimeRef.current === lifetime
+        && accountStorageGeneration() === generation && player.playbackOwner === owner
+        && player.youtubeVideo?.id === id && queueEntryIdentity(player.youtubeVideo) === identity
+        && player.queueMode === mode && player.queueManualEnd === manualEnd
+        && JSON.stringify(player.playbackContext) === context
+        && JSON.stringify([jamRef.current?.code, jamRef.current?.role, jamRef.current?.status]) === room
+        && (latest.settings.privateSession === true) === privateMode
+        && (!intent || player.playbackIntentRevision === revision);
+    };
+  };
+
   const isPageHidden = () =>
     typeof document !== "undefined" && document.visibilityState === "hidden";
 
@@ -395,6 +469,10 @@ function YouTubePlayer() {
   };
 
   const resumePlayer = (player, { explicitUserAction = false } = {}) => {
+    // Native owns recovery and system intent. A renderer watchdog/visibility
+    // callback must not turn its stale state into a new ordered Play command.
+    if (player?.orderedTransport && !explicitUserAction) return;
+    if (playbackHeld()) return;
     const hidden = isPageHidden();
     if (shouldDeferYoutubeResume({ hidden, explicitUserAction, provider: player?.provider, authenticated: backgroundAccountRef.current })) {
       markBackgroundPlayback();
@@ -403,7 +481,7 @@ function YouTubePlayer() {
     if (!player?.playVideo) return;
     try {
       // Some YouTube iframe transitions can reset the provider volume while
-      // processing unMute(). Keep the current HayKasa level on both sides of
+      // processing unMute(). Keep the current HeyKasa level on both sides of
       // that command, then re-apply once more when a tab restore is active.
       applyPlaybackVolume(player);
       player.unMute?.();
@@ -517,6 +595,8 @@ function YouTubePlayer() {
   const emptyRecovery = (videoId = null) => ({
     videoId,
     attempts: 0,
+    startupAt: videoId ? performance.now() : 0,
+    startupRevision: store.getState().player.playbackIntentRevision,
     lastAttemptAt: 0,
     lastTime: 0,
     lastAdvancedAt: videoId ? performance.now() : 0,
@@ -704,6 +784,7 @@ function YouTubePlayer() {
   };
 
   const scheduleActiveBufferRecovery = (key, player, generation) => {
+    if (player?.orderedTransport) return;
     if (player?.provider === "native" && player.isResolving) return;
     if (isPageHidden()) {
       markBackgroundPlayback();
@@ -722,6 +803,8 @@ function YouTubePlayer() {
 
     const videoId = playerVideoId(player);
     if (!videoId || (videoRef.current?.id && videoRef.current.id !== videoId)) return;
+    const isCurrent = capturePlaybackScope();
+    if (!isCurrent()) return;
     cancelIdlePreload(3000);
     if (healthyPlaybackTimerRef.current) {
       window.clearTimeout(healthyPlaybackTimerRef.current);
@@ -733,13 +816,12 @@ function YouTubePlayer() {
     if (activeBufferTimerRef.current) return;
 
     const now = performance.now();
-    const activeTrack = activeTrackStartedRef.current;
-    const currentIdentity = queueEntryIdentity(videoRef.current);
-    const recentlyStarted =
-      activeTrack.identity === currentIdentity &&
-      activeTrack.videoId === videoId &&
-      activeTrack.startedAt &&
-      now - activeTrack.startedAt < STARTUP_GRACE_MS;
+    const revision = store.getState().player.playbackIntentRevision;
+    if (activeRecoveryRef.current.startupRevision !== revision) {
+      activeRecoveryRef.current.startupRevision = revision;
+      activeRecoveryRef.current.startupAt = now;
+    }
+    const recentlyStarted = now - activeRecoveryRef.current.startupAt < STARTUP_GRACE_MS;
     const retryGraceMs = Math.max(
       0,
       1500 - (now - activeRecoveryRef.current.lastAttemptAt),
@@ -751,6 +833,8 @@ function YouTubePlayer() {
     activeBufferTimerRef.current = window.setTimeout(() => {
       activeBufferTimerRef.current = null;
       if (
+        !isCurrent() ||
+        isPageHidden() ||
         crossfadeInProgressRef.current ||
         isSeekGuarded() ||
         !isPlayingRef.current ||
@@ -786,16 +870,17 @@ function YouTubePlayer() {
         );
       if (!recoverable) return;
 
-      const stillStarting =
-        (activeTrackStartedRef.current.identity === queueEntryIdentity(videoRef.current) &&
-          activeTrackStartedRef.current.videoId === videoId &&
-          activeTrackStartedRef.current.startedAt &&
-          performance.now() - activeTrackStartedRef.current.startedAt < STARTUP_GRACE_MS) ||
-        time < 1.5;
+      const stillStarting = performance.now() - recovery.startupAt < STARTUP_GRACE_MS;
       if (stillStarting) {
         player.unMute?.();
         applyPlaybackVolume(player);
         player.playVideo?.();
+        return;
+      }
+      if (time < 1.5) {
+        // Zero output cannot keep renewing startup or enter another automatic
+        // upload search. A new explicit Play/Retry receives a fresh grace period.
+        void handlePlaybackFailureRef.current?.({ code: "startup_timeout", kind: "playback" });
         return;
       }
 
@@ -821,6 +906,7 @@ function YouTubePlayer() {
   };
 
   const watchActiveProgress = (key, player, generation) => {
+    if (player?.orderedTransport) return;
     if (player?.provider === "native" && player.isResolving) return;
     if (isPageHidden()) {
       markBackgroundPlayback();
@@ -940,11 +1026,21 @@ function YouTubePlayer() {
     if (isPlayingRef.current) outgoing?.playVideo?.();
   };
 
-  const resolveAlternateUpload = async (failedTrack, rejectedIds) => {
+  const resolveAlternateUpload = async (failedTrack, rejectedIds, { catalogOnly = false } = {}) => {
     const query = alternateSearchQuery(failedTrack);
     const rejected = rejectedIds || alternateAttemptRef.current.rejectedIds;
     if (failedTrack?.id) rejected.add(failedTrack.id);
     try {
+      // Another video of the same song from the catalog first. Only YouTube mode falls back to a
+      // search: in catalog mode a search finds other songs, not other uploads of this one.
+      const own = await requestJson(`/api/catalog/alternates?id=${encodeURIComponent(failedTrack?.id || "")}`, {
+        fallbackTitle: "Could not find another upload",
+        fallbackMessage: "Choose another song or retry playback.",
+      }).catch(() => null);
+      const sameSong = (Array.isArray(own?.tracks) ? own.tracks : [])
+        .map((item) => decodeTrackFields(item))
+        .find((item) => item?.id && !rejected.has(item.id));
+      if (sameSong || catalogOnly || own?.source === "catalog") return sameSong || null;
       const data = await requestJson(
         buildYoutubeSearchUrl({ type: "video", q: query }, "queue"),
         {
@@ -952,6 +1048,8 @@ function YouTubePlayer() {
           fallbackMessage: "Choose another song or retry playback.",
         },
       );
+      // The catalog lookup failed, but the search shows catalog mode: same rule.
+      if (data?.source === "catalog") return null;
       const results = Array.isArray(data?.results) ? data.results : [];
       return results
         .map((item) => decodeTrackFields(item))
@@ -962,6 +1060,8 @@ function YouTubePlayer() {
   };
 
   const handlePlaybackFailure = async ({ code = null, kind = "playback" } = {}) => {
+    const isCurrent = capturePlaybackScope();
+    if (!isCurrent()) return;
     if (kind !== "autoplay" && getActivePlayer()?.provider === "native") {
       const player = getActivePlayer();
       sourceSwitchRef.current = { occurrence: queueEntryIdentity(videoRef.current), position: player.getCurrentTime(), forceIframe: true };
@@ -976,7 +1076,7 @@ function YouTubePlayer() {
       userPausedRef.current = true;
       trackChangeUntilRef.current = 0;
       setPlayerError(error);
-      dispatch(playPause(false));
+      dispatch(playPause(false, { intent: false }));
     };
     // Jam guests follow the host's queue, so they surface the error instead of swapping tracks.
     if (isJamGuestRef.current || kind === "autoplay") {
@@ -986,8 +1086,9 @@ function YouTubePlayer() {
     const current = videoRef.current;
     const recoveryScope = youtubeRecoveryScope(current);
     if (!recoveryScope.identity || !recoveryScope.videoId) return;
-    if (failureResolveRef.current === recoveryScope.identity) return;
-    failureResolveRef.current = recoveryScope.identity;
+    if (failureResolveRef.current?.identity === recoveryScope.identity && failureResolveRef.current.isCurrent()) return;
+    const request = { identity: recoveryScope.identity, isCurrent };
+    failureResolveRef.current = request;
 
     try {
       abortCrossfade();
@@ -1014,7 +1115,35 @@ function YouTubePlayer() {
         alternateAttempts: alternateState.attempts,
       });
 
+      const swapTo = (alternate) => {
+        if (!alternate?.id || !isTrackAllowed(alternate, store.getState().settings.explicitContent)) return false;
+        alternateState.rejectedIds.add(alternate.id);
+        toast(`Trying another upload of “${current.title || "this song"}”.`);
+        setPlayerError(null);
+        sameIdRetryRef.current = {
+          identity: recoveryScope.identity,
+          videoId: alternate.id,
+          attempts: 0,
+        };
+        markExpectPlaying();
+        dispatch(replaceCurrentYoutubeTrack(alternate));
+        return true;
+      };
+
+      const unplayable = [100, 101, 150].includes(Number(code));
+      if (unplayable) {
+        // Removed, private or not embeddable: the catalog checks with YouTube before marking it dead.
+        void requestJson("/api/catalog/broken", { method: "POST", body: { id: current.id } }).catch(() => {});
+      }
+
       if (policy.action === "fatalUI") {
+        // Another catalog video of the same song is a safe swap; a YouTube search result is not.
+        if (unplayable) {
+          alternateState.rejectedIds.add(current.id);
+          const alternate = await resolveAlternateUpload(current, alternateState.rejectedIds, { catalogOnly: true });
+          if (!isCurrent() || !youtubeRecoveryScopeMatches(recoveryScope, videoRef.current)) return;
+          if (swapTo(alternate)) return;
+        }
         getActivePlayer()?.pauseVideo?.();
         stopWithError(policy.error);
         return;
@@ -1027,7 +1156,7 @@ function YouTubePlayer() {
         };
         setPlayerError(null);
         markExpectPlaying();
-        dispatch(playPause(true));
+        dispatch(playPause(true, { intent: false }));
         const player = getActivePlayer();
         const resumeAt = Math.max(0, player?.getCurrentTime?.() || 0);
         if (player?.loadVideoById) {
@@ -1045,20 +1174,8 @@ function YouTubePlayer() {
         alternateState.attempts += 1;
         alternateState.rejectedIds.add(current.id);
         const alternate = await resolveAlternateUpload(current, alternateState.rejectedIds);
-        if (!youtubeRecoveryScopeMatches(recoveryScope, videoRef.current)) return;
-        if (alternate?.id && isTrackAllowed(alternate, store.getState().settings.explicitContent)) {
-          alternateState.rejectedIds.add(alternate.id);
-          toast(`Trying another upload of “${current.title || "this song"}”.`);
-          setPlayerError(null);
-          sameIdRetryRef.current = {
-            identity: recoveryScope.identity,
-            videoId: alternate.id,
-            attempts: 0,
-          };
-          markExpectPlaying();
-          dispatch(replaceCurrentYoutubeTrack(alternate));
-          return;
-        }
+        if (!isCurrent() || !youtubeRecoveryScopeMatches(recoveryScope, videoRef.current)) return;
+        if (swapTo(alternate)) return;
       }
 
       // A failed recovery must preserve the user's selected song. Advancing to
@@ -1068,10 +1185,21 @@ function YouTubePlayer() {
       getActivePlayer()?.pauseVideo?.();
       stopWithError(policy.error);
     } finally {
-      if (failureResolveRef.current === recoveryScope.identity) failureResolveRef.current = null;
+      if (failureResolveRef.current === request) failureResolveRef.current = null;
     }
   };
   handlePlaybackFailureRef.current = handlePlaybackFailure;
+
+  const configureAndroidQueue = (player) => {
+    if (!player?.androidNative || !nativeQueueEligible) return;
+    const currentOccurrenceId = videoRef.current?.queueEntryId;
+    const entries = safeQueue.map(track => ({
+      occurrenceId: track.queueEntryId,
+      videoId: track.id,
+      title: (track.title || "HeyKasa").slice(0, 300),
+    }));
+    player.configureQueue({ entries, currentOccurrenceId, repeatAll: repeatModeRef.current === "queue" });
+  };
 
   const hardSwitchOnDeck = (
     key,
@@ -1157,7 +1285,7 @@ function YouTubePlayer() {
     let hasUnmutedOnce = false;
     let firstPlayingHandled = false;
     const options = {
-      host: "https://www.youtube.com",
+      host: "https://www.youtube-nocookie.com", // fewer YouTube cookies before the user plays anything
       videoId,
       width: "100%",
       height: "100%",
@@ -1172,16 +1300,81 @@ function YouTubePlayer() {
           frame.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
           if (key === activeDeckRef.current) {
             syncPlaybackDuration(event.target.getDuration());
+            configureAndroidQueue(event.target);
           }
           event.target.mute();
           applyYouTubeCaptions(event.target, captionsEnabled && !karaokeHasLinesRef.current);
           if (playerVideoId(event.target) === videoId && occurrence === queueEntryIdentity(videoRef.current)) onDeckReady?.(event.target);
           const shouldPlay = event.target.provider === "native" || key === activeDeckRef.current
             ? wantsPlayback() : autoplay;
-          if (shouldPlay) event.target.playVideo();
+          if (shouldPlay && !event.target.nativeTransportRestored) event.target.playVideo();
+        },
+        onRepeatConfigured: (event) => {
+          if (!isCurrent() || key !== activeDeckRef.current || !event.target.nativeRepeatOne || !endFadeOccurrenceRef.current) return;
+          cancelFade();
+          applyPlaybackVolume(event.target);
+          endFadeOccurrenceRef.current = null;
+        },
+        onQueueChange: ({ data }) => {
+          if (!isCurrent() || key !== activeDeckRef.current || !backgroundAccountRef.current
+            || data.currentOccurrenceId === videoRef.current?.queueEntryId) return;
+          const snapshot = store.getState();
+          const next = snapshot.player.youtubeQueue.find(item => item.queueEntryId === data.currentOccurrenceId && item.id === data.currentVideoId);
+          if (!next || !isTrackAllowed(next, snapshot.settings.explicitContent)) return;
+          handledOccurrenceRef.current = data.currentOccurrenceId;
+          dispatch(setYoutubeVideo(next));
+          if (!data.playing) dispatch(playPause(false, { intent: false }));
+          syncPlaybackClock(data.position, data.duration);
+        },
+        onQueueError: ({ data }) => {
+          if (!isCurrent() || key !== activeDeckRef.current) return;
+          if (data.reason === "native_authorization_unavailable") {
+            toast.error("Background queue could not connect. Keep the app open to continue playback.");
+            return;
+          }
+          setPlayerError({ kind: "queue", canRetry: true,
+            message: data.reason === "authentication_required"
+              ? "Your Android playback session expired. Retry to restore the queue."
+              : "Android could not load this song. Retry to restore the queue." });
+        },
+        onRepeat: () => {
+          if (!isCurrent() || key !== activeDeckRef.current) return;
+          insights.finish("completed");
+          const current = videoRef.current;
+          if (status === "authenticated" && current?.id) recordPlayEvent(current.id, "completed");
+        },
+        onTransportIntent: (event) => {
+          if (!isCurrent() || key !== activeDeckRef.current || typeof event.data?.playing !== "boolean") return;
+          const playing = event.data.playing;
+          userPausedRef.current = !playing;
+          isPlayingRef.current = playing;
+          if (!playing) clearActiveBufferTimers();
+          if (store.getState().player.isPlaying !== playing) dispatch(playPause(playing));
+        },
+        onTransportError: (event) => {
+          if (!isCurrent() || key !== activeDeckRef.current) return;
+          clearActiveBufferTimers();
+          setPlayerError({
+            kind: "transport", canRetry: true, needsSource: event.data?.needsSource === true,
+            message: event.data?.needsSource
+              ? "The Android playback session ended. Reload the track to restore controls."
+              : "Playback controls lost connection. Music may still be playing. Reconnect to restore controls.",
+          });
+        },
+        onTransportRecovered: () => {
+          if (isCurrent() && key === activeDeckRef.current) setPlayerError((current) => current?.kind === "transport" ? null : current);
+        },
+        onTransportCapability: (event) => {
+          if (!isCurrent() || key !== activeDeckRef.current || !event.target.androidNative) return;
+          setAndroidUpdateRequired(event.data?.version === 0 || event.data?.version === 1);
         },
         onStateChange: (event) => {
           if (!isCurrent()) return;
+          // Off screen in the Android app: whatever started it (autoplay, Jam sync, recovery), stop it.
+          if (playbackHeld() && event.data === MEDIA_PLAYER_STATES.PLAYING) {
+            event.target.pauseVideo();
+            return;
+          }
           if (event.data === MEDIA_PLAYER_STATES.PLAYING) {
             if (!hasUnmutedOnce) {
               hasUnmutedOnce = true;
@@ -1191,7 +1384,7 @@ function YouTubePlayer() {
               }
             }
             if (key === activeDeckRef.current) {
-              setPlayerError(null);
+              setPlayerError((current) => current?.kind === "transport" ? current : null);
               const playingId = playerVideoId(event.target);
               const playingIdentity = queueEntryIdentity(videoRef.current);
               if (
@@ -1228,22 +1421,30 @@ function YouTubePlayer() {
           if (key !== activeDeckRef.current) return;
           const stateCode = ({ 0: "ended", 1: "playing", 2: "paused", 3: "buffering" })[event.data];
           if (stateCode) recordDiagnostic("playback_state", { code: stateCode });
-          // Notification/headphone/audio-focus controls are native user intent.
-          // Do not undo them with the embedded player's automatic resume policy.
+          // Qualified native intent is delivered separately from observed
+          // decoder state. Neither a delayed Pause ACK nor focus suppression
+          // may manufacture user intent or trigger corrective renderer commands.
+          if (event.target.orderedTransport && event.data === MEDIA_PLAYER_STATES.PAUSED) {
+            clearActiveBufferTimers();
+            return;
+          }
+          // Older APKs retain their notification behavior, but cannot be
+          // qualified for ordered-state guarantees without a binary update.
           if (event.target.androidNative && event.data === MEDIA_PLAYER_STATES.PAUSED) {
             userPausedRef.current = true;
             clearActiveBufferTimers();
-            dispatch(playPause(false));
+            dispatch(playPause(false, { intent: false }));
             return;
           }
           if (event.data === MEDIA_PLAYER_STATES.PLAYING) {
-            if (event.target.androidNative) userPausedRef.current = false;
-            if (userPausedRef.current && !isPlayingRef.current) {
+            if (event.target.androidNative && !event.target.orderedTransport) userPausedRef.current = false;
+            if (event.target.orderedTransport && !event.target.nativePlayIntent) return;
+            if (!event.target.orderedTransport && userPausedRef.current && !isPlayingRef.current) {
               event.target.pauseVideo?.();
               return;
             }
             userPausedRef.current = false;
-            dispatch(playPause(true));
+            dispatch(playPause(true, { intent: Boolean(event.target.androidNative && !event.target.orderedTransport) }));
           }
           if (
             event.data === MEDIA_PLAYER_STATES.CUED ||
@@ -1264,17 +1465,17 @@ function YouTubePlayer() {
               // Keep foreground-resume intent, but report the actual paused
               // engine state to the UI and notification controls.
               publishMediaPlaybackState(navigator.mediaSession, false);
-              dispatch(playPause(false));
+              dispatch(playPause(false, { intent: false }));
               return;
             }
             clearActiveBufferTimers();
             if (userPausedRef.current) {
-              dispatch(playPause(false));
+              dispatch(playPause(false, { intent: false }));
               return;
             }
             if (wantsPlayback()) {
               resumePlayer(event.target);
-              dispatch(playPause(true));
+              dispatch(playPause(true, { intent: false }));
               return;
             }
           }
@@ -1292,11 +1493,16 @@ function YouTubePlayer() {
               if (isPlayingRef.current) {
                 event.target.unMute?.();
                 applyPlaybackVolume(event.target);
-                event.target.playVideo?.();
+                if (!event.target.orderedTransport) event.target.playVideo?.();
               }
               return;
             }
             if (isJamGuestRef.current) {
+              dispatch(playPause(false));
+              return;
+            }
+            // Sleep timer set to "end of this song": stop here instead of advancing.
+            if (takeEndOfTrackSleepTimer()) {
               dispatch(playPause(false));
               return;
             }
@@ -1417,6 +1623,7 @@ function YouTubePlayer() {
         host, videoId, mode, profile, title, autoplay, startSeconds,
         maxHeight: qualitySelection === "auto" ? automaticMediaHeight() : Number(qualitySelection),
         audioSettings: audioSettingsRef.current,
+        repeatOne: !isJamGuestRef.current && repeatModeRef.current === "one",
         events: options.events,
         onAsset: (result) => {
           if (!isCurrent()) return;
@@ -1443,367 +1650,51 @@ function YouTubePlayer() {
     return player;
   };
 
-  const completeCrossfade = (outgoingKey, incomingKey, nextVideo) => {
-    if (
-      !crossfadeInProgressRef.current ||
-      queueEntryIdentity(pendingNextRef.current) !== queueEntryIdentity(nextVideo) ||
-      activeDeckRef.current !== outgoingKey
-    ) {
-      return false;
-    }
-    const incomingPlayer = deckPlayerRefs[incomingKey].current;
-    if (!isVerifiedIncoming(incomingKey, incomingPlayer, nextVideo.id)) {
-      return false;
-    }
-
-    if (status === "authenticated" && videoRef.current?.id) {
-      recordPlayEvent(videoRef.current.id, "completed");
-    }
-    stopFadeTimers();
-    videoRef.current = nextVideo;
-    activeDeckRef.current = incomingKey;
-    setActiveDeck(incomingKey);
-    activeTrackStartedRef.current = {
-      identity: queueEntryIdentity(nextVideo),
-      videoId: nextVideo.id,
-      startedAt: performance.now(),
-    };
-    resetActiveRecovery(nextVideo);
-    activeRecoveryRef.current.lastTime = incomingPlayer.getCurrentTime?.() || 0;
-    activeRecoveryRef.current.lastAdvancedAt = performance.now();
-    applyPlaybackVolume(incomingPlayer);
-    incomingPlayer?.unMute?.();
-    incomingPlayer?.playVideo?.();
-    const outgoingPlayer = deckPlayerRefs[outgoingKey].current;
-    outgoingPlayer?.mute?.();
-    outgoingPlayer?.setVolume?.(0);
-    outgoingPlayer?.pauseVideo?.();
-    handledOccurrenceRef.current = queueEntryIdentity(nextVideo);
-    preloadedIdRef.current = null;
-    preloadingRef.current = null;
-    preloadRetryAtRef.current = 0;
-    syncPlaybackClock(0, incomingPlayer?.getDuration?.());
-    dispatch(playPause(true));
-    dispatch(setYoutubeVideo(nextVideo));
-    return true;
-  };
-
-  const runCrossfadeRamp = (outgoingKey, incomingKey, nextVideo, durationSeconds) => {
-    const totalMs = Math.max(350, Math.min(durationSeconds * 1000, 10000));
-    let elapsedMs = 0;
-    let lastFrameAt = performance.now();
-    let bufferingSince = null;
-    const outgoingGeneration = deckGenerationRef.current[outgoingKey];
-    const incomingGeneration = deckGenerationRef.current[incomingKey];
-
-    const step = (now) => {
-      if (!crossfadeInProgressRef.current) return;
-      if (
-        deckGenerationRef.current[outgoingKey] !== outgoingGeneration ||
-        deckGenerationRef.current[incomingKey] !== incomingGeneration
-      ) {
-        stopFadeTimers();
-        return;
-      }
-      const outgoingPlayer = deckPlayerRefs[outgoingKey].current;
-      const incomingPlayer = deckPlayerRefs[incomingKey].current;
-      const incomingState = incomingPlayer?.getPlayerState?.();
-      const incomingMatches = playerVideoId(incomingPlayer) === nextVideo.id;
-      const incomingProgress = incomingMatches
-        ? noteIncomingProgress(incomingKey, incomingPlayer)
-        : null;
-      const incomingReady =
-        incomingState === MEDIA_PLAYER_STATES.PLAYING &&
-        incomingProgress?.lastAdvancedAt > 0 &&
-        now - incomingProgress.lastAdvancedAt <= INCOMING_STALL_MS;
-
-      if (!incomingMatches) {
-        incomingPlayer?.mute?.();
-        stopFadeTimers();
-        preloadedIdRef.current = null;
-        preloadingRef.current = null;
-        preloadRetryAtRef.current = performance.now() + 2000;
-        outgoingPlayer?.unMute?.();
-        applyPlaybackVolume(outgoingPlayer);
-        if (isPlayingRef.current) outgoingPlayer?.playVideo?.();
-        return;
-      }
-
-      // Never fade the audible deck while the incoming deck is buffering or frozen.
-      if (!incomingReady) {
-        bufferingSince ??= now;
-        lastFrameAt = now;
-        applyPlaybackVolume(outgoingPlayer);
-        applyPlaybackVolume(incomingPlayer, 0);
-        if (now - bufferingSince > 3000) {
-          incomingPlayer?.mute?.();
-          incomingPlayer?.pauseVideo?.();
-          incomingPlayer?.seekTo?.(0, true);
-          stopFadeTimers();
-          preloadedIdRef.current = null;
-          preloadingRef.current = null;
-          preloadRetryAtRef.current = performance.now() + 2000;
-          outgoingPlayer?.unMute?.();
-          applyPlaybackVolume(outgoingPlayer);
-          if (isPlayingRef.current) outgoingPlayer?.playVideo?.();
-          return;
-        }
-        crossfadeTimerRef.current = window.requestAnimationFrame(step);
-        return;
-      }
-
-      bufferingSince = null;
-      elapsedMs += now - lastFrameAt;
-      lastFrameAt = now;
-      const progress = Math.min(1, elapsedMs / totalMs);
-      applyPlaybackVolume(outgoingPlayer, Math.cos((progress * Math.PI) / 2));
-      applyPlaybackVolume(incomingPlayer, Math.sin((progress * Math.PI) / 2));
-      if (progress === 0 || progress === 1 || Math.round(progress * 20) !== Math.round((progress - 0.016) * 20)) {
-        setFadeProgress(progress);
-      }
-
-      if (progress >= 1) {
-        if (!completeCrossfade(outgoingKey, incomingKey, nextVideo)) {
-          stopFadeTimers();
-          outgoingPlayer?.unMute?.();
-          applyPlaybackVolume(outgoingPlayer);
-          if (isPlayingRef.current) outgoingPlayer?.playVideo?.();
-        }
-        return;
-      }
-      crossfadeTimerRef.current = window.requestAnimationFrame(step);
-    };
-    crossfadeTimerRef.current = window.requestAnimationFrame(step);
-  };
-
-  const startCrossfade = (nextVideo, durationSeconds) => {
-    if (crossfadeInProgressRef.current || !nextVideo?.id) return;
-    const outgoingKey = activeDeckRef.current;
-    const incomingKey = otherDeck(outgoingKey);
-    const existing = deckPlayerRefs[incomingKey].current;
-    if (
-      !isPreloadedFor(nextVideo.id, incomingKey) ||
-      (existing && playerVideoId(existing) !== nextVideo.id)
-    ) {
-      preloadedIdRef.current = null;
-      return;
-    }
-
-    clearPreloadTimers();
-    crossfadeInProgressRef.current = true;
-    pendingNextRef.current = nextVideo;
-    let expectedIncomingGeneration = deckGenerationRef.current[incomingKey];
-    let rampStarted = false;
-
-    const isExpectedIncoming = (player) =>
-      deckPlayerRefs[incomingKey].current === player &&
-      deckGenerationRef.current[incomingKey] === expectedIncomingGeneration &&
-      playerVideoId(player) === nextVideo.id;
-
-    const isFreshIncomingPlaying = (player) =>
-      isExpectedIncoming(player) &&
-      isVerifiedIncoming(incomingKey, player, nextVideo.id, {
-        minAdvance: 0.12,
-        maxStallMs: 800,
-      }) &&
-      (player?.getCurrentTime?.() || 0) < 4;
-
-    const restoreOutgoing = () => {
-      const outgoing = deckPlayerRefs[outgoingKey].current;
-      const incoming = deckPlayerRefs[incomingKey].current;
-      incoming?.mute?.();
-      incoming?.setVolume?.(0);
-      incoming?.pauseVideo?.();
-      incoming?.seekTo?.(0, true);
-      stopFadeTimers();
-      preloadedIdRef.current = null;
-      preloadingRef.current = null;
-      preloadRetryAtRef.current = performance.now() + 2000;
-      outgoing?.unMute?.();
-      applyPlaybackVolume(outgoing);
-      if (isPlayingRef.current) outgoing?.playVideo?.();
-    };
-
-    failSafeRef.current = window.setTimeout(() => {
-      if (!crossfadeInProgressRef.current || rampStarted) return;
-      const incoming = deckPlayerRefs[incomingKey].current;
-      if (isFreshIncomingPlaying(incoming)) {
-        beginRamp(incoming);
-        return;
-      }
-      restoreOutgoing();
-    }, 4000);
-
-    const beginRamp = (incomingPlayer) => {
-      if (
-        rampStarted ||
-        !crossfadeInProgressRef.current ||
-        queueEntryIdentity(pendingNextRef.current) !== queueEntryIdentity(nextVideo) ||
-        !isFreshIncomingPlaying(incomingPlayer)
-      ) {
-        return;
-      }
-      rampStarted = true;
-      if (failSafeRef.current) {
-        window.clearTimeout(failSafeRef.current);
-        failSafeRef.current = null;
-      }
-      if (waitForPlayRef.current) {
-        window.clearInterval(waitForPlayRef.current);
-        waitForPlayRef.current = null;
-      }
-      incomingPlayer.mute?.();
-      incomingPlayer.setVolume?.(0);
-      incomingPlayer.unMute();
-      applyPlaybackVolume(incomingPlayer, 0);
-      incomingPlayer.playVideo?.();
-      const outgoingPlayer = deckPlayerRefs[outgoingKey].current;
-      const remaining =
-        (outgoingPlayer?.getDuration?.() || 0) -
-        (outgoingPlayer?.getCurrentTime?.() || 0);
-      const rampSeconds =
-        remaining > 0
-          ? Math.min(durationSeconds, Math.max(0.35, remaining - 0.15))
-          : durationSeconds;
-      runCrossfadeRamp(outgoingKey, incomingKey, nextVideo, rampSeconds);
-    };
-
-    const waitUntilPlaying = (player) => {
-      if (isFreshIncomingPlaying(player)) {
-        beginRamp(player);
-        return;
-      }
-      waitForPlayRef.current = window.setInterval(() => {
-        if (!crossfadeInProgressRef.current || rampStarted) {
-          window.clearInterval(waitForPlayRef.current);
-          waitForPlayRef.current = null;
-          return;
-        }
-        if (
-          deckPlayerRefs[incomingKey].current !== player ||
-          deckGenerationRef.current[incomingKey] !== expectedIncomingGeneration
-        ) {
-          window.clearInterval(waitForPlayRef.current);
-          waitForPlayRef.current = null;
-          restoreOutgoing();
-          return;
-        }
-        if (isFreshIncomingPlaying(player)) {
-          window.clearInterval(waitForPlayRef.current);
-          waitForPlayRef.current = null;
-          beginRamp(player);
-        }
-      }, 80);
-    };
-
-    // A cue-only deck has no stale media pipeline, so starting it here avoids
-    // both iframe startup latency and background-stream contention.
-    if (existing) {
-      existing.mute?.();
-      existing.setVolume?.(0);
-      existing.loadVideoById?.(mediaLoadOptions(existing, nextVideo, 0));
-      existing.playVideo?.();
-      waitUntilPlaying(existing);
-      return;
-    }
-
-    const mounted = mountDeck(incomingKey, nextVideo.id, {
-      onFirstPlaying: waitUntilPlaying,
-      title: nextVideo.title,
-    });
-    expectedIncomingGeneration = deckGenerationRef.current[incomingKey];
-    if (mounted) waitUntilPlaying(mounted);
-    else restoreOutgoing();
-  };
-
-  const preloadNext = (nextVideo) => {
-    if (!isTrackAllowed(nextVideo, store.getState().settings.explicitContent)) return;
-    if (!nextVideo?.id || !apiReady || transitionMode === "off" || dataSaver || getActivePlayer()?.provider === "native") return;
-    if (nextVideo.thumbnail && typeof window !== "undefined") {
-      try {
-        const image = new Image();
-        image.src = youtubeThumb(nextVideo.thumbnail, "hq");
-      } catch {
-        // Image preload is best-effort.
-      }
-    }
-    if (crossfadeInProgressRef.current) return;
-    if (performance.now() < preloadRetryAtRef.current) return;
-    if (!isActivePlaybackHealthy()) {
-      preloadRetryAtRef.current = performance.now() + 1000;
-      return;
-    }
-    const idleKey = otherDeck(activeDeckRef.current);
-    const idle = deckPlayerRefs[idleKey].current;
-    if (isPreloadedFor(nextVideo.id, idleKey)) return;
-    if (preloadingRef.current === nextVideo.id && idle) return;
-    clearPreloadTimers();
-    preloadingRef.current = nextVideo.id;
-    let expectedGeneration = deckGenerationRef.current[idleKey];
-
-    const isCurrentIdlePreload = (player) =>
-      !crossfadeInProgressRef.current &&
-      activeDeckRef.current !== idleKey &&
-      deckPlayerRefs[idleKey].current === player &&
-      deckGenerationRef.current[idleKey] === expectedGeneration &&
-      preloadingRef.current === nextVideo.id;
-
-    const cueIdleDeck = (player) => {
-      if (!isCurrentIdlePreload(player)) return;
-      clearPreloadTimers();
-      player.mute?.();
-      player.setVolume?.(0);
-      player.pauseVideo?.();
-      player.cueVideoById?.(mediaLoadOptions(player, nextVideo, 0));
-      const cueStartedAt = performance.now();
-
-      preloadPollTimerRef.current = window.setInterval(() => {
-        if (!isCurrentIdlePreload(player)) {
-          clearPreloadTimers();
-          return;
-        }
-        const state = player.getPlayerState?.();
-        const cueReady =
-          playerVideoId(player) === nextVideo.id &&
-          (
-            state === MEDIA_PLAYER_STATES.CUED ||
-            (state === MEDIA_PLAYER_STATES.PAUSED && (player.getDuration?.() || 0) > 0)
-          );
-        if (cueReady) {
-          clearPreloadTimers();
-          markPreloaded(nextVideo.id, idleKey);
-          preloadingRef.current = null;
-          preloadRetryAtRef.current = 0;
-          return;
-        }
-        if (performance.now() - cueStartedAt >= 6000) {
-          clearPreloadTimers();
-          player.mute?.();
-          player.setVolume?.(0);
-          player.pauseVideo?.();
-          preloadedIdRef.current = null;
-          preloadingRef.current = null;
-          preloadRetryAtRef.current = performance.now() + 3000;
-        }
-      }, 100);
-    };
-
-    if (idle?.cueVideoById) {
-      cueIdleDeck(idle);
-      return;
-    }
-
-    const mounted = mountDeck(idleKey, nextVideo.id, {
-      autoplay: false,
-      onDeckReady: cueIdleDeck,
-      title: nextVideo.title,
-    });
-    expectedGeneration = deckGenerationRef.current[idleKey];
-    if (!mounted) {
-      preloadingRef.current = null;
-      preloadRetryAtRef.current = performance.now() + 3000;
-    }
-  };
+  const { completeCrossfade, runCrossfadeRamp, startCrossfade, preloadNext } = createDeckCrossfade({
+    INCOMING_STALL_MS,
+    activeDeckRef,
+    activeRecoveryRef,
+    activeTrackStartedRef,
+    apiReady,
+    applyPlaybackVolume,
+    clearPreloadTimers,
+    crossfadeArrivalRef,
+    crossfadeInProgressRef,
+    crossfadeTimerRef,
+    dataSaver,
+    deckGenerationRef,
+    deckPlayerRefs,
+    dispatch,
+    failSafeRef,
+    getActivePlayer,
+    handledOccurrenceRef,
+    isActivePlaybackHealthy,
+    isPlayingRef,
+    isPreloadedFor,
+    isVerifiedIncoming,
+    markPreloaded,
+    mediaLoadOptions,
+    mountDeck,
+    noteIncomingProgress,
+    otherDeck,
+    pendingNextRef,
+    playerVideoId,
+    preloadPollTimerRef,
+    preloadRetryAtRef,
+    preloadedIdRef,
+    preloadingRef,
+    recordPlayEvent,
+    resetActiveRecovery,
+    setActiveDeck,
+    setFadeProgress,
+    status,
+    stopFadeTimers,
+    store,
+    syncPlaybackClock,
+    transitionMode,
+    videoRef,
+    waitForPlayRef,
+  });
   preloadNextRef.current = preloadNext;
 
   useEffect(() => {
@@ -1841,12 +1732,12 @@ function YouTubePlayer() {
     userPausedRef.current = true;
     trackChangeUntilRef.current = 0;
     setPlayerError({ kind: "provider", canRetry: true, message: "The music player could not connect to YouTube.", detail: "Check your connection and select Retry, or open this track on YouTube." });
-    dispatch(playPause(false));
+    dispatch(playPause(false, { intent: false }));
     recordDiagnostic("provider", { code: "sdk_unavailable" });
   }, [iframeApiFailed, video, isPlaying, nativeAvailable, sourceRevision, dispatch]);
 
   useEffect(() => {
-    const context = `${playbackOwner}:${jam?.code || ""}:${jam?.role || ""}:${Boolean(privateSession)}:${videoVisible}:${nativeAvailable}`;
+    const context = `${playbackOwner}:${jam?.code || ""}:${jam?.role || ""}:${Boolean(privateSession)}:${videoVisible}:${nativeAvailable}:${nativeQueueEligible}`;
     const previous = sourceContextRef.current;
     sourceContextRef.current = context;
     if (previous && previous !== context && videoRef.current?.id) {
@@ -1856,7 +1747,7 @@ function YouTubePlayer() {
       setSourceRevision((value) => value + 1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackOwner, jam?.code, jam?.role, privateSession, videoVisible, nativeAvailable]);
+  }, [playbackOwner, jam?.code, jam?.role, privateSession, videoVisible, nativeAvailable, nativeQueueEligible]);
 
   useEffect(() => {
     cancelFade();
@@ -1878,7 +1769,7 @@ function YouTubePlayer() {
       if (requestedSwitch.forceIframe && !window.YT?.Player) {
         // Waiting stops the UI; it must not turn a provider delay into a user Pause.
         waitingForProviderRef.current = wantsPlayback() ? queueEntryIdentity(video) : null;
-        dispatch(playPause(false));
+        dispatch(playPause(false, { intent: false }));
         setPlayerError({ message: "Source playback is unavailable. Waiting for the YouTube player; retry playback if it cannot load." });
         return;
       }
@@ -1888,7 +1779,7 @@ function YouTubePlayer() {
       waitingForProviderRef.current = null;
       userPausedRef.current = !shouldPlay;
       if (shouldPlay) markExpectPlaying();
-      dispatch(playPause(shouldPlay));
+      dispatch(playPause(shouldPlay, { intent: false }));
       syncPlaybackClock(requestedSwitch.position, 0);
       setPlayerError(null);
       mountDeck("A", video.id, {
@@ -2007,7 +1898,7 @@ function YouTubePlayer() {
         destroyDeck(outgoingKey);
         setPlayerError(null);
         syncPlaybackClock(idle.getCurrentTime?.(), idle.getDuration?.());
-        dispatch(playPause(true));
+        dispatch(playPause(true, { intent: false }));
         return true;
       };
 
@@ -2044,7 +1935,7 @@ function YouTubePlayer() {
     setPlayerError(null);
     syncPlaybackClock(0, 0);
     setDeliveredVideoQuality("");
-    dispatch(playPause(true));
+    dispatch(playPause(true, { intent: false }));
     const existing = getActivePlayer();
     const preferNative = nativeAvailable && supportedMediaProfile(videoVisible ? "video" : "audio") && fallbackOccurrenceRef.current !== occurrenceIdentity;
     if (existing?.loadVideoById && (existing.provider === "native" || !preferNative)) {
@@ -2113,7 +2004,8 @@ function YouTubePlayer() {
         pendingJamPlaybackRef.current = null;
         userPausedRef.current = !pendingJamPlayback.isPlaying;
         if (pendingJamPlayback.isPlaying) {
-          resumePlayer(activePlayer);
+          if (activePlayer.orderedTransport) activePlayer.playVideo();
+          else resumePlayer(activePlayer);
         } else {
           cancelFade();
           activePlayer.pauseVideo?.();
@@ -2220,8 +2112,11 @@ function YouTubePlayer() {
       const remaining = dur - time;
       // Fade the last seconds of the track down so it blends into the next one.
       const fadeWindow = Math.min(Number(fadeSeconds) || 0, dur / 3);
+      const crossfadeWillRun = crossfadeSeconds > 0 && nextVideo && isPreloadedFor(nextVideo.id);
       if (
-        fadeEnabled !== false
+        !crossfadeWillRun
+        && fadeEnabled !== false
+        && !activePlayer.nativeRepeatOne
         && dur > 8
         && fadeWindow >= 0.5
         && want
@@ -2233,7 +2128,7 @@ function YouTubePlayer() {
         rampVolume(activePlayer, 1, 0, { durationMs: remaining * 1000 });
       }
 
-      const requestedFadeSeconds = 0;
+      const requestedFadeSeconds = crossfadeSeconds;
       // YouTube's first iframe media segment is typically about five seconds.
       // Releasing the outgoing stream sooner leaves headroom for segment two.
       const crossfadeWindow = Math.min(
@@ -2250,7 +2145,8 @@ function YouTubePlayer() {
       );
       if (remaining <= transitionLeadSeconds && remaining > 0.25) nearEndStreakRef.current += 1;
       else nearEndStreakRef.current = 0;
-      if (!nextVideo) return;
+      // No overlap into the next song when the sleep timer stops after this one.
+      if (!nextVideo || sleepTimerState().endOfTrack) return;
       const ready = isPreloadedFor(nextVideo.id);
       if (ready && nearEndStreakRef.current >= 1) {
         startCrossfade(nextVideo, Math.min(crossfadeWindow, Math.max(remaining - 0.2, 0.8)));
@@ -2266,110 +2162,141 @@ function YouTubePlayer() {
   };
 
   const extendQueue = async () => {
-    if (manualEndRef.current || autoExtendingRef.current || repeatRef.current) return [];
-    if (lastExtendEmptyRef.current && Date.now() - lastExtendAtRef.current < 15000) return [];
-    autoExtendingRef.current = true;
+    if (manualEndRef.current || repeatRef.current) return [];
+    const pending = autoExtendingRef.current;
+    if (pending?.isCurrent?.()) return pending.promise;
+    const isCurrent = capturePlaybackScope({ intent: false });
+    if (!isCurrent()) return [];
+    if (lastExtendEmptyRef.current && lastExtendScopeRef.current?.()
+      && Date.now() - lastExtendAtRef.current < 15000) return [];
+    pending?.controller?.abort();
+    const request = { isCurrent, controller: new AbortController(), promise: null };
+    autoExtendingRef.current = request;
+    lastExtendScopeRef.current = isCurrent;
     lastExtendAtRef.current = Date.now();
-    try {
-      const current = videoRef.current;
-      const list = Array.isArray(queueRef.current) ? queueRef.current : [];
-      if (!current?.id) return [];
+    request.promise = (async () => {
+      try {
+        const current = videoRef.current;
+        const list = Array.isArray(queueRef.current) ? queueRef.current : [];
+        if (!current?.id) return [];
 
-      const origin = (
-        playbackContext?.type === "radio" && playbackContext?.id
-          ? list.find((item) => item?.id === playbackContext.id)
-          : null
-      ) || list[0] || current;
-      const originArtist = String(
-        origin?.radioSeedArtist
-        || radioArtistIdentity(origin)
-        || current?.radioSeedArtist
-        || radioArtistIdentity(current)
-        || "",
-      ).trim();
-      const originSeed = String(
-        origin?.seedQuery
-        || playbackContext?.name
-        || origin?.genre
-        || current?.seedQuery
-        || current?.genre
-        || "",
-      ).trim();
-      const originGenre = String(origin?.genre || current?.genre || "").trim();
-      const seeds = buildRadioDiscoveryQueries(current, {
-        originTrack: origin,
-        contextName: playbackContext?.name || originSeed,
-        limit: 4,
-      });
-      if (!seeds.length) return [];
+        const origin = (
+          playbackContext?.type === "radio" && playbackContext?.id
+            ? list.find((item) => item?.id === playbackContext.id)
+            : null
+        ) || list[0] || current;
+        const originArtist = String(
+          origin?.radioSeedArtist
+          || radioArtistIdentity(origin)
+          || current?.radioSeedArtist
+          || radioArtistIdentity(current)
+          || "",
+        ).trim();
+        const originSeed = String(
+          origin?.seedQuery
+          || playbackContext?.name
+          || origin?.genre
+          || current?.seedQuery
+          || current?.genre
+          || "",
+        ).trim();
+        const originGenre = String(origin?.genre || current?.genre || "").trim();
+        const seeds = buildRadioDiscoveryQueries(current, {
+          originTrack: origin,
+          contextName: playbackContext?.name || originSeed,
+          limit: 4,
+        });
+        if (!seeds.length) return [];
 
-      const currentIndex = queueTrackIndex(list, current);
-      const upcoming = currentIndex >= 0 ? list.slice(currentIndex + 1) : [];
-      const excludedArtists = collectRadioArtistExclusions({
-        history: playbackHistory,
-        current,
-        upcoming,
-        historyLimit: 6,
-        upcomingLimit: 8,
-      });
-      const existingIds = new Set(list.map((item) => item?.id).filter(Boolean));
+        const currentIndex = queueTrackIndex(list, current);
+        const upcoming = currentIndex >= 0 ? list.slice(currentIndex + 1) : [];
+        const excludedArtists = collectRadioArtistExclusions({
+          history: playbackHistory,
+          current,
+          upcoming,
+          historyLimit: 6,
+          upcomingLimit: 8,
+        });
+        const existingIds = new Set(list.map((item) => item?.id).filter(Boolean));
 
-      const searches = await Promise.all(
-        seeds.map((seed) => {
-          const params = new URLSearchParams({ type: "video", q: seed });
-          if (originArtist) params.set("seedArtist", originArtist);
-          return requestJson(buildYoutubeSearchUrl(params, "radio"), {
-            fallbackTitle: "Queue search is temporarily unavailable",
-            fallbackMessage: "We couldn’t find more tracks right now.",
-          }).catch(() => null);
-        }),
-      );
+        // YouTube's own Mix gives similar songs by related artists, the way
+        // Spotify continues a playlist. Keyword searches stay as a fallback;
+        // on their own they mostly return other uploads of the seed song.
+        const radioSeeds = [current, origin].filter((track, index, all) => (
+          /^[A-Za-z0-9_-]{11}$/.test(String(track?.id || "")) && all.findIndex((other) => other?.id === track.id) === index
+        ));
+        const radioSearches = radioSeeds.map((track) => requestJson(`/api/youtube-radio?${new URLSearchParams({
+          id: track.id,
+          q: `${radioArtistIdentity(track) || track.channel || ""} ${track.title || ""}`.trim().slice(0, 100),
+        })}`, {
+          signal: request.controller.signal,
+          fallbackTitle: "Queue search is temporarily unavailable",
+          fallbackMessage: "We couldn’t find more tracks right now.",
+        }).catch(() => null));
+        const radioReplies = await Promise.all(radioSearches);
+        if (!isCurrent() || request.controller.signal.aborted) return [];
+        // Catalog radio already goes same artist, then similar artists, then genre: keyword searches add only load and noise.
+        const catalogRadio = radioReplies.some((data) => data?.source === "catalog" && data.results?.length > 0);
 
-      const pool = [];
-      const seenCandidates = new Set();
-      for (const data of searches) {
-        for (const item of Array.isArray(data?.results) ? data.results : []) {
-          if (!item?.id || existingIds.has(item.id) || seenCandidates.has(item.id)) continue;
-          seenCandidates.add(item.id);
-          pool.push({
-            ...item,
-            seedQuery: originSeed || item.seedQuery || current?.seedQuery || item.channel,
-            genre: originGenre || item.genre || "",
-          });
+        const searches = [...radioReplies, ...await Promise.all((catalogRadio ? [] : seeds).map((seed) => {
+            const params = new URLSearchParams({ type: "video", q: seed });
+            if (originArtist) params.set("seedArtist", originArtist);
+            return requestJson(buildYoutubeSearchUrl(params, "radio"), {
+              signal: request.controller.signal,
+              fallbackTitle: "Queue search is temporarily unavailable",
+              fallbackMessage: "We couldn’t find more tracks right now.",
+            }).catch(() => null);
+          }))];
+
+        const pool = [];
+        const seenCandidates = new Set();
+        for (const data of searches) {
+          for (const item of Array.isArray(data?.results) ? data.results : []) {
+            if (!item?.id || existingIds.has(item.id) || seenCandidates.has(item.id)) continue;
+            seenCandidates.add(item.id);
+            pool.push({
+              ...item,
+              seedQuery: originSeed || item.seedQuery || current?.seedQuery || item.channel,
+              genre: originGenre || item.genre || "",
+            });
+          }
         }
-      }
 
-      const nextTracks = diversifyRadioTracks(pool.filter((track) => isTrackAllowed(track, store.getState().settings.explicitContent)), {
-        seedArtist: originArtist,
-        excludeArtists: excludedArtists,
-        excludeTracks: list,
-        limit: 16,
-        maxPerArtist: 1,
-        maxSeedArtist: 0,
-        artistGap: 4,
-      });
+        const nextTracks = diversifyRadioTracks(pool.filter((track) => isTrackAllowed(track, store.getState().settings.explicitContent)), {
+          seedArtist: originArtist,
+          excludeArtists: excludedArtists,
+          excludeTracks: list,
+          limit: 16,
+          maxPerArtist: 1,
+          maxSeedArtist: 0,
+          artistGap: 4,
+        });
 
-      if (manualEndRef.current || current?.id !== videoRef.current?.id) return [];
-      if (nextTracks.length > 0) {
-        dispatch(appendToQueue(nextTracks));
-        lastExtendEmptyRef.current = false;
-      } else {
-        lastExtendEmptyRef.current = true;
+        if (!isCurrent() || request.controller.signal.aborted) return [];
+        const previous = new Set(store.getState().player.youtubeQueue.map(queueEntryIdentity));
+        if (nextTracks.length > 0) dispatch(appendToQueue(nextTracks));
+        if (!isCurrent()) return [];
+        // Only normalized occurrences accepted by the reducer may be selected.
+        const accepted = store.getState().player.youtubeQueue.filter(track => !previous.has(queueEntryIdentity(track)));
+        lastExtendEmptyRef.current = accepted.length === 0;
+        return accepted;
+      } catch {
+        if (isCurrent()) lastExtendEmptyRef.current = true;
+        return [];
+      } finally {
+        if (autoExtendingRef.current === request) autoExtendingRef.current = null;
       }
-      return nextTracks;
-    } catch {
-      lastExtendEmptyRef.current = true;
-      return [];
-    } finally {
-      autoExtendingRef.current = false;
-    }
+    })();
+    return request.promise;
   };
   extendQueueRef.current = extendQueue;
 
   const replayCurrent = () => {
     markExpectPlaying();
     seekOnCurrentTrack(0);
-    resumePlayer(getActivePlayer());
+    const player = getActivePlayer();
+    if (player?.orderedTransport) player.playVideo();
+    else resumePlayer(player);
     dispatch(playPause(true));
   };
 
@@ -2380,6 +2307,7 @@ function YouTubePlayer() {
       dispatch(playPause(false));
       return;
     }
+    if (!capturePlaybackScope({ intent: false })()) return false;
     const current = videoRef.current;
     if (status === "authenticated" && current?.id) {
       recordPlayEvent(current.id, completed ? "completed" : "skipped");
@@ -2390,7 +2318,9 @@ function YouTubePlayer() {
     }
     markExpectPlaying();
     dispatch(playPause(true));
-    const immediate = getNextVideo({ avoidId });
+    const isCurrent = capturePlaybackScope();
+    const selected = store.getState().player;
+    const immediate = nextQueueTrack(selected.youtubeQueue, selected.youtubeVideo, repeatRef.current, { avoidId });
     if (immediate) {
       const decision = queueAdvanceDecision(current, immediate, { avoidId });
       if (decision === "blocked") return false;
@@ -2408,9 +2338,10 @@ function YouTubePlayer() {
       dispatch(playPause(false));
       return false;
     }
-    const extras = await extendQueueRef.current();
-    const next = getNextVideo({ avoidId })
-      || extras.find((item) => item?.id && (!avoidId || item.id !== avoidId));
+    await extendQueueRef.current();
+    if (!isCurrent()) return false;
+    const latest = store.getState().player;
+    const next = nextQueueTrack(latest.youtubeQueue, latest.youtubeVideo, repeatRef.current, { avoidId });
     if (next && next.id !== avoidId) {
       dispatch(setYoutubeVideo(next));
       return true;
@@ -2424,13 +2355,14 @@ function YouTubePlayer() {
   playNextOrContinueRef.current = playNextOrContinue;
 
   const handleNextRef = useRef(() => {});
+  const handlePlayPauseRef = useRef(() => {});
   const handlePrevRef = useRef(() => {});
 
   useEffect(() => {
     if (!video?.id || isJamGuest || repeat || queueManualEnd) return;
     if (remainingAfterCurrent() > 2) return;
     void extendQueueRef.current();
-  }, [isJamGuest, video?.id, video?.queueEntryId, safeQueue.length, repeat, queueManualEnd]);
+  }, [isJamGuest, video?.id, video?.queueEntryId, safeQueue.length, repeat, queueManualEnd, playbackOwner, playbackContext, privateSession]);
 
   const searchForQueueTracks = async () => {
     const query = addQuery.trim();
@@ -2503,12 +2435,33 @@ function YouTubePlayer() {
     };
   }, []);
 
+  // Leaving the Jam ends a guest's own pause.
+  useEffect(() => {
+    if (!isJamGuest && store.getState().player.localHold) dispatch(setLocalHold(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isJamGuest]);
+
+  useEffect(() => {
+    getActivePlayer()?.setRepeatOne?.(!isJamGuest && repeatMode === "one");
+    if (getActivePlayer()?.nativeRepeatOne && endFadeOccurrenceRef.current) {
+      cancelFade();
+      applyPlaybackVolume(getActivePlayer());
+      endFadeOccurrenceRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repeatMode, isJamGuest]);
+
+  useEffect(() => {
+    configureAndroidQueue(getActivePlayer());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safeQueue, repeatMode, queueManualEnd, playbackOwner, jam?.code, privateSession]);
+
   useEffect(() => {
     const player = getActivePlayer();
     player?.configureAudio?.(audioSettingsRef.current);
     applyPlaybackVolume(player);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackVolume, masterVolume, eqPreset, eqBands, normalization, monoAudio]);
+  }, [playbackVolume, masterVolume, eqPreset, eqBands, normalization, normalizeLoudness, monoAudio]);
 
   useEffect(() => {
     applyYouTubeCaptions(getActivePlayer(), captionsEnabled && !karaokeHasLines);
@@ -2534,6 +2487,17 @@ function YouTubePlayer() {
     if (crossfadeInProgressRef.current || isSeekGuarded()) return;
     const player = getActivePlayer();
     if (!player?.getPlayerState) return;
+    if (player.orderedTransport) {
+      // Read the store now: a native command can arrive between the render
+      // scheduling this effect and its execution.
+      const wanted = store.getState().player.isPlaying === true;
+      userPausedRef.current = !wanted;
+      isPlayingRef.current = wanted;
+      if (wanted === player.nativePlayIntent) return;
+      if (wanted) resumePlayer(player, { explicitUserAction: true });
+      else player.pauseVideo();
+      return;
+    }
     if (isPlaying) {
       userPausedRef.current = false;
       resumePlayer(player);
@@ -2574,9 +2538,9 @@ function YouTubePlayer() {
       // Arm before resume because the iframe can asynchronously snap its own
       // volume back to 100 while processing visibility/unmute transitions.
       scheduleVolumeRestore();
-      if (shouldResume) {
+      if (shouldResume && !getActivePlayer()?.orderedTransport) {
         resumePlayer(getActivePlayer());
-        dispatch(playPause(true));
+        dispatch(playPause(true, { intent: false }));
       }
     };
     const markHidden = () => {
@@ -2606,6 +2570,10 @@ function YouTubePlayer() {
   useEffect(() => {
     endFadeOccurrenceRef.current = null;
     if (fadeEnabled === false || !video?.id) return undefined;
+    if (crossfadeArrivalRef.current && crossfadeArrivalRef.current === queueEntryIdentity(video)) {
+      crossfadeArrivalRef.current = null;
+      return undefined;
+    }
     applyPlaybackVolume(getActivePlayer(), 0);
     let cancelled = false;
     let attempts = 0;
@@ -2652,7 +2620,7 @@ function YouTubePlayer() {
       } else {
         player?.seekTo?.(time, true);
       }
-      if (isPlayingRef.current) {
+      if (isPlayingRef.current && !player?.orderedTransport) {
         player?.unMute?.();
         applyPlaybackVolume(player);
         player?.playVideo?.();
@@ -2663,13 +2631,20 @@ function YouTubePlayer() {
   };
 
   const handlePlayPause = () => {
-    if (isJamGuestRef.current) return;
+    if (isJamGuestRef.current) {
+      // A guest can only undo their own pause; the Jam's play state belongs to the host.
+      if (!store.getState().player.localHold) return;
+      dispatch(setLocalHold(false));
+      if (store.getState().player.isPlaying) resumePlayer(getActivePlayer(), { explicitUserAction: true });
+      return;
+    }
     abortCrossfade();
     cancelFade();
     const player = getActivePlayer();
 
-    if (isPlaying) {
+    if (store.getState().player.isPlaying) {
       userPausedRef.current = true;
+      isPlayingRef.current = false;
       pageHiddenWhilePlayingRef.current = false;
       dispatch(playPause(false));
       player?.pauseVideo?.();
@@ -2677,16 +2652,87 @@ function YouTubePlayer() {
     }
 
     userPausedRef.current = false;
+    isPlayingRef.current = true;
     dispatch(playPause(true));
     if (!player?.playVideo) return;
     player.unMute?.();
     applyPlaybackVolume(player);
     player.playVideo();
   };
+  handlePlayPauseRef.current = handlePlayPause;
 
-  const handleRetryPlayback = () => {
+  useEffect(() => {
+    // detail.playing makes it an explicit play or pause, so a late event can't flip it the wrong way.
+    const toggle = (event) => {
+      const wanted = event.detail?.playing;
+      if (typeof wanted === "boolean" && wanted === Boolean(store.getState().player.isPlaying)) return;
+      if (wanted === true && androidHiddenRef.current) return;
+      if (wanted === false && isJamGuestRef.current) {
+        // Headphones unplugged or a call: stop this guest's speaker without pausing the Jam.
+        dispatch(setLocalHold(true));
+        Object.values(deckPlayerRefs).forEach((deck) => deck.current?.pauseVideo?.());
+        return;
+      }
+      handlePlayPauseRef.current();
+    };
+    const applyAndroidVisibility = (hidden) => {
+      androidHiddenRef.current = hidden;
+      if (!hidden) return;
+      isPlayingRef.current = false; // so cancelling a crossfade or recovery doesn't call Play
+      abortCrossfade();
+      cancelFade();
+      Object.values(deckPlayerRefs).forEach((deck) => deck.current?.pauseVideo?.());
+      if (!isJamGuestRef.current && store.getState().player.isPlaying) {
+        userPausedRef.current = true;
+        isPlayingRef.current = false;
+        pageHiddenWhilePlayingRef.current = false;
+        dispatch(playPause(false));
+      }
+    };
+    const visibility = (event) => applyAndroidVisibility(event.detail?.hidden === true);
+    // The app may have reported before this listener existed.
+    applyAndroidVisibility(window.__heykasaAndroidHidden === true);
+    window.addEventListener(DESKTOP_PLAY_PAUSE_EVENT, toggle);
+    window.addEventListener(ANDROID_VISIBILITY_EVENT, visibility);
+    return () => {
+      window.removeEventListener(DESKTOP_PLAY_PAUSE_EVENT, toggle);
+      window.removeEventListener(ANDROID_VISIBILITY_EVENT, visibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleRetryPlayback = async () => {
     const current = videoRef.current;
     if (!current?.id) return;
+    if (playerError?.kind === "queue") {
+      const player = getActivePlayer();
+      if (!player?.androidNative) return;
+      const resumeAt = Math.max(0, player.getCurrentTime?.() || playbackClock.read().position || 0);
+      setPlayerError(null);
+      markExpectPlaying();
+      dispatch(playPause(true));
+      // Retry must resolve a fresh source even at 0 seconds; selecting the
+      // failed native occurrence would reuse its stale asset instead.
+      player.loadVideoById({ ...mediaLoadOptions(player, current, resumeAt), occurrenceId: null });
+      return;
+    }
+    if (playerError?.kind === "transport") {
+      const player = getActivePlayer();
+      if (!player?.orderedTransport) return;
+      const identity = queueEntryIdentity(current);
+      if (playerError.needsSource) {
+        setPlayerError(null);
+        player.reloadTransportSource({ autoplay: store.getState().player.isPlaying });
+      } else {
+        try { await player.reconnectControls(); }
+        catch (error) {
+          if (getActivePlayer() !== player || queueEntryIdentity(videoRef.current) !== identity) return;
+          setPlayerError({ kind: "transport", canRetry: true, needsSource: error?.needsSource === true,
+            message: error?.needsSource ? "The Android playback session ended. Reload the track to restore controls." : "Playback controls could not reconnect. Retry to restore controls." });
+        }
+      }
+      return;
+    }
     abortCrossfade();
     setPlayerError(null);
     markExpectPlaying();
@@ -2925,7 +2971,7 @@ function YouTubePlayer() {
   useEffect(() => {
     if (!("mediaSession" in navigator) || !video) return undefined;
     publishMediaMetadata(navigator.mediaSession, {
-      title: video.title || "HayKasa",
+      title: video.title || "HeyKasa",
       artist: video.channel || "",
       artwork: video.thumbnail
         ? [{ src: video.thumbnail, sizes: "480x360", type: "image/jpeg" }]
@@ -3002,13 +3048,7 @@ function YouTubePlayer() {
 
   const toggleShuffle = () => {
     if (isJamGuest) return;
-    if (!shuffle) {
-      unshuffledRef.current = safeQueue.map(queueEntryIdentity);
-      dispatch(setYoutubeQueue(shuffleUpcoming(safeQueue, queueEntryIdentity(video))));
-    } else {
-      dispatch(setYoutubeQueue(restoreQueueOrder(safeQueue, unshuffledRef.current)));
-    }
-    setShuffle(!shuffle);
+    dispatch(setQueueShuffle(!shuffle));
   };
   const currentQueueIndex = queueTrackIndex(safeQueue, video);
   const upcoming = currentQueueIndex === -1 ? safeQueue : safeQueue.slice(currentQueueIndex + 1);
@@ -3027,6 +3067,7 @@ function YouTubePlayer() {
       window.dispatchEvent(new Event("heykasa:playlists-changed"));
     } : undefined,
   };
+  const youtubeLinkLabel = playerError?.youtubeLinkLabel ?? "Open YouTube";
   return (
     <div
       data-testid="youtube-player"
@@ -3094,10 +3135,10 @@ function YouTubePlayer() {
               <p className="mt-1 text-[11px] text-gray-300">You may need to allow autoplay in your browser settings.</p>
             )}
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {playerError.canRetry !== false && <button type="button" onClick={handleRetryPlayback} className="min-h-12 rounded-md bg-[#096192] px-3 text-xs font-semibold text-white hover:bg-[#1171ba]">Retry</button>}
+              {playerError.canRetry !== false && <button type="button" onClick={handleRetryPlayback} className="min-h-12 rounded-md bg-[#0E7385] px-3 text-xs font-semibold text-white hover:bg-[#178EA2]">Retry</button>}
               <Link href={`/search/${encodeURIComponent(`${video.title || ""} ${video.channel || ""}`.trim().slice(0, 100))}`} className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white">Search other versions</Link>
               <button type="button" onClick={handleSkipPlaybackFailure} disabled={jamLocked} className="min-h-12 rounded-md bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Skip</button>
-              <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/20">Open YouTube</a>
+              {youtubeLinkLabel && <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/20">{youtubeLinkLabel}</a>}
             </div>
           </div>
         )}
@@ -3124,16 +3165,30 @@ function YouTubePlayer() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href={`/search/${encodeURIComponent(`${video.title || ""} ${video.channel || ""}`.trim().slice(0, 100))}`} className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white">Search other versions</Link>
                 <button type="button" onClick={handleSkipPlaybackFailure} disabled={jamLocked} className="min-h-12 rounded-md bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Skip</button>
-                <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/20">Open YouTube</a>
+                {youtubeLinkLabel && <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center rounded-md bg-white/10 px-3 text-xs font-semibold text-white underline underline-offset-2 hover:bg-white/20">{youtubeLinkLabel}</a>}
               </div>
             </details>
-            {playerError.canRetry !== false && <button type="button" onClick={handleRetryPlayback} className="min-h-12 shrink-0 rounded-md bg-[#096192] px-3 text-xs font-semibold text-white hover:bg-[#1171ba]">Retry</button>}
+            {playerError.canRetry !== false && <button type="button" onClick={handleRetryPlayback} className="min-h-12 shrink-0 rounded-md bg-[#0E7385] px-3 text-xs font-semibold text-white hover:bg-[#178EA2]">Retry</button>}
+          </div>
+        </div>
+      )}
+      {!playerError && androidUpdateRequired && (
+        <div data-testid="android-player-update" role="status" aria-live="polite"
+          className="yt-dock-feedback absolute z-20 border-t border-white/10 bg-[var(--navy-surface)] px-4 py-3 text-left">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 text-sm leading-6 text-[var(--text)]">
+              Update HeyKasa for Android for the latest playback fixes. Check settings for available updates.
+            </p>
+            <Link href="/settings#android-app-heading"
+              className="btn-primary min-h-12 max-w-full shrink-0 whitespace-normal px-4 text-center text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+              Check app updates
+            </Link>
           </div>
         </div>
       )}
       <PlayerDock
-        track={video} playing={isPlaying} position={currentTime} duration={duration}
-        disabled={isJamGuest} nextDisabled={jamLocked} shuffle={shuffle} repeat={repeat} repeatOne={repeatMode === "one"}
+        track={video} playing={isPlaying && !guestHeld} position={currentTime} duration={duration}
+        disabled={isJamGuest} playDisabled={isJamGuest && !guestHeld} nextDisabled={jamLocked} shuffle={shuffle} repeat={repeat} repeatOne={repeatMode === "one"}
         onShuffle={toggleShuffle} onRepeat={() => setRepeatMode((value) => value === "off" ? "queue" : value === "queue" ? "one" : "off")}
         onPlayPause={handlePlayPause} onPrevious={handlePrev} onNext={() => handleNext()}
         onSeek={seekOnCurrentTrack} favourite={<FavouriteTrackButton track={video} className="!h-12 !w-12" />}
@@ -3167,7 +3222,7 @@ function YouTubePlayer() {
         playbackClock={playbackClock}
         onLyrics={syncedLyrics !== false ? toggleLyrics : undefined}
       />
-      {pipFloat && !videoVisible && <FloatingPlayer track={video} playing={isPlaying} disabled={isJamGuest} onPlayPause={handlePlayPause} onNext={() => handleNext()} onClose={closePictureInPicture} />}
+      {pipFloat && !videoVisible && <FloatingPlayer track={video} playing={isPlaying && !guestHeld} disabled={isJamGuest} playDisabled={isJamGuest && !guestHeld} onPlayPause={handlePlayPause} onNext={() => handleNext()} onClose={closePictureInPicture} />}
       {pipWindow && pipMountRef.current && (
         <ClockedPictureInPictureWindow
           clock={playbackClock}

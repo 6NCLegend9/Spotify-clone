@@ -7,8 +7,10 @@ import { cleanTitle } from "@/utils/text";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { normalizeYoutubeSearchPurpose, youtubeSearchLimitFor } from "@/utils/youtubeSearchPurpose.mjs";
 import { readSearchOptions } from "@/utils/searchOptions.mjs";
-import { buildOfficialMusicQuery, filterMusicPlaybackResults, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
+import { buildOfficialMusicQuery, filterDiscoveryMusicResults, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { diversifyRadioTracks } from "@/utils/radioSeed.mjs";
+import { catalogEnabled, radio, searchArtists, searchCatalog, searchLists } from "@/utils/catalog.mjs";
+import { RADIO_QUERY_SUFFIX, catalogSearchResults, stripRadioSuffix } from "@/utils/catalogShape.mjs";
 import {
   apiError,
   handleApiError,
@@ -26,7 +28,7 @@ function upstreamCode(status) {
 function isRadioDiscoveryQuery(query, type, order) {
   return type === "video"
     && order === "relevance"
-    && /\b(?:similar songs|radio mix|similar music|similar artists(?: songs)?)\s*$/i.test(String(query || ""));
+    && RADIO_QUERY_SUFFIX.test(String(query || ""));
 }
 
 export async function GET(request) {
@@ -51,6 +53,7 @@ async function searchResponse(request) {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 100);
+    const radioMix = { seedArtist, limit: 20, maxPerArtist: 1, maxSeedArtist: seedArtist ? 0 : 1, artistGap: 3 };
 
     const purpose = normalizeYoutubeSearchPurpose(url.searchParams.get("purpose"));
     const purposeLimit = await isRateLimited(
@@ -76,6 +79,26 @@ async function searchResponse(request) {
         retryAfter: globalLimit.retryAfter,
         message: "Too many search requests. Please slow down.",
       });
+    }
+
+    if (catalogEnabled()) {
+      // The catalog answers in one page of up to limit songs (1-50, default 20), so pageToken is not used.
+      const asked = Number(url.searchParams.get("limit"));
+      const limit = Number.isInteger(asked) && asked >= 1 && asked <= 50 ? asked : 20;
+      // Queue radio ("<artist> <song> similar songs") plays the radio of the best match, not title lookalikes.
+      const radioFor = async (text) => {
+        const [best] = (await searchCatalog(text, { limit: 1 })).tracks;
+        return best ? radio(best.id) : [];
+      };
+      const items = type === "channel" ? await searchArtists(query)
+        : type === "playlist" ? await searchLists(query)
+          : radioDiscovery ? await radioFor(stripRadioSuffix(query))
+            : (await searchCatalog(query, { limit, duration, order })).tracks;
+      const results = catalogSearchResults(items, type, query);
+      return NextResponse.json(
+        { results: radioDiscovery ? diversifyRadioTracks(results, radioMix) : results, source: "catalog", nextPageToken: "" },
+        { headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" } },
+      );
     }
 
     if (!hasYouTubeApiKey()) {
@@ -133,18 +156,12 @@ async function searchResponse(request) {
         genre: query,
       }));
 
-    const playbackResults = type === "video" ? filterMusicPlaybackResults(results, query) : results;
+    const playbackResults = type === "video" ? filterDiscoveryMusicResults(results, query) : results;
     const rankedResults = type === "video" && order === "relevance"
       ? rankOfficialMusicResults(playbackResults, query)
       : playbackResults;
     const responseResults = radioDiscovery
-      ? diversifyRadioTracks(rankedResults, {
-        seedArtist,
-        limit: 20,
-        maxPerArtist: 1,
-        maxSeedArtist: seedArtist ? 0 : 1,
-        artistGap: 3,
-      })
+      ? diversifyRadioTracks(rankedResults, radioMix)
       : rankedResults;
 
     return NextResponse.json(

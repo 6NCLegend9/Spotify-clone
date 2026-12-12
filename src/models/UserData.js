@@ -26,6 +26,22 @@ const fileSchema = new mongoose.Schema(
             default: [],
             validate: (values) => values.length <= 1000,
         },
+        // Friends are mutual: both accounts list each other. The code is the private invite link.
+        friends: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "user" }], default: [], validate: (values) => values.length <= 200 },
+        friendCode: { type: String, index: { unique: true, sparse: true } },
+        // Opt-in yearly totals for "Your Year"; written only while listening insights are on.
+        yearStats: {
+            type: [{
+                _id: false,
+                year: Number,
+                seconds: { type: Number, min: 0 },
+                plays: { type: Number, min: 0 },
+                months: { type: [Number], validate: (values) => values.length <= 12 },
+                tracks: { type: [{ _id: false, id: String, plays: Number, seconds: Number }], validate: (values) => values.length <= 200 },
+            }],
+            default: [],
+            validate: (values) => values.length <= 2,
+        },
         searches: {
             type: [String],
             default: []
@@ -111,6 +127,7 @@ const fileSchema = new mongoose.Schema(
             audioOnly: { type: Boolean, default: false },
             wifiOnlyDownloads: { type: Boolean, default: false },
             normalization: { type: String, enum: ["quiet", "normal", "loud"], default: "normal" },
+            normalizeLoudness: { type: Boolean, default: false },
             monoAudio: { type: Boolean, default: false },
             explicitContent: { type: Boolean, default: false },
             privateSession: { type: Boolean, default: false },
@@ -122,9 +139,14 @@ const fileSchema = new mongoose.Schema(
             captions: { type: Boolean, default: false },
             fadeEnabled: { type: Boolean, default: true },
             fadeSeconds: { type: Number, min: 0, max: 12, default: 0.8 },
+            crossfadeSeconds: { type: Number, min: 0, max: 6, default: 0 },
             discordPresence: { type: Boolean, default: false },
             discordPresenceConsent: { type: Boolean, default: false },
             browserNotifications: { type: Boolean, default: false },
+            shareListening: { type: Boolean, default: false },
+            kasaMixBlend: { type: String, enum: ["familiar", "balanced", "new"], default: "balanced" },
+            kasaMixLength: { type: Number, enum: [25, 50, 100], default: 50 },
+            kasaMixSkipArtists: { type: [String], default: [], validate: (values) => values.length <= 20 },
         },
     },
     { timestamps: true, toJSON: { flattenMaps: true } }

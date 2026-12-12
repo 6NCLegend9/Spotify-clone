@@ -78,7 +78,7 @@ export default function AppearanceSettings() {
 
   const previewAccent = useMemo(() => {
     if (draft?.accent?.mode === "fixed") return draft.accent.fixedColor;
-    return appearance?.resolvedAccent || draft?.accent?.fixedColor || "#096192";
+    return appearance?.resolvedAccent || draft?.accent?.fixedColor || "#0E7385";
   }, [appearance?.resolvedAccent, draft?.accent]);
 
   useEffect(() => {
@@ -273,7 +273,7 @@ export default function AppearanceSettings() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-semibold">Custom background</h3>
-                <p className="mt-1 text-xs text-[var(--muted)]">{draft.background.fileName || "Using HayKasa’s default background"}</p>
+                <p className="mt-1 text-xs text-[var(--muted)]">{draft.background.fileName || "Using HeyKasa’s default background"}</p>
               </div>
               <button type="button" className="btn-ghost min-h-10 px-4 text-sm" onClick={importBackground} disabled={Boolean(busy)}>
                 {busy === "import" ? "Importing…" : "Choose image"}
@@ -321,7 +321,7 @@ export default function AppearanceSettings() {
             disabled={!draft.home.visible}
             onChange={(event) => updateDraft((next) => { next.home.message = event.target.value; })}
             className="field mt-3 w-full resize-y p-3 disabled:opacity-50"
-            placeholder="HayKasa’s music room"
+            placeholder="HeyKasa’s music room"
           />
           <p className="mt-1 text-right text-xs text-[var(--muted)]">{draft.home.message.length}/160</p>
           <div className="mt-3 grid grid-cols-2 gap-3">

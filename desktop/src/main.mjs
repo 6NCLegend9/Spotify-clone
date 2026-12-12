@@ -6,12 +6,14 @@ import {
   app,
   BrowserWindow,
   dialog,
+  globalShortcut,
   ipcMain,
   Menu,
   net,
   Notification,
   powerMonitor,
   protocol,
+  screen,
   session,
   shell,
   Tray,
@@ -45,6 +47,7 @@ import {
   accentFromBitmap,
   foregroundForAccent,
   isAllowedArtworkUrl,
+  readArtworkBytes,
 } from "./artworkPalette.mjs";
 import { DesktopPolicy, effectiveUpdateRolloutPercent } from "./policy.mjs";
 import {
@@ -62,9 +65,19 @@ import { isPlaybackCommand, sanitizePlaybackState } from "./playback.mjs";
 import { shouldResetRendererCache } from "./cachePolicy.mjs";
 import { effectiveUpdateChannel, rendererSelectableUpdateChannel } from "./updateChannel.mjs";
 import { DESKTOP_BUILD_CHANNEL } from "./buildInfo.mjs";
+import { LOCAL_UI_SCHEME, installLocalPages, localPageUrl } from "./localPages.mjs";
 
+
+// The app used to be called HayKasa, and Electron names the data folder after the
+// app. Keep using that folder so an upgrade keeps the sign-in, settings and cache.
+{
+  const legacyUserData = path.join(app.getPath("appData"), "HayKasa");
+  if (fs.existsSync(legacyUserData)) app.setPath("userData", legacyUserData);
+}
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_USER_MODEL_ID = "com.heykasa.desktop";
+// HeyKasa handles media keys itself (see syncMediaKeys); stop Chromium acting on them too.
+app.commandLine.appendSwitch("disable-features", "HardwareMediaKeyHandling");
 const PROTOCOL = "heykasa";
 const APPEARANCE_PROTOCOL = "heykasa-media";
 const DESKTOP_PARTITION = "persist:heykasa";
@@ -100,11 +113,16 @@ let miniRendered = false;
 let miniReadyTimer = null;
 let playbackState = sanitizePlaybackState(null);
 let lastNativeUpdateNotificationVersion = "";
-let resolvedAccent = "#096192";
+let resolvedAccent = "#0E7385";
 let appearanceGeneration = 0;
 const artworkAccentCache = new Map();
+const artworkAccentPending = new Map();
+const offlineWindows = new WeakSet();
+const offlineRetries = new WeakMap();
+const offlineLoading = new WeakSet();
 
 protocol.registerSchemesAsPrivileged([
+  { scheme: LOCAL_UI_SCHEME, privileges: { standard: true, secure: true } },
   {
     scheme: APPEARANCE_PROTOCOL,
     privileges: {
@@ -174,7 +192,7 @@ function broadcastAppearance() {
 
 async function chooseBackgroundFile() {
   const options = {
-    title: "Choose a HayKasa background",
+    title: "Choose a HeyKasa background",
     properties: ["openFile"],
     filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }],
   };
@@ -193,7 +211,7 @@ async function chooseBackgroundFile() {
     throw new Error("Background images must be smaller than 20 MB.");
   }
   let image = nativeImage.createFromPath(source);
-  if (image.isEmpty()) throw new Error("HayKasa could not read that image.");
+  if (image.isEmpty()) throw new Error("HeyKasa could not read that image.");
   const size = image.getSize();
   if (
     size.width <= 0
@@ -214,7 +232,7 @@ async function chooseBackgroundFile() {
   }
   const encoded = image.toJPEG(90);
   if (!encoded.length || encoded.length > MAX_BACKGROUND_BYTES) {
-    throw new Error("HayKasa could not optimize that image.");
+    throw new Error("HeyKasa could not optimize that image.");
   }
 
   const id = crypto.randomUUID();
@@ -243,28 +261,33 @@ async function chooseBackgroundFile() {
 async function accentFromArtwork(url) {
   if (!isAllowedArtworkUrl(url)) return "";
   if (artworkAccentCache.has(url)) return artworkAccentCache.get(url);
-  const response = await net.fetch(url, { signal: AbortSignal.timeout(8_000) });
-  if (!response.ok) throw new Error("Artwork was unavailable.");
-  const contentType = response.headers.get("content-type") || "";
-  const announcedSize = Number(response.headers.get("content-length") || 0);
-  if (!contentType.startsWith("image/") || announcedSize > 5 * 1024 * 1024) {
-    throw new Error("Artwork response was not a supported image.");
+  if (artworkAccentPending.has(url)) return artworkAccentPending.get(url);
+  const pending = (async () => {
+    // Only direct image requests to the approved hosts are supported. A
+    // redirect must not silently move this native request outside that list.
+    const response = await net.fetch(url, { signal: AbortSignal.timeout(8_000), redirect: "error" });
+    const bytes = await readArtworkBytes(response);
+    const image = nativeImage.createFromBuffer(bytes);
+    if (image.isEmpty()) throw new Error("Artwork could not be decoded.");
+    const sample = image.resize({ width: 32, height: 32, quality: "good" }).toBitmap();
+    const accent = accentFromBitmap(sample);
+    artworkAccentCache.set(url, accent);
+    if (artworkAccentCache.size > 80) artworkAccentCache.delete(artworkAccentCache.keys().next().value);
+    return accent;
+  })();
+  artworkAccentPending.set(url, pending);
+  try {
+    return await pending;
+  } finally {
+    // Failures must not poison future retries; retain only successful colors.
+    artworkAccentPending.delete(url);
   }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (!bytes.length || bytes.length > 5 * 1024 * 1024) throw new Error("Artwork image was too large.");
-  const image = nativeImage.createFromBuffer(bytes);
-  if (image.isEmpty()) throw new Error("Artwork could not be decoded.");
-  const sample = image.resize({ width: 32, height: 32, quality: "good" }).toBitmap();
-  const accent = accentFromBitmap(sample);
-  artworkAccentCache.set(url, accent);
-  if (artworkAccentCache.size > 80) artworkAccentCache.delete(artworkAccentCache.keys().next().value);
-  return accent;
 }
 
 async function refreshAppearanceAccent() {
   const generation = ++appearanceGeneration;
   const profile = appearanceStore?.activeProfile();
-  const fallback = profile?.accent?.fixedColor || "#096192";
+  const fallback = profile?.accent?.fixedColor || "#0E7385";
   if (profile?.accent?.mode !== "album" || !playbackState.artwork) {
     resolvedAccent = fallback;
     broadcastAppearance();
@@ -286,6 +309,7 @@ function policyFeature(name) {
 }
 
 function runtimeFeature(name) {
+  if (name === "auth" && DESKTOP_BUILD_CHANNEL === "internal") return false;
   if (safeMode && (name === "discord" || name === "updater")) return false;
   return policyFeature(name);
 }
@@ -298,8 +322,11 @@ function effectiveCapabilities() {
 }
 
 function featureDisabledMessage(feature) {
+  if (feature === "auth" && DESKTOP_BUILD_CHANNEL === "internal") {
+    return "Browser sign-in is unavailable in internal test builds. Use the installed release for browser sign-in.";
+  }
   if (safeMode && (feature === "discord" || feature === "updater")) {
-    return "HayKasa Desktop is running in safe mode after repeated crashes. Nonessential native integrations are temporarily disabled.";
+    return "HeyKasa Desktop is running in safe mode after repeated crashes. Nonessential native integrations are temporarily disabled.";
   }
   const snapshot = policy?.snapshot();
   if (snapshot?.maintenance && snapshot.maintenanceMessage) return snapshot.maintenanceMessage;
@@ -349,16 +376,18 @@ function setAuthStatus(state, detail = "") {
 
 async function startDesktopAuth() {
   if (!runtimeFeature("auth")) return setAuthStatus("disabled", featureDisabledMessage("auth"));
-  authAttempt = createDesktopAuthAttempt();
-  const authorizeUrl = buildDesktopAuthorizeUrl(appUrl, authAttempt);
+  const attempt = createDesktopAuthAttempt();
+  authAttempt = attempt;
+  const authorizeUrl = buildDesktopAuthorizeUrl(appUrl, attempt);
   if (!isSafeDesktopOpenUrl(authorizeUrl, { allowLoopbackHttp: !app.isPackaged })) {
     authAttempt = null;
     return setAuthStatus("error", "Desktop sign-in URL is not allowed.");
   }
-  setAuthStatus("waiting", "Complete sign-in in your browser, then return to HayKasa.");
+  setAuthStatus("waiting", "Complete sign-in in your browser, then return to HeyKasa.");
   try {
     await shell.openExternal(authorizeUrl);
   } catch (error) {
+    if (authAttempt !== attempt) return { ...authStatus };
     authAttempt = null;
     return setAuthStatus("error", error instanceof Error ? error.message : "Could not open the sign-in browser.");
   }
@@ -372,17 +401,24 @@ async function exchangeDesktopAuth(value) {
     return false;
   }
   const deepLink = parseDesktopAuthDeepLink(value);
-  if (!deepLink || !authAttempt || desktopAuthAttemptExpired(authAttempt)
-    || !isMatchingDesktopAuthState(authAttempt, deepLink.state)) {
+  if (!authAttempt) return false;
+  if (desktopAuthAttemptExpired(authAttempt)) {
     authAttempt = null;
     setAuthStatus("error", "This desktop sign-in request is invalid or expired. Start sign-in again.");
     return false;
   }
+  // Browser tabs and OS protocol delivery may return an older or duplicate
+  // callback. Reject it without retiring the current, still-valid attempt.
+  if (!deepLink || !isMatchingDesktopAuthState(authAttempt, deepLink.state)) return false;
 
+  const attempt = authAttempt;
+  if (attempt.exchangeStarted) return false;
+  attempt.exchangeStarted = true;
   setAuthStatus("exchanging", "Finishing desktop sign-in…");
   try {
     const response = await net.fetch(new URL("/api/desktop/auth/exchange", appUrl).href, {
       method: "POST",
+      signal: AbortSignal.timeout(15_000),
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
@@ -391,10 +427,13 @@ async function exchangeDesktopAuth(value) {
       body: JSON.stringify({
         code: deepLink.code,
         state: deepLink.state,
-        verifier: authAttempt.verifier,
+        verifier: attempt.verifier,
       }),
     });
     const payload = await response.json().catch(() => null);
+    // A new sign-in or policy revocation retires the outstanding exchange.
+    // Never install its session or replace the newer attempt's status.
+    if (authAttempt !== attempt || !runtimeFeature("auth")) return false;
     if (!response.ok) {
       throw new Error(payload?.error || `Desktop sign-in failed with status ${response.status}.`);
     }
@@ -413,19 +452,24 @@ async function exchangeDesktopAuth(value) {
       sameSite: "lax",
       expirationDate: exchange.expiresAt,
     });
+    if (authAttempt !== attempt || !runtimeFeature("auth")) return false;
     const otherCookie = exchange.cookieName === "__Secure-next-auth.session-token"
       ? "next-auth.session-token"
       : "__Secure-next-auth.session-token";
     await ses.cookies.remove(`${origin}/`, otherCookie).catch(() => {});
+    if (authAttempt !== attempt || !runtimeFeature("auth")) return false;
 
     authAttempt = null;
     setAuthStatus("authenticated", "Desktop sign-in completed.");
     if (mainWindow && !mainWindow.isDestroyed()) {
-      await mainWindow.loadURL(appUrl, { extraHeaders: "Cache-Control: no-cache\n" });
+      // Authentication is complete once the session is installed. A renderer
+      // outage needs the normal Retry screen, not a false sign-in failure.
+      await loadApplication(mainWindow);
     }
     focusMainWindow();
     return true;
   } catch (error) {
+    if (authAttempt !== attempt) return false;
     authAttempt = null;
     logger?.error("auth_exchange_failed", { error: error instanceof Error ? error.message : "unknown" });
     setAuthStatus("error", error instanceof Error ? error.message : "Desktop sign-in could not be completed.");
@@ -443,6 +487,9 @@ async function handleDeepLink(value) {
 }
 
 function registerProtocol() {
+  // Running an unpacked QA build must not take login callbacks from the
+  // installed release. Internal builds are not a public authentication target.
+  if (DESKTOP_BUILD_CHANNEL === "internal") return;
   if (process.defaultApp && process.argv[1]) {
     app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
   } else {
@@ -546,21 +593,60 @@ function installNavigationGuards(window) {
   contents.on("will-redirect", guardRendererNavigation);
 }
 
+// While the offline screen is up, retry the web app on its own (5s, 10s, 20s,
+// 40s, then every 60s) so a brief outage at launch or after an update restart
+// recovers without the user pressing Retry.
+function scheduleOfflineRetry(window) {
+  const state = offlineRetries.get(window) || { attempt: 0, timer: null };
+  if (state.timer) return;
+  const delay = Math.min(60_000, 5_000 * 2 ** state.attempt);
+  state.attempt += 1;
+  state.timer = setTimeout(() => {
+    state.timer = null;
+    if (window.isDestroyed() || quitting || !offlineWindows.has(window)) return;
+    offlineWindows.delete(window);
+    void loadApplication(window);
+  }, delay);
+  state.timer.unref?.();
+  offlineRetries.set(window, state);
+}
+
 async function showOfflineScreen(window) {
   if (!window || window.isDestroyed()) return;
+  // A failure while loading the fallback must not recursively load it again.
+  // A successful remote navigation below permits recovery on a later outage.
+  if (offlineLoading.has(window)) return;
+  if (offlineWindows.has(window) && window.webContents.getURL() === localPageUrl("offline.html")) return;
+  offlineWindows.add(window);
+  offlineLoading.add(window);
+  scheduleOfflineRetry(window);
   try {
-    await window.loadFile(path.join(__dirname, "offline.html"));
+    await window.loadURL(localPageUrl("offline.html"));
   } catch {
     logger?.error("offline_screen_failed");
+  } finally {
+    offlineLoading.delete(window);
   }
 }
 
 async function loadApplication(window) {
+  // A load that hangs (slow server, stuck connection) never fails, so the window stayed
+  // blank. After this long, show the offline screen, which keeps retrying on its own.
+  const APP_LOAD_TIMEOUT_MS = 20_000;
+  const watchdog = globalThis.setTimeout?.(() => {
+    if (window.isDestroyed() || !window.webContents.isLoading()) return;
+    logger?.warn("renderer_load_timeout", { timeoutMs: APP_LOAD_TIMEOUT_MS });
+    window.webContents.stop();
+    void showOfflineScreen(window);
+  }, APP_LOAD_TIMEOUT_MS);
+  watchdog?.unref?.();
   try {
     await window.loadURL(appUrl, { extraHeaders: "Cache-Control: no-cache\n" });
   } catch (error) {
     logger?.warn("renderer_load_failed", { error: error instanceof Error ? error.message : "unknown" });
     await showOfflineScreen(window);
+  } finally {
+    globalThis.clearTimeout?.(watchdog);
   }
 }
 
@@ -580,6 +666,7 @@ async function enterSafeMode() {
 async function createMainWindow() {
   const ses = desktopSession();
   configureSession(ses);
+  installLocalPages(ses);
   installAppearanceProtocol(ses);
   await resetDesktopWebCachesIfNeeded(ses);
 
@@ -589,7 +676,7 @@ async function createMainWindow() {
     minWidth: 640,
     minHeight: 520,
     show: false,
-    backgroundColor: "#0b1629",
+    backgroundColor: "#0C1C38",
     title: PRODUCT_NAME,
     icon: resourceIconPath(),
     autoHideMenuBar: true,
@@ -610,6 +697,21 @@ async function createMainWindow() {
   });
 
   installNavigationGuards(window);
+  window.webContents.on("did-finish-load", () => {
+    if (!isTrustedRendererUrl(window.webContents.getURL(), trustedOrigins)) return;
+    offlineWindows.delete(window);
+    const retry = offlineRetries.get(window);
+    if (retry?.timer) clearTimeout(retry.timer);
+    offlineRetries.delete(window);
+  });
+  // A new main-frame document no longer owns the previous track. Same-document
+  // navigation does not emit this event and can keep playing uninterrupted.
+  window.webContents.on("did-navigate", () => {
+    if (window !== mainWindow || quitting || !playbackState.hasTrack) return;
+    playbackState = sanitizePlaybackState(null);
+    broadcastPlayback();
+    syncMediaKeys();
+  });
 
   window.once("ready-to-show", () => window.show());
   window.on("close", (event) => {
@@ -627,6 +729,10 @@ async function createMainWindow() {
     void showOfflineScreen(window);
   });
   window.webContents.on("render-process-gone", (_event, details) => {
+    if (window !== mainWindow || quitting) return;
+    playbackState = sanitizePlaybackState(null);
+    broadcastPlayback();
+    syncMediaKeys();
     console.error(JSON.stringify({
       level: "error",
       event: "renderer_crash",
@@ -656,11 +762,25 @@ function sendPlaybackCommand(command) {
   return true;
 }
 
+// The song plays inside YouTube's embedded frame, and Chromium hands keyboard media keys to
+// that frame, so they controlled the video instead of the HeyKasa queue. Take the keys here.
+// shortcut: other apps don't get media keys while HeyKasa has a song loaded; move to a
+// frame-level media session if that becomes a problem.
+const MEDIA_KEYS = { MediaPlayPause: "play-pause", MediaNextTrack: "skip", MediaPreviousTrack: "prev" };
+function syncMediaKeys() {
+  const wanted = playbackState.hasTrack === true;
+  if (wanted === globalShortcut.isRegistered("MediaPlayPause")) return;
+  for (const [key, command] of Object.entries(MEDIA_KEYS)) {
+    if (wanted) globalShortcut.register(key, () => sendPlaybackCommand(command));
+    else globalShortcut.unregister(key);
+  }
+}
+
 function broadcastPlayback() {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setTitle(
       playbackState.hasTrack
-        ? `${[playbackState.title, playbackState.artist].filter(Boolean).join(" — ") || PRODUCT_NAME} · HayKasa`
+        ? `${[playbackState.title, playbackState.artist].filter(Boolean).join(" — ") || PRODUCT_NAME} · HeyKasa`
         : PRODUCT_NAME,
     );
   }
@@ -674,10 +794,11 @@ function broadcastPlayback() {
   updateTrayMenu();
   updateThumbar();
   if (miniWindow && !miniWindow.isDestroyed()) {
+    if (!playbackState.hasTrack && !miniUserHidden) hideMiniPlayer();
     miniWindow.webContents.send("heykasa:playback:state", playbackState);
   }
   // The mini player is opt-in. Starting playback must not create another
-  // always-on-top HayKasa window over the main application.
+  // always-on-top HeyKasa window over the main application.
   void refreshAppearanceAccent();
 }
 
@@ -685,10 +806,23 @@ function positionMiniPlayer() {
   if (!miniWindow || miniWindow.isDestroyed()) return;
   const { width, height } = miniWindow.getBounds();
   const trayBounds = tray && !tray.isDestroyed() ? tray.getBounds() : null;
-  const cursor = trayBounds || { x: 24, y: 24, width: 0, height: 0 };
-  const x = Math.max(8, cursor.x + cursor.width - width);
-  const y = cursor.y > height + 24 ? cursor.y - height - 8 : cursor.y + cursor.height + 8;
-  miniWindow.setPosition(Math.round(x), Math.round(y));
+  const anchor = trayBounds && trayBounds.width > 0 && trayBounds.height > 0
+    ? trayBounds : { ...screen.getCursorScreenPoint(), width: 0, height: 0 };
+  const { workArea } = screen.getDisplayNearestPoint({
+    x: Math.round(anchor.x + anchor.width / 2),
+    y: Math.round(anchor.y + anchor.height / 2),
+  });
+  // Electron bounds are already device-independent coordinates. Keep negative
+  // monitor origins and exclude taskbars instead of clamping to the primary.
+  const insetX = Math.min(8, Math.max(0, (workArea.width - width) / 2));
+  const insetY = Math.min(8, Math.max(0, (workArea.height - height) / 2));
+  const minX = workArea.x + insetX, minY = workArea.y + insetY;
+  const maxX = Math.max(minX, workArea.x + workArea.width - width - insetX);
+  const maxY = Math.max(minY, workArea.y + workArea.height - height - insetY);
+  const x = anchor.x + anchor.width - width;
+  const above = anchor.y - height - 8;
+  const y = above >= minY ? above : anchor.y + anchor.height + 8;
+  miniWindow.setPosition(Math.round(Math.min(maxX, Math.max(minX, x))), Math.round(Math.min(maxY, Math.max(minY, y))));
 }
 
 function showMiniPlayerIfReady(window) {
@@ -713,6 +847,7 @@ function markMiniPlayerRendered(event) {
 function createMiniPlayer() {
   if (miniWindow && !miniWindow.isDestroyed()) return miniWindow;
   const miniSession = session.fromPartition(MINI_PARTITION);
+  installLocalPages(miniSession);
   installAppearanceProtocol(miniSession);
   miniReady = false;
   miniRendered = false;
@@ -729,7 +864,7 @@ function createMiniPlayer() {
     fullscreenable: false,
     minimizable: false,
     maximizable: false,
-    backgroundColor: "#0b1629",
+    backgroundColor: "#0C1C38",
     webPreferences: {
       preload: path.join(__dirname, "miniPreload.cjs"),
       partition: MINI_PARTITION,
@@ -774,11 +909,11 @@ function createMiniPlayer() {
     const requested = !miniUserHidden;
     hideMiniPlayer();
     window.destroy();
-    if (requested) dialog.showErrorBox("Mini player unavailable", "The mini player could not load. You can continue listening in the main HayKasa window. Restart HayKasa to try again.");
+    if (requested) dialog.showErrorBox("Mini player unavailable", "The mini player could not load. You can continue listening in the main HeyKasa window. Restart HeyKasa to try again.");
   };
   window.webContents.on("render-process-gone", (_event, details) => onFailure(new Error(details.reason || "renderer exited")));
   miniReadyTimer = setTimeout(() => onFailure(new Error("Controller rendering timed out")), 10000);
-  void window.loadFile(path.join(__dirname, "miniPlayer.html")).catch(onFailure);
+  void window.loadURL(localPageUrl("miniPlayer.html")).catch(onFailure);
   return window;
 }
 
@@ -861,7 +996,7 @@ function updateTrayMenu() {
     },
     { type: "separator" },
     {
-      label: "Open HayKasa",
+      label: "Open HeyKasa",
       click: () => focusMainWindow(),
     },
     {
@@ -878,7 +1013,7 @@ function updateTrayMenu() {
     },
     { type: "separator" },
     {
-      label: "Quit HayKasa",
+      label: "Quit HeyKasa",
       click: () => {
         quitting = true;
         app.quit();
@@ -921,6 +1056,12 @@ function setDesktopPreference(key, value) {
   return desktopPreferences();
 }
 
+function currentUpdateStatus() {
+  return runtimeFeature("updater")
+    ? updater?.getStatus() || { state: "idle" }
+    : { state: "disabled", detail: featureDisabledMessage("updater") };
+}
+
 function showNativeUpdateNotification(status) {
   if (status?.state !== "ready" || process.platform !== "win32" || !Notification.isSupported()) return;
   const version = String(status.version || "").trim();
@@ -930,14 +1071,16 @@ function showNativeUpdateNotification(status) {
 
   try {
     const notification = new Notification({
-      title: version ? `HayKasa Desktop ${version} is ready` : "HayKasa Desktop update is ready",
-      body: "The update finished downloading. Open HayKasa to restart and install it.",
+      title: version ? `HeyKasa Desktop ${version} is ready` : "HeyKasa Desktop update is ready",
+      body: "The update finished downloading. Open HeyKasa to restart and install it.",
       icon: resourceIconPath(),
       silent: false,
     });
     notification.on("click", () => {
+      if (quitting) return;
       showMainWindow();
-      if (canMessageRenderer()) mainWindow.webContents.send("heykasa:updates:status-changed", status);
+      // The downloaded version or policy may have changed since this OS notice.
+      if (canMessageRenderer()) mainWindow.webContents.send("heykasa:updates:status-changed", currentUpdateStatus());
     });
     notification.show();
   } catch (error) {
@@ -947,7 +1090,9 @@ function showNativeUpdateNotification(status) {
   }
 }
 
-function sendUpdateStatus(status) {
+function sendUpdateStatus() {
+  if (quitting) return;
+  const status = currentUpdateStatus();
   if (["checking", "available", "ready", "up-to-date", "error", "disabled"].includes(status?.state)) {
     logger?.info("update_status", {
       state: status.state,
@@ -959,6 +1104,7 @@ function sendUpdateStatus(status) {
 }
 
 async function applyPolicy(snapshot) {
+  if (quitting) return;
   logger?.info("desktop_policy", {
     maintenance: snapshot?.maintenance === true,
     auth: snapshot?.features?.auth !== false,
@@ -973,15 +1119,16 @@ async function applyPolicy(snapshot) {
     setAuthStatus("idle", "");
   }
 
-  if (!runtimeFeature("discord")) {
-    await discord.clearActivity().catch(() => {});
-    discord.disconnect();
-  }
-
   if (!runtimeFeature("updater")) {
     updater?.dispose();
   } else if (updater) {
     updater.start();
+  }
+  sendUpdateStatus();
+
+  if (!runtimeFeature("discord")) {
+    await discord.clearActivity().catch(() => {});
+    discord.disconnect();
   }
 }
 
@@ -1052,6 +1199,7 @@ function registerIpcHandlers() {
   secureHandle("heykasa:playback:report", (state) => {
     playbackState = sanitizePlaybackState(state);
     broadcastPlayback();
+    syncMediaKeys();
     return playbackState;
   });
   ipcMain.handle("heykasa:mini:state", (event) => {
@@ -1080,14 +1228,12 @@ function registerIpcHandlers() {
     return resolvedAppearance();
   });
 
-  secureHandle("heykasa:updates:status", () => (
-    runtimeFeature("updater")
-      ? updater?.getStatus() || { state: "idle" }
-      : { state: "disabled", detail: featureDisabledMessage("updater") }
-  ));
-  secureHandle("heykasa:updates:check", () => {
+  secureHandle("heykasa:updates:status", currentUpdateStatus);
+  secureHandle("heykasa:updates:check", async () => {
     requireRuntimeFeature("updater");
-    return updater?.checkNow({ manual: true }) || { state: "disabled" };
+    if (!updater) return { state: "disabled" };
+    await updater.checkNow({ manual: true });
+    return currentUpdateStatus();
   });
   secureHandle("heykasa:updates:install", async () => {
     requireRuntimeFeature("updater");
@@ -1159,7 +1305,7 @@ function registerIpcHandlers() {
     crashStreak: store?.get("crashStreak") || 0,
     rendererCrashCount: store?.get("rendererCrashCount") || 0,
     policy: policy?.snapshot() || null,
-    update: updater?.getStatus() || null,
+    update: currentUpdateStatus(),
     discord: {
       enabled: runtimeFeature("discord"),
       connected: runtimeFeature("discord") && discord.connected,
@@ -1176,7 +1322,7 @@ function registerIpcHandlers() {
 
 async function shutdownNativeIntegrations() {
   policy?.dispose();
-  updater?.dispose();
+  updater?.dispose({ shutdown: true });
   await discord.clearActivity().catch(() => {});
   discord.disconnect();
   if (miniWindow && !miniWindow.isDestroyed()) miniWindow.destroy();
@@ -1207,7 +1353,7 @@ if (registerSingleInstance()) {
     });
     if (effectiveChannel !== store.get("updateChannel")) store.set("updateChannel", effectiveChannel);
     appearanceStore = new AppearanceStore(userDataDir);
-    resolvedAccent = appearanceStore.activeProfile()?.accent?.fixedColor || "#096192";
+    resolvedAccent = appearanceStore.activeProfile()?.accent?.fixedColor || "#0E7385";
     logger = new NativeLogger(userDataDir);
     const startState = store.recordStart();
     safeMode = startState.safeMode;
@@ -1219,6 +1365,14 @@ if (registerSingleInstance()) {
       platform: process.platform,
       arch: process.arch,
     });
+    // "Start with Windows" was registered for HayKasa.exe before the rename; move it to this exe.
+    if (app.isPackaged && process.platform === "win32") {
+      const legacyExe = path.join(path.dirname(process.execPath), "HayKasa.exe");
+      if (legacyExe !== process.execPath && app.getLoginItemSettings({ path: legacyExe }).openAtLogin === true) {
+        app.setLoginItemSettings({ openAtLogin: true, openAsHidden: false });
+        logger.info("auto_launch_migrated");
+      }
+    }
     const actualAutoLaunch = app.getLoginItemSettings().openAtLogin === true;
     if (store.get("autoLaunch") !== actualAutoLaunch) store.set("autoLaunch", actualAutoLaunch);
 
@@ -1259,7 +1413,7 @@ if (registerSingleInstance()) {
     });
   }).catch((error) => {
     logger?.error("desktop_start_failed", { error: error instanceof Error ? error.message : "unknown" });
-    console.error(`[HayKasa Desktop] ${error instanceof Error ? error.stack || error.message : error}`);
+    console.error(`[HeyKasa Desktop] ${error instanceof Error ? error.stack || error.message : error}`);
     app.quit();
   });
 

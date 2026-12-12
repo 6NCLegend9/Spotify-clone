@@ -30,7 +30,7 @@ export default function WebUpdateNotifier() {
           retry: false,
           timeout: 8000,
           fallbackTitle: "Update check unavailable",
-          fallbackMessage: "Could not check for a newer HayKasa web build.",
+          fallbackMessage: "Could not check for a newer HeyKasa web build.",
         });
         const currentBuild = typeof result?.webVersion === "string" ? result.webVersion.trim() : "";
         if (!active || !currentBuild || currentBuild === "development" || currentBuild === loadedBuild
@@ -40,13 +40,13 @@ export default function WebUpdateNotifier() {
         toast((entry) => (
           <div className="flex max-w-sm items-center gap-4">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-white">A new HayKasa version is ready</p>
+              <p className="text-sm font-semibold text-white">A new HeyKasa version is ready</p>
               <p className="mt-1 text-xs leading-5 text-[#b5c1cc]">Reload when you&apos;re ready. Playback is not interrupted automatically.</p>
             </div>
             <div className="flex shrink-0 flex-col gap-2">
               <button
                 type="button"
-                className="rounded-full bg-[#096192] px-3 py-2 text-xs font-bold text-[#041017]"
+                className="rounded-full bg-[#0E7385] px-3 py-2 text-xs font-bold text-[#041017]"
                 onClick={() => {
                   toast.dismiss(entry.id);
                   window.location.reload();

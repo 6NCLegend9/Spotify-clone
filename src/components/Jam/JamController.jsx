@@ -83,9 +83,11 @@ export default function JamController() {
     return () => window.removeEventListener(JAM_OPEN_EVENT, openSheet);
   }, []);
 
+  const loadRooms = jam?.loadRooms, role = jam?.role;
   useEffect(() => {
-    if (open && !jam?.role) void jam?.loadRooms?.();
-  }, [jam, open]);
+    if (open && !role) void loadRooms?.();
+    // Not [jam]: that object is new on every render, which re-ran this in a tight request loop.
+  }, [loadRooms, open, role]);
 
   useEffect(() => {
     if (!jam?.code || typeof window === "undefined") {
@@ -136,7 +138,7 @@ export default function JamController() {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "HayKasa Jam",
+          title: "HeyKasa Jam",
           text: `Join my Jam with code ${jam.code}`,
           url: shareUrl,
         });
@@ -200,6 +202,8 @@ export default function JamController() {
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   };
 
+  // Phones open Jam from the Create button in the bottom bar, so the floating button
+  // only shows there while you are in a Jam (as the way back into it).
   const trigger = (
     <button
       ref={fabRef}
@@ -216,17 +220,18 @@ export default function JamController() {
       onPointerMove={updateFabDrag}
       onPointerUp={endFabDrag}
       onPointerCancel={endFabDrag}
-      aria-label="Open HayKasa Jam"
-      title={fullScreen ? "Drag to move · tap to open Jam" : "Open HayKasa Jam"}
+      aria-label={inRoom && jam.code ? `Open HeyKasa Jam, in room ${jam.code}` : "Open HeyKasa Jam"}
+      title={fullScreen ? "Drag to move · tap to open Jam" : "Open HeyKasa Jam"}
       style={fullScreen && fabPos ? { left: fabPos.x, top: fabPos.y, right: "auto" } : undefined}
       className={`${
         fullScreen
           ? `fixed z-[80] touch-none select-none ${fabPos ? "" : "left-4 top-20"} ${dragging ? "cursor-grabbing" : "cursor-grab"}`
           : "jam-fab-docked"
-      } jam-fab ${fullScreen ? "non-phone-only-inline-flex" : "inline-flex"} min-h-11 items-center gap-2 rounded-full border border-[#096192]/40 bg-[#0b1629]/95 px-3.5 py-2 text-sm font-semibold text-[#096192] shadow-glow backdrop-blur ${dragging ? "" : "transition hover:border-[#096192]"}`}
+      } jam-fab ${fullScreen || !inRoom ? "non-phone-only-inline-flex" : "inline-flex"} min-h-11 items-center gap-2 rounded-full border border-[#0E7385]/40 bg-[#0C1C38]/95 px-3.5 py-2 text-sm font-semibold text-[#3CC8D8] shadow-glow backdrop-blur ${dragging ? "" : "transition hover:border-[#0E7385]"}`}
     >
       <FiRadio size="1em" aria-hidden="true" />
-      {inRoom && jam.code ? `Jam · ${jam.code}` : "Jam"}
+      <span className="jam-fab-label">{inRoom && jam.code ? `Jam · ${jam.code}` : "Jam"}</span>
+      {inRoom && <span className="jam-fab-live" aria-hidden="true" />}
     </button>
   );
 
@@ -239,14 +244,14 @@ export default function JamController() {
       <BottomSheet
         open={open}
         onClose={() => setOpen(false)}
-        label="HayKasa Jam"
+        label="HeyKasa Jam"
         className="jam-sheet"
         overlayClassName="jam-sheet-overlay"
       >
         <div className="flex items-center justify-between gap-3 text-lg font-semibold text-white">
           <span className="flex items-center gap-2">
-            <FiRadio size="1em" aria-hidden="true" className="text-[#096192]" />
-            HayKasa Jam
+            <FiRadio size="1em" aria-hidden="true" className="text-[#3CC8D8]" />
+            HeyKasa Jam
           </span>
           <button
             type="button"
@@ -292,7 +297,7 @@ export default function JamController() {
                       type="button"
                       onClick={() => jam.hostNamed(preset)}
                       disabled={jam.status === "connecting"}
-                      className="min-h-11 rounded-xl border border-white/15 px-3 py-2 text-left transition hover:border-[#096192]/50 disabled:opacity-60"
+                      className="min-h-11 rounded-xl border border-white/15 px-3 py-2 text-left transition hover:border-[#0E7385]/50 disabled:opacity-60"
                     >
                       <span className="block text-sm font-semibold text-white">{preset}</span>
                       <span className="mt-0.5 block truncate text-[11px] text-[#9aa8b5]">{extra}</span>
@@ -443,9 +448,32 @@ export default function JamController() {
                   {jam.scores.slice(0, 5).map((entry, index) => (
                     <li key={`${entry.name}-${entry.at}-${index}`} className="flex items-baseline justify-between gap-3 text-sm text-gray-200">
                       <span className="truncate">{entry.name}</span>
-                      <span className="shrink-0 tabular-nums text-[#096192]">{Number(entry.score || 0).toLocaleString()}</span>
+                      <span className="shrink-0 tabular-nums text-[#3CC8D8]">{Number(entry.score || 0).toLocaleString()}</span>
                     </li>
                   ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {jam.role === "host" && jam.status === "connected" && (jam.people || []).some((person) => person.role === "guest") ? (
+              <div className="glass-panel rounded-xl p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#9aa8b5]">Listeners</p>
+                <ul className="mt-2 flex flex-col gap-1">
+                  {(jam.people || [])
+                    .filter((person) => person.role === "guest")
+                    .map((person) => (
+                      <li key={person.participantId} className="flex items-center justify-between gap-3 text-sm text-gray-200">
+                        <span className="truncate">{person.name}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${person.name} from this Jam`}
+                          onClick={() => void jam.removeMember(person.participantId)}
+                          className="min-h-11 shrink-0 rounded-full px-3 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
                 </ul>
               </div>
             ) : null}

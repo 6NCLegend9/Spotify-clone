@@ -5,6 +5,7 @@ export const SUPPORTED_USER_SETTING_KEYS = Object.freeze([
   "audioOnly",
   "wifiOnlyDownloads",
   "normalization",
+  "normalizeLoudness",
   "monoAudio",
   "explicitContent",
   "privateSession",
@@ -16,9 +17,14 @@ export const SUPPORTED_USER_SETTING_KEYS = Object.freeze([
   "captions",
   "fadeEnabled",
   "fadeSeconds",
+  "crossfadeSeconds",
   "discordPresence",
   "discordPresenceConsent",
   "browserNotifications",
+  "shareListening",
+  "kasaMixBlend",
+  "kasaMixLength",
+  "kasaMixSkipArtists",
 ]);
 
 const INTERNAL_PERSISTED_SETTING_KEYS = Object.freeze([

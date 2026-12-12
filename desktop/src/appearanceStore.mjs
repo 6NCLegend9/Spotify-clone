@@ -48,7 +48,7 @@ export function defaultAppearanceProfile() {
     },
     accent: {
       mode: "fixed",
-      fixedColor: "#096192",
+      fixedColor: "#0E7385",
     },
   };
 }

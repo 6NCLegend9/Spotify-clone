@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Download as FiDownload } from "lucide-react";
+import { saveFile } from "@/utils/saveFile.mjs";
 
 export default function ExportDataButton() {
   const [status, setStatus] = useState("idle");
@@ -11,15 +12,8 @@ export default function ExportDataButton() {
     try {
       const response = await fetch("/api/account/export");
       if (!response.ok) throw new Error("Export failed");
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "haykasa-data.json";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      // The server sends JSON; keep that type so the Android app saves it as .json.
+      await saveFile(new Blob([await response.text()], { type: "application/json" }), "heykasa-data.json");
       setStatus("idle");
     } catch {
       setStatus("error");

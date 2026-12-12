@@ -313,7 +313,8 @@ const AccountSearchbar = ({ accountKey }) => {
     setOpen(false);
     setActiveIndex(-1);
     dispatch(setIsTyping(false));
-    recordSearch(next);
+    // The results page saves the search; saving here too stored it twice.
+    recentsLoadedAtRef.current = 0;
     router.push(`/search/${encodeURIComponent(next)}`);
   };
 

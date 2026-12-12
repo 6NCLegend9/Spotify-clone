@@ -206,8 +206,8 @@ jobs:
           node-version: 22.x
       - name: Install desktop dependencies
         run: npm ci --no-audit --no-fund
-      - name: Audit runtime dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit shipped runtime and build dependencies
+        run: npm audit --include=dev --audit-level=high
       - name: Stamp internal release version
         shell: pwsh
         run: |
@@ -222,7 +222,7 @@ jobs:
         with:
           name: heykasa-desktop-internal-${{ needs.prepare.outputs.version }}
           path: |
-            desktop/dist/HayKasa-Setup-*-x64.exe
+            desktop/dist/HeyKasa-Setup-*-x64.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
             desktop/dist/release-manifest.json
@@ -246,7 +246,7 @@ jobs:
         shell: bash
         run: |
           echo "tag=desktop-internal-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-          echo "name=HayKasa Desktop Internal ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+          echo "name=HeyKasa Desktop Internal ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
@@ -255,7 +255,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
           files: |
-            release/HayKasa-Setup-*-x64.exe
+            release/HeyKasa-Setup-*-x64.exe
             release/latest.yml
             release/*.blockmap
             release/release-manifest.json
@@ -263,7 +263,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.meta.outputs.tag }}"
           for asset in latest.yml release-manifest.json "$installer" "$installer.blockmap"; do
             curl --fail --location --silent --show-error --retry 5 --retry-delay 2 --output /dev/null "$base/$asset"
@@ -296,8 +296,8 @@ jobs:
         run: node scripts/check-release-config.mjs
       - name: Install desktop dependencies
         run: npm ci --no-audit --no-fund
-      - name: Audit runtime dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit shipped runtime and build dependencies
+        run: npm audit --include=dev --audit-level=high
       - name: Validate release version monotonicity
         env:
           HEYKASA_DESKTOP_REQUESTED_VERSION: ${{ needs.prepare.outputs.version }}
@@ -315,17 +315,24 @@ jobs:
           if ($package.version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw "Invalid desktop version" }
           if ($package.build.appId -ne 'com.heykasa.desktop') { throw "Desktop appId changed unexpectedly" }
           if (-not ($package.build.protocols.schemes -contains 'heykasa')) { throw "heykasa:// protocol is not registered" }
-          Write-Host "Preparing HayKasa Desktop $($package.version) on $env:HEYKASA_DESKTOP_RELEASE_CHANNEL"
+          Write-Host "Preparing HeyKasa Desktop $($package.version) on $env:HEYKASA_DESKTOP_RELEASE_CHANNEL"
       - name: Build signed Windows installer
         run: npm run dist
       - name: Verify Authenticode signature
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path dist -Filter 'HayKasa-Setup-*-x64.exe' | Select-Object -First 1
+          $installer = Get-ChildItem -Path dist -Filter 'HeyKasa-Setup-*-x64.exe' | Select-Object -First 1
           if (-not $installer) { throw "Signed installer was not produced" }
           $signature = Get-AuthenticodeSignature $installer.FullName
           if ($signature.Status -ne 'Valid') { throw "Installer signature is not valid: $($signature.Status)" }
           if ([string]::IsNullOrWhiteSpace($signature.SignerCertificate.Subject)) { throw "Installer signer identity is missing" }
+          $application = Join-Path (Get-Location) 'dist/win-unpacked/HeyKasa.exe'
+          if (-not (Test-Path -LiteralPath $application)) { throw "Packaged application executable is missing" }
+          $applicationSignature = Get-AuthenticodeSignature -LiteralPath $application
+          if ($applicationSignature.Status -ne 'Valid') { throw "Application signature is not valid: $($applicationSignature.Status)" }
+          if ($applicationSignature.SignerCertificate.Subject -cne $signature.SignerCertificate.Subject) {
+            throw "Application and installer must have the same verified publisher identity"
+          }
           Write-Host "Signed by: $($signature.SignerCertificate.Subject)"
       - name: Prepare GitHub release bundle
         id: prepare
@@ -334,13 +341,16 @@ jobs:
         shell: pwsh
         run: |
           npm sbom --omit=dev --sbom-format=cyclonedx | Out-File -FilePath dist/heykasa-desktop-sbom.cdx.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw "Desktop SBOM generation failed" }
+          node scripts/include-electron-in-sbom.mjs dist/heykasa-desktop-sbom.cdx.json
+          if ($LASTEXITCODE -ne 0) { throw "Desktop runtime missing from SBOM" }
           $sbom = Get-Content dist/heykasa-desktop-sbom.cdx.json -Raw | ConvertFrom-Json
           if ($sbom.bomFormat -ne 'CycloneDX') { throw "Desktop SBOM generation failed" }
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: heykasa-desktop-release-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.channel }}
           path: |
-            desktop/dist/HayKasa-Setup-*-x64.exe
+            desktop/dist/HeyKasa-Setup-*-x64.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
             desktop/dist/release-manifest.json
@@ -367,10 +377,10 @@ jobs:
         run: |
           if [ "${{ needs.prepare.outputs.channel }}" = "stable" ]; then
             echo "tag=desktop-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-            echo "name=HayKasa Desktop ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "name=HeyKasa Desktop ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
           else
             echo "tag=desktop-beta-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-            echo "name=HayKasa Desktop Beta ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "name=HeyKasa Desktop Beta ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
           fi
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
@@ -381,7 +391,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
           files: |
-            release/HayKasa-Setup-*-x64.exe
+            release/HeyKasa-Setup-*-x64.exe
             release/latest.yml
             release/*.blockmap
             release/release-manifest.json
@@ -390,7 +400,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.meta.outputs.tag }}"
           for asset in latest.yml release-manifest.json "$installer" "$installer.blockmap"; do
             curl --fail --location --silent --show-error --retry 5 --retry-delay 2 --output /dev/null "$base/$asset"
@@ -399,14 +409,14 @@ jobs:
         env:
           HEYKASA_DESKTOP_RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
           HEYKASA_DESKTOP_RELEASE_MANIFEST: release/release-manifest.json
-          HEYKASA_DESKTOP_PRODUCTION_URL: https://haykasa.vercel.app
+          HEYKASA_DESKTOP_PRODUCTION_URL: https://heykasa.vercel.app
         run: node scripts/verify-desktop-production-release.mjs
       - name: Release summary
         shell: bash
         run: |
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.meta.outputs.tag }}"
-          echo "### HayKasa Desktop signed release" >> "$GITHUB_STEP_SUMMARY"
+          echo "### HeyKasa Desktop signed release" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: ${{ needs.prepare.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Channel: ${{ needs.prepare.outputs.channel }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Source ref: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"

@@ -3,6 +3,8 @@ import { hasYouTubeApiKey, youtubeFetch, parseIsoDuration } from "@/utils/youtub
 import { cleanTitle } from "@/utils/text";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
+import { catalogEnabled, getSongs, oembedTracks } from "@/utils/catalog.mjs";
+import CatalogMiss from "@/models/CatalogMiss";
 
 const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
@@ -25,7 +27,7 @@ export async function GET(request) {
       });
     }
 
-    if (!hasYouTubeApiKey()) {
+    if (!catalogEnabled() && !hasYouTubeApiKey()) {
       return apiError("SERVICE_UNAVAILABLE", {
         message: "YouTube video details are not configured.",
       });
@@ -42,35 +44,52 @@ export async function GET(request) {
       return NextResponse.json({ tracks: [] });
     }
 
-    const params = {
-      part: "snippet,contentDetails",
-      id: ids.join(","),
-    };
+    let tracks;
+    if (catalogEnabled()) {
+      tracks = await getSongs(ids);
+      const found = new Set(tracks.map((track) => track.id));
+      const missing = await oembedTracks(ids.filter((id) => !found.has(id)));
+      tracks.push(...missing);
+      // Queue them for the nightly import (video IDs only). Showing the library never fails because of it.
+      if (missing.length) {
+        const now = new Date();
+        try {
+          await CatalogMiss.bulkWrite(missing.slice(0, 50).map(({ id }) => ({
+            updateOne: { filter: { _id: id }, update: { $setOnInsert: { firstSeenAt: now }, $set: { lastSeenAt: now } }, upsert: true },
+          })), { ordered: false });
+        } catch {}
+      }
+    } else {
+      const params = {
+        part: "snippet,contentDetails",
+        id: ids.join(","),
+      };
 
-    const { ok, status, data } = await youtubeFetch("videos", params, { next: { revalidate: 3600 } });
+      const { ok, status, data } = await youtubeFetch("videos", params, { next: { revalidate: 3600 } });
 
-    if (!ok) {
-      return apiError(upstreamCode(status), {
-        message: "YouTube video details could not be loaded.",
-      });
+      if (!ok) {
+        return apiError(upstreamCode(status), {
+          message: "YouTube video details could not be loaded.",
+        });
+      }
+
+      tracks = (Array.isArray(data?.items) ? data.items : [])
+        .filter((item) => typeof item?.id === "string" && item.snippet)
+        .map((item) => ({
+          id: item.id,
+          title: cleanTitle(item.snippet.title || ""),
+          channel: cleanTitle(item.snippet.channelTitle || ""),
+          channelId: item.snippet.channelId || "",
+          description: cleanTitle(item.snippet.description || ""),
+          publishedAt: item.snippet.publishedAt || "",
+          thumbnail:
+            item.snippet.thumbnails?.high?.url ||
+            item.snippet.thumbnails?.medium?.url ||
+            item.snippet.thumbnails?.default?.url ||
+            "",
+          duration: parseIsoDuration(item.contentDetails?.duration),
+        }));
     }
-
-    const tracks = (Array.isArray(data?.items) ? data.items : [])
-      .filter((item) => typeof item?.id === "string" && item.snippet)
-      .map((item) => ({
-        id: item.id,
-        title: cleanTitle(item.snippet.title || ""),
-        channel: cleanTitle(item.snippet.channelTitle || ""),
-        channelId: item.snippet.channelId || "",
-        description: cleanTitle(item.snippet.description || ""),
-        publishedAt: item.snippet.publishedAt || "",
-        thumbnail:
-          item.snippet.thumbnails?.high?.url ||
-          item.snippet.thumbnails?.medium?.url ||
-          item.snippet.thumbnails?.default?.url ||
-          "",
-        duration: parseIsoDuration(item.contentDetails?.duration),
-      }));
 
     const order = new Map(ids.map((id, index) => [id, index]));
     tracks.sort((left, right) => order.get(left.id) - order.get(right.id));

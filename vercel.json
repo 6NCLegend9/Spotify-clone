@@ -8,6 +8,11 @@
   },
   "redirects": [
     {
+      "source": "/HeyKasa-Setup-x64.exe",
+      "destination": "/api/desktop/download",
+      "permanent": false
+    },
+    {
       "source": "/HayKasa-Setup-x64.exe",
       "destination": "/api/desktop/download",
       "permanent": false
@@ -27,35 +32,10 @@
         }
       },
       "ignoreCommand": "node scripts/vercel-ignore-build.mjs",
-      "root": ".",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "media",
-          "format": "url",
-          "env": "MEDIA_SERVICE_INTERNAL_URL"
-        }
-      ]
-    },
-    "media": {
-      "root": "media-service",
-      "runtime": "container",
-      "entrypoint": "Dockerfile.vercel"
+      "root": "."
     }
   },
   "rewrites": [
-    {
-      "source": "/v1/assets/(.*)",
-      "destination": {
-        "service": "media"
-      }
-    },
-    {
-      "source": "/media-health",
-      "destination": {
-        "service": "media"
-      }
-    },
     {
       "source": "/(.*)",
       "destination": {

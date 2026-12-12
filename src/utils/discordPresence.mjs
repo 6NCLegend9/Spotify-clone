@@ -1,6 +1,6 @@
 import { isJamCode, normalizeJamCode } from "./jam.mjs";
 
-const PLAYING_TYPE = 0;
+const LISTENING_TYPE = 2;
 const MAX_PRESENCE_TEXT = 128;
 const MAX_BUTTON_LABEL = 32;
 const MAX_PARTY = 50;
@@ -34,7 +34,7 @@ export function presenceTrack(player = {}) {
   const video = player.youtubeVideo;
   if (video?.id) {
     const title = clipPresenceText(video.title || "Unknown track");
-    const artist = clipPresenceText(video.channel || video.author || video.author_name || "HayKasa");
+    const artist = clipPresenceText(video.channel || video.author || video.author_name || "HeyKasa");
     return {
       id: String(video.id),
       title,
@@ -49,7 +49,7 @@ export function presenceTrack(player = {}) {
     return {
       id: String(song.id),
       title: clipPresenceText(song.name || song.title || "Unknown track"),
-      artist: clipPresenceText(song.primaryArtists || song.subtitle || song.author || "HayKasa"),
+      artist: clipPresenceText(song.primaryArtists || song.subtitle || song.author || "HeyKasa"),
       artwork: httpsAssetUrl(song.image || song.thumbnail),
       duration: Number(song.duration) || 0,
     };
@@ -66,7 +66,7 @@ export function buildDiscordActivity({
   track,
   playing = true,
   startedAt,
-  siteName = "HayKasa",
+  siteName = "HeyKasa",
   siteUrl = "",
   jamCode = "",
   partySize = 1,
@@ -83,9 +83,10 @@ export function buildDiscordActivity({
     : undefined;
 
   const activity = {
-    // Discord local RPC Rich Presence is most compatible with the standard
-    // custom application activity type. Song and artist stay in details/state.
-    type: PLAYING_TYPE,
+    // "Listening to HeyKasa" with a song progress bar, like other music apps; the member
+    // list shows the song title (status_display_type 2 = details) instead of the app name.
+    type: LISTENING_TYPE,
+    status_display_type: 2,
     details: clipPresenceText(track.title),
     state: clipPresenceText(track.artist || siteName),
     ...(timestamps ? { timestamps } : {}),
@@ -110,7 +111,7 @@ export function buildDiscordActivity({
     const origin = buttonUrl.replace(/\/$/, "");
     activity.buttons = [
       { label: clipPresenceText(`Listen on ${siteName}`, MAX_BUTTON_LABEL), url: buttonUrl },
-      { label: clipPresenceText("Open HayKasa", MAX_BUTTON_LABEL), url: `${origin}/open-desktop` },
+      { label: clipPresenceText("Open HeyKasa", MAX_BUTTON_LABEL), url: `${origin}/open-desktop` },
     ];
   }
 

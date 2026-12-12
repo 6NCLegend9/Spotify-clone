@@ -1,4 +1,4 @@
-import { DESKTOP_INSTALLER_PUBLIC_NAME } from "@/utils/desktopInstaller.mjs";
+import { DESKTOP_INSTALLER_LEGACY_NAME, DESKTOP_INSTALLER_PUBLIC_NAME } from "@/utils/desktopInstaller.mjs";
 import {
   desktopGithubReleaseDownloadUrl,
   isSafeDesktopReleaseFile,
@@ -31,7 +31,7 @@ export async function GET(_request, context) {
     const bundle = verified?.bundle;
     if (!bundle) return notFound();
 
-    if (file === DESKTOP_INSTALLER_PUBLIC_NAME) {
+    if (file === DESKTOP_INSTALLER_PUBLIC_NAME || file === DESKTOP_INSTALLER_LEGACY_NAME) {
       return Response.redirect(bundle.installerUrl, 307);
     }
     if (!bundle.assetNames.has(file)) return notFound();

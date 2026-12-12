@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useDispatch } from "react-redux";
 import { toast } from "react-hot-toast";
@@ -11,40 +11,45 @@ import { requestJson } from "@/services/http";
 import { mixBackground } from "@/utils/homeMixes";
 import { playHomeTracks } from "@/utils/playHome";
 import { discoveryPlaylistHref } from "@/utils/discoveryPlaylist.mjs";
-import { buildYoutubeSearchUrl } from "@/utils/youtubeSearchUrl.mjs";
 import { toUserError } from "@/utils/userError";
+import useAccountScope from "@/hooks/useAccountScope";
+import usePlaybackRequest from "@/hooks/usePlaybackRequest";
 
 export default function MixCard({ mix }) {
+  const scope = useAccountScope();
+  return <AccountMixCard key={`${scope.key}:${mix.playlistId}:${mix.title}`} mix={mix} />;
+}
+
+function AccountMixCard({ mix }) {
   const dispatch = useDispatch();
+  const { begin, scope } = usePlaybackRequest();
+  const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const palette = mix.palette || {};
 
   const playMix = async (event) => {
     event?.preventDefault?.();
     event?.stopPropagation?.();
-    if (busy) return;
+    if (pending.current) return;
+    const current = begin();
+    if (!current) return;
+    pending.current = true;
     setBusy(true);
     try {
       let tracks = mix.tracks;
       if (!tracks?.length) {
-        const data = await requestJson(
-          mix.playlistId
-            ? `/api/youtube-playlist?id=${encodeURIComponent(mix.playlistId)}`
-            : buildYoutubeSearchUrl({ type: "video", q: mix.query || mix.title }, "discovery"),
-          {
-            fallbackCode: "PLAYBACK_ERROR",
-            fallbackTitle: mix.playlistId ? "Playlist unavailable" : "Mix unavailable",
-            fallbackMessage: mix.playlistId
-              ? "We couldn’t load this playlist. Please try again."
-              : "We couldn’t load this mix. Please try again.",
-          },
-        );
-        tracks = mix.playlistId ? data?.tracks : data?.results;
+        const data = await requestJson(`/api/youtube-playlist?id=${encodeURIComponent(mix.playlistId)}`, {
+          fallbackCode: "PLAYBACK_ERROR",
+          fallbackTitle: "Playlist unavailable",
+          fallbackMessage: "We couldn’t load this playlist. Please try again.",
+        });
+        tracks = data?.tracks;
       }
 
+      if (!current()) return;
       const playable = Array.isArray(tracks) ? tracks : [];
       if (!playable.length) {
-        toast.error("This playlist has no playable tracks right now.");
+        toast.error("This playlist has no songs that can play right now.");
         return;
       }
 
@@ -52,33 +57,34 @@ export default function MixCard({ mix }) {
         dispatch,
         playable.map((track) => ({
           ...track,
-          seedQuery: track.seedQuery || mix.query || mix.title,
+          seedQuery: track.seedQuery || mix.title,
           genre: track.genre || mix.title,
         })),
         0,
         {
           queueMode: "collection",
           autoExtend: true,
-          playlistId: mix.playlistId || mix.id,
+          playlistId: mix.playlistId,
           playlistName: mix.title,
           context: {
             type: "playlist",
-            id: String(mix.playlistId || mix.id),
+            id: String(mix.playlistId),
             name: mix.title || "Playlist",
           },
         },
       );
     } catch (error) {
-      toast.error(toUserError(error).message);
+      if (current()) toast.error(toUserError(error).message);
     } finally {
-      setBusy(false);
+      pending.current = false;
+      if (scope.isCurrentView()) setBusy(false);
     }
   };
 
   return (
     <div
       className="home-mix group w-full text-left"
-      data-home-playlist={mix.playlistId ? `youtube:${mix.playlistId}` : `mix:${mix.id}`}
+      data-home-playlist={`youtube:${mix.playlistId}`}
       style={{ background: mixBackground(palette) }}
     >
       <Link
@@ -98,7 +104,7 @@ export default function MixCard({ mix }) {
         <Image src={logo} alt="" unoptimized className="h-6 w-6 object-contain sm:h-7 sm:w-7" />
       </span>
       <span className="home-mix-title !right-16">
-        <span className="home-mix-bar" style={{ background: palette.bar || "#096192" }} />
+        <span className="home-mix-bar" style={{ background: palette.bar || "#0E7385" }} />
         <span className="line-clamp-2">{mix.title}</span>
       </span>
       <button

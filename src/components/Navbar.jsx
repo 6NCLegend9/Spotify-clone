@@ -7,14 +7,13 @@ import { useSession } from "next-auth/react";
 import { signOutWithPrivacy as signOut } from "@/utils/signOut";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { House as GoHome, House as GoHomeFill, ChevronLeft as FiChevronLeft, CircleArrowDown } from "lucide-react";
+import { House as GoHome, House as GoHomeFill, ChevronLeft as FiChevronLeft, CircleArrowDown, Ellipsis } from "lucide-react";
 
 import BrandMark from "./Layout/BrandMark";
 import { useNav } from "./Layout/AppShell";
 import Searchbar from "./Searchbar";
 import UpdatesBell from "./UpdatesBell";
 import ItemMenu from "./ItemMenu";
-import { canUseArcade } from "@/utils/arcadeAccess";
 import useInstalledApp from "@/hooks/useInstalledApp";
 import styles from "./Layout/KasaShell.module.css";
 
@@ -84,12 +83,17 @@ const Navbar = () => {
           <ItemMenu label={`Account menu for ${userName}`} className={styles.account} actions={[
             { label: "Your library", onSelect: () => router.push("/library") },
             { label: "Recently played", onSelect: () => router.push("/recently-played") },
+            { label: "Kasa Mix", onSelect: () => router.push("/kasa-mix") },
+            { label: "Your Year", onSelect: () => router.push("/your-year") },
+            { label: "Friends", onSelect: () => router.push("/friends") },
             { label: "Following", onSelect: () => router.push("/following") },
             { label: "Settings", onSelect: () => router.push("/settings") },
-            canUseArcade(session?.user?.email) && { label: "Beat Arcade", onSelect: () => router.push("/arcade") },
+            session?.user?.arcade === true && { label: "Beat Arcade", onSelect: () => router.push("/arcade") },
             { label: "Log out", onSelect: () => signOut({ callbackUrl: "/" }) },
           ]}>
             {imageUrl && !imageFailed ? <img src={imageUrl} alt="" onError={() => setImageFailed(true)} /> : <span aria-hidden="true">{userName.charAt(0).toUpperCase()}</span>}
+            {/* On phones the avatar on the left already opens your menu, so this shows a plain "more" icon. */}
+            <Ellipsis aria-hidden="true" size={22} className={styles.accountMore} />
           </ItemMenu>
         ) : status === "unauthenticated" ? (
           <><Link href="/signup" className={styles.signup}>Sign up</Link><Link href="/login" prefetch className={styles.login}>Log in</Link></>

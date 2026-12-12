@@ -136,9 +136,9 @@
   touch-action: none;
 }
 .mobileSheet .source { text-align: center; }
-.mobileSheet .source small { font-size: 9px; letter-spacing: .12em; color: #a3b4cc; }
+.mobileSheet .source small { font-size: 9px; letter-spacing: .12em; color: #A9B8CC; }
 .mobileSheet .source strong { font-size: 12px; }
-.mobileSheet .compactHeader { background: #162943; box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
+.mobileSheet .compactHeader { background: #19325A; box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
 .mobileSheet .compactHeader .source { text-align: left; }
 .mobileSheet .compactHeader .source strong { font-size: 14px; }
 .mobileSheet .body {
@@ -190,6 +190,7 @@
 .artistCredit strong, .artistCredit small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artistCredit strong { font-size: 14px; }
 .artistCredit small { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.artistAvatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .artistAvatar { display: grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center; border-radius: 50%; background: var(--navy-panel); color: var(--teal-mid); }
 .panel .detailCard, .panel .queue { margin-top: 16px; }
 .panel .mediaTools { flex-wrap: wrap; }

@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
-const DEFAULT_BASE_URL = "https://haykasa.vercel.app";
+const DEFAULT_BASE_URL = "https://heykasa.vercel.app";
 
 function cleanBaseUrl(value) {
   const url = new URL(String(value || DEFAULT_BASE_URL));

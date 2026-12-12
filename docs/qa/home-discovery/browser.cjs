@@ -95,9 +95,9 @@ function verify(state) {
       // Wait for the independent history/library/release requests to settle.
       if (name !== 'guest') await page.waitForFunction(() => document.querySelector('.home-quick [data-home-playlist]'));
       await page.waitForFunction(() => document.querySelector('[aria-label="Refresh discovery"]:not(:disabled)'));
-      await page.getByRole('heading', { name: 'This week on HayKasa', exact: true }).waitFor();
-      if (!['private', 'guest'].includes(name)) await page.getByRole('heading', { name: 'This day on HayKasa', exact: true }).waitFor();
-      else assert.equal(await page.getByRole('heading', { name: 'This day on HayKasa', exact: true }).count(), 0);
+      await page.getByRole('heading', { name: 'This week on HeyKasa', exact: true }).waitFor();
+      if (!['private', 'guest'].includes(name)) await page.getByRole('heading', { name: 'This day on HeyKasa', exact: true }).waitFor();
+      else assert.equal(await page.getByRole('heading', { name: 'This day on HeyKasa', exact: true }).count(), 0);
       if (name === 'taste') {
         await page.locator('.home-mix img').first().scrollIntoViewIfNeeded();
         await page.waitForFunction(() => {
@@ -112,10 +112,14 @@ function verify(state) {
         const playedId = await page.locator('[data-home-section="for-you"] [data-home-track]').last().getAttribute('data-home-track');
         const played = selectedFeed.sections.forYou.tracks.find(track => track.id === playedId);
         assert(played);
+        // Home stays put during a visit: a play neither refetches nor reshuffles the shelves.
+        const shelf = () => page.locator('[data-home-section="for-you"] [data-home-track]').evaluateAll(nodes => nodes.map(node => node.dataset.homeTrack));
+        const shown = await shelf(), requestsBefore = recommendationRequests.length;
         await page.evaluate(entry => window.dispatchEvent(new CustomEvent('heykasa:history-changed', { detail: { owner: 'account:alice', entry } })), played);
-        await page.waitForFunction(id => document.querySelectorAll('[data-home-section="for-you"] [data-home-track]').length === 12 && ![...document.querySelectorAll('[data-home-section="for-you"] [data-home-track]')].some(node => node.dataset.homeTrack === id), playedId);
+        await page.waitForTimeout(1500);
+        assert.deepEqual(await shelf(), shown, 'Playing a song leaves the Made for you shelf as it was');
+        assert.equal(recommendationRequests.length, requestsBefore, 'Playing a song does not refetch Home');
         verify(await inspect(page));
-        assert(recommendationRequests.at(-1).includes(playedId), 'Refill sends local history before the server save');
       }
       await page.getByRole('button', { name: 'Music', exact: true }).click();
       const musicOnly = await inspect(page);
@@ -130,7 +134,9 @@ function verify(state) {
         await page.getByRole('heading', { name: 'Your music, your way', exact: true }).waitFor();
       } else {
         assert.equal(personalOnly.halves['for-you'].tracks, 12);
-        assert.equal(personalOnly.tracks.length, 12, 'Made for you excludes listening history and quick access');
+        // Besides the 12 personal picks, only the "New releases for you" shelf may show here.
+        const releasesShown = await page.locator('section.home-rail-wrap', { has: page.getByRole('heading', { name: 'New releases for you', exact: true }) }).locator('[data-home-track]').count();
+        assert.equal(personalOnly.tracks.length - releasesShown, 12, 'Made for you excludes listening history and quick access');
       }
       await page.getByRole('group', { name: 'Home filters', exact: true }).getByRole('button', { name: 'All', exact: true }).click();
       verify(await inspect(page));

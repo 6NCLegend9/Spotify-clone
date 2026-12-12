@@ -4,6 +4,8 @@ const schema = new mongoose.Schema({
   code: { type: String, required: true, unique: true },
   hostId: { type: String, required: true },
   members: { type: [String], default: [] },
+  // Accounts the host removed. They cannot rejoin with the room code.
+  removedMembers: { type: [String], default: [] },
   startedAt: { type: Number, required: true },
   expiresAt: { type: Date, required: true },
   closed: { type: Boolean, default: false },
@@ -15,5 +17,9 @@ const schema = new mongoose.Schema({
   hostSeenAt: { type: Date },
 });
 schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-schema.index({ hostId: 1, nameKey: 1 }, { unique: true, sparse: true });
+schema.index({ hostId: 1, nameKey: 1 }, {
+  name: "jam_named_room_host_name_unique",
+  unique: true,
+  partialFilterExpression: { persistent: true, nameKey: { $type: "string" } },
+});
 export default mongoose.models.jamRoom || mongoose.model("jamRoom", schema, "jamRooms");

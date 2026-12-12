@@ -175,6 +175,7 @@ function harness(deferPlaylists = false) {
   await tick();
   let feed = h.render();
   const before = discovery.composeHomePage(feed);
+  const calls = h.recommendationRequests.length;
   h.events.get("history")({
     detail: { owner: "account:alice", entry: taste[0] },
   });
@@ -182,11 +183,11 @@ function harness(deferPlaylists = false) {
   await tick();
   feed = h.render();
   const after = discovery.composeHomePage(feed);
+  // Playing a song must not refetch or reshuffle Home during the visit.
+  assert.equal(h.recommendationRequests.length, calls);
+  assert.deepEqual(after.forYou.tracks.map((t) => t.id), before.forYou.tracks.map((t) => t.id));
+  assert.deepEqual(after.explore.tracks.map((t) => t.id), before.explore.tracks.map((t) => t.id));
   assert.equal(after.forYou.tracks.length, 12);
-  assert.equal(after.explore.tracks.length, 12);
-  assert(h.recommendationRequests.at(-1).includes("recent=" + taste[0].id));
-  assert(!after.forYou.tracks.some((t) => t.id === taste[0].id));
-  const calls = h.recommendationRequests.length;
   h.events.get("history")({
     detail: { owner: "account:bob", entry: taste[1] },
   });
@@ -236,6 +237,7 @@ function harness(deferPlaylists = false) {
         composeHomePage: () => ({
           quickItems: [{ type: "liked" }],
           history: [],
+          newReleases: [],
           anniversary: [],
           weekly: [],
           forYou: {

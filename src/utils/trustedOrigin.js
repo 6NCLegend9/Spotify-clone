@@ -1,5 +1,6 @@
 import {
   LOCAL_APP_ORIGINS,
+  PREVIOUS_SITE_URL,
   PRODUCTION_SITE_URL,
   isLocalAppOrigin,
   normalizeAppOrigin,
@@ -13,7 +14,11 @@ function configuredLocalOrigins(env) {
 
 export function trustedAppOrigins(env = process.env) {
   if (env.NODE_ENV === "production") {
-    return new Set([PRODUCTION_SITE_URL]);
+    // A preview deployment also trusts its own addresses (set by Vercel), so it can be tested signed in.
+    const previewOrigins = env.VERCEL_ENV === "preview"
+      ? [env.VERCEL_URL, env.VERCEL_BRANCH_URL].filter(Boolean).map((host) => normalizeAppOrigin(`https://${host}`)).filter(Boolean)
+      : [];
+    return new Set([PRODUCTION_SITE_URL, PREVIOUS_SITE_URL, ...previewOrigins]);
   }
 
   return new Set([
@@ -26,7 +31,9 @@ export function isTrustedRequestOrigin(request, env = process.env) {
   const origin = normalizeAppOrigin(request?.headers?.get?.("origin"), {
     allowLocalHttp: env.NODE_ENV !== "production",
   });
-  return Boolean(origin && trustedAppOrigins(env).has(origin));
+  if (origin) return trustedAppOrigins(env).has(origin);
+  // Browsers send no Origin on same-origin GETs; Sec-Fetch-Site is set by the browser and pages can't forge it.
+  return !request?.headers?.get?.("origin") && request?.headers?.get?.("sec-fetch-site") === "same-origin";
 }
 
 export function resolveAuthBaseUrl(baseUrl, env = process.env) {

@@ -27,7 +27,7 @@ export async function ensureUserData(user) {
         ],
       },
       { $set: { userData: created._id } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (updated) {

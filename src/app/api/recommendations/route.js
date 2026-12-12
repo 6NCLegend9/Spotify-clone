@@ -2,7 +2,7 @@ import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
 import { NextResponse } from "next/server";
 import UserData from "@/models/UserData";
 import Genre from "@/models/Genre";
-import { youtubeFetch } from "@/utils/youtubeApi";
+import { searchMusicGenreSongs, searchMusicSimilarSongs, youtubeFetch } from "@/utils/youtubeApi";
 import { cleanArtist, cleanTitle } from "@/utils/text";
 import { isTrackAllowed } from "@/utils/explicitContent.mjs";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
@@ -12,7 +12,7 @@ import {
   resolveGenrePreferences,
   resolveRecommendationPlan,
 } from "@/utils/recommendationSeeds.mjs";
-import { buildOfficialMusicQuery, filterMusicPlaybackResults, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
+import { buildOfficialMusicQuery, filterDiscoveryMusicResults, isDiscoveryMusicCandidate, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { canonicalSongIdentity } from "@/utils/songIdentity.mjs";
 import {
   ApiRouteError,
@@ -24,6 +24,8 @@ import { getAuthenticatedAccount } from "@/utils/userAccount";
 import { activeSnoozedTracks } from "@/utils/recommendationFeedback.mjs";
 import { randomInt } from "node:crypto";
 import { discoverySeenIds, discoveryPlaylistIds, MAX_DISCOVERY_SEEN, MAX_DISCOVERY_PLAYLISTS_SEEN, isNewDiscoveryArtist, selectBalancedHomeDiscovery, selectHomePlaylists } from "@/utils/homeDiscovery.mjs";
+import { catalogEnabled, getList } from "@/utils/catalog.mjs";
+import { genreNames, listCards, recommendationSeedIds, songsLike, splitLists } from "@/utils/catalogLists.mjs";
 
 const SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_SEARCH_CACHE_ENTRIES = 40;
@@ -69,7 +71,7 @@ function normalizeVideo(item, reason, extra = {}) {
   };
 }
 
-async function searchYouTube(query, reason, extra = {}, { fresh = false } = {}) {
+async function searchYouTube(query, reason, extra = {}, { fresh = false, genre = "", similarTo = "", pick = 0 } = {}) {
   const cutoff = new Date(Date.now() - 180 * 86400_000).toISOString().slice(0, 10) + "T00:00:00Z";
   const cacheKey = `videos:${query.toLowerCase()}:${fresh ? cutoff : "relevance"}`;
   const cached = getCachedSearches(cacheKey);
@@ -85,13 +87,16 @@ async function searchYouTube(query, reason, extra = {}, { fresh = false } = {}) 
     safeSearch: "moderate",
     ...(fresh ? { order: "date", publishedAfter: cutoff } : {}),
   };
-  const { ok, data } = await youtubeFetch("search", params, { next: { revalidate: 3600 } });
-  if (!ok) return [];
+  // A genre or "similar artists" seed is not a song title: take the genre's playlist or the artist's Mix.
+  const smart = fresh ? [] : similarTo ? await searchMusicSimilarSongs(similarTo) : genre ? await searchMusicGenreSongs(genre, { pick }) : [];
+  const { ok, data, source } = smart.length ? { ok: true, data: { items: smart } } : await youtubeFetch("search", params, { next: { revalidate: 3600 } });
+  // The plain video search ("fallback") has no music filter: Home takes songs or nothing.
+  if (!ok || source === "fallback") return [];
   const videos = (Array.isArray(data?.items) ? data.items : [])
     .filter((item) => item?.id?.videoId)
     .filter((item) => !fresh || Date.parse(item?.snippet?.publishedAt) >= Date.parse(cutoff))
     .map((item) => normalizeVideo(item));
-  const ranked = rankOfficialMusicResults(filterMusicPlaybackResults(videos, query), query);
+  const ranked = rankOfficialMusicResults(videos, query);
   if (ranked.length) cacheSearches(cacheKey, ranked);
   return ranked.map((video) => ({ ...video, reason, ...extra }));
 }
@@ -114,7 +119,7 @@ async function getPopularMusic() {
         item?.status?.privacyStatus === "public",
     )
     .map((item) => normalizeVideo(item, "Trending on YouTube"));
-  return filterMusicPlaybackResults(videos, "popular music");
+  return filterDiscoveryMusicResults(videos, "popular music");
 }
 
 async function searchPlaylists(query) {
@@ -199,6 +204,7 @@ export async function GET(request) {
     const filterRecommendations = (videos) => uniqueSongs(videos
       .filter((video) => !excluded.has(video.id) && !snoozed.has(video.id) && !skipped.has(video.id) && !recent.has(video.id))
       .filter((video) => !recentIdentities.has(canonicalSongIdentity(video)))
+      .filter((video) => isDiscoveryMusicCandidate(video))
       .filter((video) => isTrackAllowed(video, !explicitDisabled)));
 
     let source = "search";
@@ -208,7 +214,36 @@ export async function GET(request) {
     let forYou = { tracks: [], playlists: [] };
     let explore = { tracks: [], playlists: [] };
 
-    if (plan.kind === "popular") {
+    if (catalogEnabled()) {
+      // Catalog mode: liked and played songs and saved genres are the seeds; nothing is asked of YouTube.
+      const personal = mode === "personalized";
+      const [like, cards] = await Promise.all([
+        songsLike({
+          songIds: personal ? recommendationSeedIds(profile, clientRecent) : [],
+          genres: personal ? genreNames(profile?.genres) : [],
+          owned: profile?.favourites,
+        }),
+        listCards(),
+      ]);
+      const because = (reason) => (track) => ({ ...track, reason });
+      let familiar = like.familiar.map(because("Similar to songs you like"));
+      let exploration = like.explore.map(because("From genres you like"));
+      source = "catalog";
+      if (!familiar.length && !exploration.length) {
+        source = "catalog-chart";
+        familiar = exploration = ((await getList("top"))?.tracks || []).map(because("Popular right now"));
+      }
+      // Saved genres without seed songs still fill the taste row.
+      const selection = selectBalancedHomeDiscovery(
+        [filterRecommendations(familiar.length ? familiar : exploration)],
+        [filterRecommendations(exploration)],
+        { seenIds, rotation },
+      );
+      const lists = splitLists(cards, like.genres);
+      const selectedPlaylists = selectHomePlaylists(lists.familiar.length ? lists.familiar : lists.exploration, lists.exploration, { rotation, seenPlaylistIds });
+      forYou = { tracks: selection.forYou, playlists: selectedPlaylists.forYou };
+      explore = { tracks: selection.explore, playlists: selectedPlaylists.explore };
+    } else if (plan.kind === "popular") {
       const cacheKey = "guest:popular";
       const cached = getCachedSearches(cacheKey);
       let popular;
@@ -240,13 +275,13 @@ export async function GET(request) {
       const seeds = plan.seeds;
       const explorationSeeds = plan.explorationSeeds;
       const [groups, explorationGroups, familiarPlaylists, explorationPlaylists] = await Promise.all([
-        Promise.all(seeds.map(({ query, reason, genre }) => searchYouTube(query, reason, { seedQuery: query, genre }))),
+        Promise.all(seeds.map(({ query, reason, genre }) => searchYouTube(query, reason, { seedQuery: query, genre }, { genre }))),
         Promise.all(explorationSeeds.map(async (seed) => {
           const extra = { seedQuery: seed.query, genre: seed.genre };
           const knownArtists = [...(profile?.followedArtists || []), ...(profile?.followedArtistsMeta || []).map((artist) => artist?.name), ...(seed.excludeArtist ? [seed.excludeArtist] : [])].filter(Boolean);
           const allowed = (video) => isNewDiscoveryArtist(video, knownArtists);
           const fresh = (await searchYouTube(seed.query, seed.reason, extra, { fresh: true })).filter(allowed);
-          return fresh.length ? fresh : (await searchYouTube(seed.query, seed.reason, extra)).filter(allowed);
+          return fresh.length ? fresh : (await searchYouTube(seed.query, seed.reason, extra, { genre: seed.genre, similarTo: seed.excludeArtist, pick: 1 })).filter(allowed);
         })),
         Promise.all(seeds.map((seed) => searchPlaylists(seed.query))),
         Promise.all(explorationSeeds.map((seed) => searchPlaylists(seed.query))),
@@ -269,7 +304,7 @@ export async function GET(request) {
     return NextResponse.json({
       mode,
       source,
-      basis: source === "youtube-chart" ? "popular" : plan.basis,
+      basis: source.endsWith("chart") ? "popular" : plan.basis,
       sections: {
         forYou,
         explore,
@@ -343,7 +378,7 @@ export async function POST(request) {
           genreIds: preferences.flatMap((preference) => preference.id ? [preference.id] : []),
         },
       },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).select("genres").lean();
     if (!profile) {
       return apiError("NOT_FOUND", { message: "User profile not found." });

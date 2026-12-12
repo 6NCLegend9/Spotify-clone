@@ -1,4 +1,5 @@
-.page[class] { width: 100%; max-width: none; margin: 0; padding: 0; container-type: inline-size; color: var(--text); background: var(--navy-surface); }
+/* The shell pads every .page; the artist banner is meant to run edge to edge, so outrank it. */
+:global(.app-shell) .page[class][class][class] { width: 100%; max-width: none; margin: 0; padding: 0; container-type: inline-size; color: var(--text); background: var(--navy-surface); }
 .hero { position: relative; isolation: isolate; display: flex; align-items: flex-end; gap: 28px; min-height: clamp(290px, 34cqi, 460px); padding: 40px clamp(20px, 2.8cqi, 40px) 32px; overflow: hidden; background: linear-gradient(135deg, #284652, #142730 55%, #0c1921); }
 .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgb(0 0 0 / .08) 15%, rgb(0 0 0 / .38) 60%, rgb(0 0 0 / .76)); }
 .banner { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
@@ -80,7 +81,9 @@
 .filter { min-height: 44px; padding: 8px 16px; border-radius: 999px; background: var(--fill); color: var(--text); font-size: 13px; font-weight: 600; }
 .filter:hover { background: var(--fill-hover); }
 .filter[aria-pressed="true"] { background: var(--text); color: var(--navy); }
-.catalogRail { margin-inline: -10px; padding-inline: 10px; }
+/* scroll-padding keeps the first card clear of the edge when the rail snaps; the arrows replace the scroll bar. */
+.catalogRail { margin-inline: -10px; padding-inline: 10px; scroll-padding-inline: 10px; scrollbar-width: none; }
+.catalogRail::-webkit-scrollbar { display: none; }
 .catalogCard { --card-width: clamp(168px, 16cqi, 204px); position: relative; flex: 0 0 var(--card-width); width: var(--card-width); min-width: 0; padding: 10px; border-radius: 8px; scroll-snap-align: start; transition: background var(--motion-fast) ease-out; }
 .catalogCard:hover, .catalogCard:focus-within { background: var(--fill-hover); }
 .catalogLink { display: block; min-width: 0; }

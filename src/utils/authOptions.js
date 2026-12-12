@@ -22,6 +22,7 @@ import { sessionIdentity } from "@/utils/sessionIdentity.mjs";
 import { safeReturnPath } from "@/utils/appOrigin.mjs";
 import { resolveAuthBaseUrl } from "@/utils/trustedOrigin";
 import { logServerDiagnostic } from "@/utils/diagnostics.mjs";
+import { canUseArcade } from "@/utils/arcadeAccess";
 
 const googleProvider =
   GOOGLE_SIGN_IN_ENABLED
@@ -153,6 +154,7 @@ export const authOptions = {
       session.userName = token.userName || token.name;
       session.imageUrl = token.imageUrl || token.picture;
       session.isVerified = token.isVerified;
+      session.user.arcade = canUseArcade(token.email);
       return session;
     },
 
@@ -201,7 +203,7 @@ export const authOptions = {
                   { $or: [{ password: { $exists: false } }, { password: null }, { password: "" }] },
                   { $or: [{ googleSubject: { $exists: false } }, { googleSubject: null }] },
                 ],
-              }, { $set: { googleSubject: subject } }, { new: true });
+              }, { $set: { googleSubject: subject } }, { returnDocument: "after" });
               if (!linked) return false;
             }
             await ensureUserData(userDB);

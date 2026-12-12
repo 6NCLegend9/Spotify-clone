@@ -21,30 +21,30 @@ export const getResetPasswordTemplate = (
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reset Your Password</title>
     <style>
-        body { font-family: 'Poppins', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #060d1b; color: #ffffff; margin: 0; padding: 0; }
-        .container { max-width: 600px; margin: 40px auto; background-color: #0b1629; border-radius: 14px; overflow: hidden; box-shadow: 0 0 28px rgba(9,97,146, 0.16); border: 1px solid rgba(255,255,255,0.1); }
-        .header { background-color: #101f36; padding: 25px 30px; text-align: center; border-bottom: 2px solid #096192; }
-        .logo { font-size: 28px; font-weight: 800; color: #096192; letter-spacing: 1px; margin: 0; }
+        body { font-family: 'Poppins', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #071328; color: #ffffff; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 40px auto; background-color: #0C1C38; border-radius: 14px; overflow: hidden; box-shadow: 0 0 28px rgba(14,115,133, 0.16); border: 1px solid rgba(255,255,255,0.1); }
+        .header { background-color: #122749; padding: 25px 30px; text-align: center; border-bottom: 2px solid #0E7385; }
+        .logo { font-size: 28px; font-weight: 800; color: #0E7385; letter-spacing: 1px; margin: 0; }
         .content { padding: 35px 40px; text-align: left; }
         h2 { margin-top: 0; color: #ffffff; font-size: 22px; font-weight: 600; font-family: 'Poppins', sans-serif;}
         p { color: #9aa8b5; line-height: 1.6; font-size: 14px; margin-bottom: 25px; }
         .btn-container { text-align: center; margin: 35px 0; }
-        .btn { display: inline-block; background-color: #096192; color: #ffffff !important; padding: 12px 24px; font-size: 14px; font-weight: bold; text-decoration: none; border-radius: 50px; transition: opacity 0.3s; margin: 10px auto; min-width: 200px; }
+        .btn { display: inline-block; background-color: #0E7385; color: #ffffff !important; padding: 12px 24px; font-size: 14px; font-weight: bold; text-decoration: none; border-radius: 50px; transition: opacity 0.3s; margin: 10px auto; min-width: 200px; }
         .btn:hover { opacity: 0.9; }
-        .footer { background-color: #030814; padding: 20px 30px; text-align: center; font-size: 13px; color: #c9d4de; }
-        .link-text { word-break: break-all; color: #1171ba; font-size: 12px; margin-top: 15px; }
+        .footer { background-color: #040A18; padding: 20px 30px; text-align: center; font-size: 13px; color: #c9d4de; }
+        .link-text { word-break: break-all; color: #178EA2; font-size: 12px; margin-top: 15px; }
     </style>
 </head>
 <body>
     <div class="container">
         <img src="${safeLightPillarUrl}" alt="" role="presentation" width="600" height="156" style="display: block; width: 100%; max-width: 600px; height: auto; border: 0; line-height: 100%; outline: none; text-decoration: none;">
         <div class="header">
-            <img src="${safeLogoUrl}" alt="HayKasa Logo" width="40" height="40" style="vertical-align: middle; margin-right: 10px; border-radius: 8px;">
-            <span class="logo" style="vertical-align: middle;">HayKasa</span>
+            <img src="${safeLogoUrl}" alt="HeyKasa Logo" width="40" height="40" style="vertical-align: middle; margin-right: 10px; border-radius: 8px;">
+            <span class="logo" style="vertical-align: middle;">HeyKasa</span>
         </div>
         <div class="content">
             <h2>Reset Your Password</h2>
-            <p>We received a request to reset the password for your HayKasa account. If you made this request, please click the button below to choose a new password.</p>
+            <p>We received a request to reset the password for your HeyKasa account. If you made this request, please click the button below to choose a new password.</p>
             
             <div class="btn-container">
                 <a href="${safeUrl}" class="btn">Reset Password</a>
@@ -56,7 +56,7 @@ export const getResetPasswordTemplate = (
             <p class="link-text">${safeUrl}</p>
         </div>
         <div class="footer">
-             &copy; 2026 HayKasa. All rights reserved.
+             &copy; 2026 HeyKasa. All rights reserved.
         </div>
     </div>
 </body>

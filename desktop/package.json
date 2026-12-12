@@ -3,8 +3,8 @@
   "version": "1.1.0",
   "license": "MIT",
   "private": true,
-  "description": "Secure Windows desktop shell for HayKasa",
-  "author": "HayKasa",
+  "description": "Secure Windows desktop shell for HeyKasa",
+  "author": "HeyKasa",
   "type": "module",
   "main": "src/main.mjs",
   "scripts": {
@@ -17,18 +17,33 @@
     "electron-updater": "6.8.9"
   },
   "devDependencies": {
-    "electron": "44.4.1",
-    "electron-builder": "26.15.3"
+    "electron": "44.12.1",
+    "electron-builder": "26.15.3",
+    "temp": "file:scripts/build-deps/squirrel-temp"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "minimatch": "11.0.10"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.10"
+    },
+    "@electron/asar": "4.3.4",
+    "tar": "8.1.3",
+    "electron-winstaller": {
+      "temp": "$temp"
+    },
+    "cross-spawn": "7.1.2"
   },
   "build": {
     "appId": "com.heykasa.desktop",
-    "productName": "HayKasa",
-    "artifactName": "HayKasa-Setup-${version}-${arch}.${ext}",
+    "productName": "HeyKasa",
+    "artifactName": "HeyKasa-Setup-${version}-${arch}.${ext}",
     "asar": true,
     "electronUpdaterCompatibility": ">=2.16",
     "protocols": [
       {
-        "name": "HayKasa",
+        "name": "HeyKasa",
         "schemes": [
           "heykasa"
         ]
@@ -72,14 +87,15 @@
       "allowToChangeInstallationDirectory": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "HayKasa",
+      "shortcutName": "HeyKasa",
+      "uninstallDisplayName": "HeyKasa",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false
     },
     "publish": [
       {
         "provider": "generic",
-        "url": "https://haykasa.vercel.app/api/desktop/update/stable"
+        "url": "https://heykasa.vercel.app/api/desktop/update/stable"
       }
     ],
     "electronFuses": {

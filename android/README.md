@@ -1,12 +1,63 @@
-# HayKasa Android
+# HeyKasa Android
 
-Android 6.0+ app containing the production mobile interface and a native Media3 audio service. The website supplies accounts, playlists, search, and the authenticated media resolver. The Android service owns successfully resolved source audio, audio focus, headphone disconnection, media notifications and lock-screen play/pause/seek. The bridge only accepts messages from the main frame of `https://haykasa.vercel.app`, and the service accepts only that origin's signed `/v1/assets/<id>` source URLs. Cookies and signed source URLs are not logged or written to app preferences. Android backs up neither app data nor sessions.
+## QA APK updates
+
+CI debug APKs need a stable, private QA signing key for in-place replacement.
+Configure the repository secret `HAYKASA_ANDROID_QA_KEYSTORE_BASE64` and the
+password and alias secrets used by the Android CI workflow. The key signs only
+`app.haykasa.android.debug`; it must never be used for release or Play bundles.
+Version 1.0.5-debug (code 6) starts the stable signing series. Earlier CI debug
+APKs used changing runner keys and cannot be replaced in place; uninstall an
+earlier debug APK once before installing the first QA-signed build. Later QA-signed
+CI builds can replace it without clearing app data when their version code is not lower.
+
+For a private, non-debuggable sideload updater check, install the QA-signed
+`qaRelease` versionCode 10
+baseline. On the computer connected to the phone, run
+`adb reverse tcp:8765 tcp:8765` and
+`ANDROID_HOME=<SDK path> node docs/qa/android/serve-qa-update.mjs <versionCode 11 qaRelease APK path>`.
+The server binds
+only to computer loopback. Tap **QA update** in the debug app and approve the
+Android installer prompt. The updater checks the manifest digest, higher version,
+exact `.debug` package, and installed signing certificate before prompting.
+Play installs use Play Core. Non-Play installs show Check update and validate
+the production manifest, downloaded APK checksum, package, newer version and
+signer before opening Android's PackageInstaller consent screen. `qaRelease`
+instead uses the private loopback feed. The QA signer must never be used for
+the production release. The old production Settings download was signed with
+an ephemeral CI debug key; its private key is not available in the repository.
+It cannot be claimed as a data-preserving upgrade to the new signing series.
+The `sideloadRelease` variant carries the installer permission and regular
+HTTPS feed; the Play `release` variant omits that permission and uses Play Core.
+Publishing a regular update requires the same private sideload signing key
+for every version and a verified APK on the Settings manifest. The current
+production download has not been replaced.
+
+The private website-channel rehearsal uses `websiteQaRelease` (the regular
+`app.haykasa.android` package, non-debuggable) and a different durable signing
+key from Play and debug QA. Configure Actions secrets
+`HAYKASA_ANDROID_WEBSITE_KEYSTORE_BASE64`,
+`HAYKASA_ANDROID_WEBSITE_KEYSTORE_PASSWORD`,
+`HAYKASA_ANDROID_WEBSITE_KEY_ALIAS` (`haykasa-website`), and
+`HAYKASA_ANDROID_WEBSITE_KEY_PASSWORD`. The CI artifact is private and must
+not be published as the production download. On the test computer, run
+`adb reverse tcp:8766 tcp:8766` and
+`ANDROID_HOME=<SDK path> node docs/qa/android/serve-website-qa-update.mjs <higher websiteQaRelease APK>`.
+The test server binds to loopback, serves the website manifest/download paths
+over HTTPS, and uses a test-only certificate trusted only by websiteQaRelease.
+Its certificate and key under `docs/qa/android/tls/` are not production
+credentials. The production `sideloadRelease` variant uses normal platform
+HTTPS trust and the public website origin.
+Remove
+the ADB reverse mapping and stop the server after the test.
+
+Android 6.0+ app containing the production mobile interface and a native Media3 audio service. The website supplies accounts, playlists, search, and the authenticated media resolver. The Android service owns successfully resolved source audio, audio focus, headphone disconnection, media notifications and lock-screen play/pause/seek. The bridge only accepts messages from the main frame of `https://heykasa.vercel.app`, and the service accepts only that origin's signed `/v1/assets/<id>` source URLs. Cookies and signed source URLs are not logged or written to app preferences. Android backs up neither app data nor sessions.
 
 ## Background playback dependency
 
 An APK does not bypass embedded YouTube playback restrictions. Native playback requires the existing yt-dlp service to return a complete playable asset. Its Vercel activation flag `MEDIA_SERVICE_PLAYBACK_ENABLED=1` must only be enabled after a real extraction, asset download and decoding check succeeds from the intended host. Backend credentials, private Blob configuration and signed delivery must already be configured as described in `media-service/README.md` and `PRODUCTION.md`. No yt-dlp binaries or provider credentials are shipped in the APK.
 
-When source playback is unavailable, the existing embedded player remains a foreground fallback. That fallback does not promise background audio. Native playback is selected only in audio mode; video uses the existing player. Native EQ, normalization and mono processing are not implemented in this initial Media3 output; volume is supported. Multi-track continuation still uses the web queue and source resolver; reliable queue transitions with the WebView suspended, Android process recreation, network loss and OEM battery restrictions require on-device verification. This is an initial Android build, not a verified production release.
+When source playback is unavailable, the existing embedded player remains a foreground fallback. That fallback does not promise background audio. Native playback is selected only in audio mode; video uses the existing player. The native PCM path supports EQ, mono and opt-in normalization when measured source loudness is available, with peak limiting. Eligible signed-in queues use a native Media3 timeline with source prefetch and URL renewal; other queues continue through the web player. Queue transitions with the WebView suspended, Android process recreation, network loss and OEM battery restrictions still require on-device verification. This is not a verified production release.
 
 The first native release loads the live website. **The web bridge integration in this PR must reach production before the installed app can use Media3.** Existing browser playback continues unchanged when the native bridge is absent. Website fixes arrive with normal production deployments; changes to Java/native dependencies require another APK.
 
@@ -48,6 +99,8 @@ For a signed upload bundle:
 
 For local signing, set `HAYKASA_ANDROID_KEYSTORE_PATH` to a readable private keystore outside the repository, set `HAYKASA_ANDROID_KEYSTORE_PASSWORD`, `HAYKASA_ANDROID_KEY_ALIAS` and `HAYKASA_ANDROID_KEY_PASSWORD`, then set `HAYKASA_ANDROID_REQUIRE_SIGNING=1` before `npm run android:bundle`. Do not place secret values in committed shell scripts, Gradle files, logs or command-line arguments. Unset signing variables when returning to unsigned/debug development; a partially configured signing environment is intentionally rejected.
 
+For an in-place Play upgrade check, install an older production release from the internal testing track on a physical phone. With that phone selected in `adb`, run `node docs/qa/android/play-upgrade-check.mjs capture /private/path/baseline.json` from the repository root. Publish a newer `versionCode` to the same track, update through Google Play without uninstalling, then run `node docs/qa/android/play-upgrade-check.mjs verify /private/path/baseline.json NEW_VERSION_CODE`. The verifier requires Android to report Play as both installer and initiating package, the same phone and first-install time, and a newer update time. It fails closed if the phone cannot report this provenance. Keep the baseline outside the repository. This device check supplements the visible Play update consent, restart and post-upgrade account/playback checks.
+
 The workflow prepares an upload bundle; it does **not** create a Play developer account, upload to Google Play, publish a listing, or enable automatic native updates by itself. No Play Store download link should appear until an approved listing exists. The existing public debug-preview download is unchanged. Play delivery also does not remove the yt-dlp/source-playback requirements above or override phone security policies for sideloaded APKs.
 
 ## Verification before distribution
@@ -79,7 +132,7 @@ Native cue changes release the prior asset and ignore stale preparation/renewal 
 
 Version 1.0.1 also prevents a startup fade from cancelling a manual Skip, permits the trusted WebView's asynchronous track playback, and stops repeated recovery attempts when YouTube rejects player verification. A renderer exit releases abandoned native players and offers a native Retry action that creates a new WebView. Route Back uses the web router when available so returning Home keeps the active playback document connected.
 
-Downloading the standard APK from a localhost website does not point the installed app at localhost: its trusted website and media origin remain `https://haykasa.vercel.app`. Both deployed web changes and the new APK are needed to exercise all these fixes. Native notification next/previous queue commands are not implemented; the in-app controls own queue navigation.
+Downloading the standard APK from a localhost website does not point the installed app at localhost: its trusted website and media origin remain `https://heykasa.vercel.app`. Both deployed web changes and the new APK are needed to exercise all these fixes. Eligible signed-in source queues support native notification Next/Previous; other queues still use the in-app controls.
 
 ## PR35 follow-up repairs
 
@@ -91,7 +144,7 @@ Submitting search text records the normalized query for authenticated, nonprivat
 
 ## Public preview download
 
-Settings places **Download for Android** beside the Windows desktop download. `/api/android/download` serves a canonical GitHub Release redirect to the standalone `HayKasa-Android.apk`; no GitHub account or ZIP extraction is needed. Samsung Auto Blocker can prevent sideloading, so the card includes installation guidance and a **Use web app** alternative.
+Settings places **Download for Android** beside the Windows desktop download. `/api/android/download` serves a canonical GitHub Release redirect to the standalone `HeyKasa-Android.apk`; no GitHub account or ZIP extraction is needed. Samsung Auto Blocker can prevent sideloading, so the card includes installation guidance and a **Use web app** alternative.
 
 After this workflow reaches `main`, each successful main Android build with passing APK/unit/lint and both Android 13/16 emulator jobs can publish an immutable `android-preview-<full-source-SHA>` prerelease. The publisher runs trusted main code, validates repository/run/source ancestry, exact jobs and SHA-bound artifact, archive/APK digests, APK signature and tag target. Existing APKs and tags are never overwritten. Manual dispatch requires an explicit successful main run ID. No signing keys belong in release assets or the repository.
 
@@ -101,7 +154,7 @@ Preview distribution is separate from installed-app updates. These APKs are debu
 
 ### Samsung: “Unknown app blocked”
 
-This dialog comes from Samsung Auto Blocker before HayKasa is installed. The downloadable preview is an APK from outside the Play Store or Galaxy Store. Auto Blocker can reject such installations even when an APK is correctly signed; changing the app's name or signature cannot override this phone policy. HayKasa has no published store listing in this repository's distribution configuration.
+This dialog comes from Samsung Auto Blocker before HeyKasa is installed. The downloadable preview is an APK from outside the Play Store or Galaxy Store. Auto Blocker can reject such installations even when an APK is correctly signed; changing the app's name or signature cannot override this phone policy. HeyKasa has no published store listing in this repository's distribution configuration.
 
 Choose **Use web app** in Settings to continue in the browser without installing an APK or changing installation controls. This uses existing browser playback support and does not enable embedded YouTube background playback.
 
@@ -109,16 +162,16 @@ If you choose to install the preview manually:
 
 1. Review **Settings → Security and privacy → Auto Blocker** on the phone. Samsung requires this setting to be off to install APKs outside approved stores.
 2. Under **Install unknown apps**, allow the browser or file manager used to open the downloaded APK. Menu names vary across Android versions.
-3. Open `HayKasa-Android.apk` in Downloads and follow Android's installation prompt.
+3. Open `HeyKasa-Android.apk` in Downloads and follow Android's installation prompt.
 4. Restore your previous installation permissions and Auto Blocker setting after installation.
 
-HayKasa cannot detect this dialog from the website, alter the phone's security settings, or guarantee installation on a restricted device. Store distribution requires a maintained release/upload key, a store developer account, and an approved listing. A Play Store or Galaxy Store download button must only be added after a real listing exists. The public preview can be older than the current source branch; these instructions do not replace its APK or add newer native fixes to it.
+HeyKasa cannot detect this dialog from the website, alter the phone's security settings, or guarantee installation on a restricted device. Store distribution requires a maintained release/upload key, a store developer account, and an approved listing. A Play Store or Galaxy Store download button must only be added after a real listing exists. The public preview can be older than the current source branch; these instructions do not replace its APK or add newer native fixes to it.
 
 ## Native screen layout and updates
 
 Version 1.0.2 (version code 3) sizes the WebView inside a native safe-area container. The status bar, camera cutout, navigation buttons and keyboard reduce the actual CSS viewport; they no longer overlap fixed top controls or bottom tabs. Both the main interface and native connection/retry screen use this container. Rotating a native phone retains its bottom navigation and compact player even when WebView reports a fine pointer. Desktop and tablet layouts retain their existing workspace. Portrait/landscape navigation targets and combined cutout/keyboard inset checks run with the Android instrumentation suite.
 
-For a nondebug build installed through Google Play, the native app checks for available updates when it enters the foreground. An eligible flexible update opens Google's consent flow and downloads through Play. Once downloaded, HayKasa offers **Restart** or **Later**; installation/restart only follows the user's Restart choice. Play unavailability or an update-check failure leaves the current app usable. The same version is not repeatedly prompted during one process session.
+For a nondebug build installed through Google Play, the native app checks for available updates when it enters the foreground. An eligible flexible update opens Google's consent flow and downloads through Play. Once downloaded, HeyKasa offers **Restart** or **Later**; installation/restart only follows the user's Restart choice. Play unavailability or an update-check failure leaves the current app usable. The same version is not repeatedly prompted during one process session.
 
 This needs an actual Play listing/test track, an eligible signed build installed from Play, and a newer version code published to that user's track. The repository prepares the bundle but does not create a developer account, upload to Play or approve a listing. Verify the real flow using two consecutive internal-test releases before production rollout. Existing debug/sideloaded previews skip Play update checks; merging this PR cannot replace their installed APK or signing key. Website deployments continue to supply web interface changes when loaded, while native changes require a new installed app version.
 

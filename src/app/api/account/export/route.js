@@ -4,6 +4,7 @@ import UserData from "@/models/UserData";
 import Playlist from "@/models/Playlist";
 import Genre from "@/models/Genre";
 import Tag from "@/models/Tag";
+import SongRequest from "@/models/SongRequest";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
 import { retainedListeningEvents } from "@/utils/listeningInsights.mjs";
@@ -25,11 +26,12 @@ export async function GET(request) {
       return apiError("RATE_LIMITED", { retryAfter: rateLimit.retryAfter });
     }
 
-    const [userData, playlists, personalGenres, personalTags] = await Promise.all([
+    const [userData, playlists, personalGenres, personalTags, songRequests] = await Promise.all([
       user.userData ? UserData.findById(user.userData).lean() : Promise.resolve(null),
       Playlist.find({ user: user._id }).lean(),
       Genre.find({ scope: "personal", ownerId: user._id }).select("displayName parentId category createdAt updatedAt").lean(),
       Tag.find({ scope: "personal", ownerId: user._id }).select("displayName category createdAt updatedAt").lean(),
+      SongRequest.find({ user: user._id }).select("query status songId createdAt -_id").lean(),
     ]);
 
     const exportPayload = {
@@ -54,6 +56,8 @@ export async function GET(request) {
             snoozedTracks: userData.snoozedTracks,
             snoozedUntil: userData.snoozedUntil,
             listeningEvents: retainedListeningEvents(userData.listeningEvents),
+            yearStats: userData.yearStats || [],
+            friends: (userData.friends || []).map(String),
             searches: userData.searches,
             genres: userData.genres,
             tags: userData.tags,
@@ -70,15 +74,18 @@ export async function GET(request) {
             updatedAt: userData.updatedAt,
           }
         : null,
+      songRequests: songRequests || [],
       playlists: (playlists || []).map((playlist) => ({
         id: playlist._id,
         name: playlist.name,
+        description: playlist.description,
         songs: playlist.songs,
         songAddedAt: playlist.songAddedAt,
         visibility: playlist.visibility,
         category: playlist.category,
         subgenre: playlist.subgenre,
         pinned: playlist.pinned,
+        folder: playlist.folder || "",
         smartShuffle: playlist.smartShuffle,
         coverImage: playlist.coverImage,
         createdAt: playlist.createdAt,
@@ -92,7 +99,7 @@ export async function GET(request) {
       status: 200,
       headers: {
         "Content-Type": "application/json",
-        "Content-Disposition": 'attachment; filename="haykasa-account-data.json"',
+        "Content-Disposition": 'attachment; filename="heykasa-account-data.json"',
         "Cache-Control": "no-store",
       },
     });

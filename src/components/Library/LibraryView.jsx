@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ContextMenuTarget from "@/components/ContextMenuTarget";
 import PlaylistItemMenu from "@/components/PlaylistItemMenu";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
+  ArrowLeft as FiArrowLeft,
   ChevronDown as FiChevronDown,
+  Folder as FiFolder,
   LayoutGrid as FiGrid,
   Heart as FiHeart,
   List as FiList,
@@ -36,9 +38,10 @@ import {
 import { PLAYLIST_CATEGORIES } from "@/utils/playlistThemes";
 import { toUserError } from "@/utils/userError";
 import { readNavCache, writeNavCache } from "@/utils/navCache";
-import { accountOwner } from "@/utils/accountCache.mjs";
+import useAccountScope from "@/hooks/useAccountScope";
 import useLibraryPresentation from "@/hooks/useLibraryPresentation";
-import { LIBRARY_SORTS, sortLibraryItems } from "@/utils/libraryPresentation.mjs";
+import { LIBRARY_SORTS, groupLibraryFolders, libraryFolderNames, sortLibraryItems } from "@/utils/libraryPresentation.mjs";
+import { PLAYLISTS_CHANGED_EVENT, applyPlaylistChange, isCurrentPlaylistEvent } from "@/utils/playlistEvents.mjs";
 
 const SORT_OPTIONS = LIBRARY_SORTS;
 
@@ -59,7 +62,7 @@ function ownerDetails(playlist, currentUserId) {
   const ownedByUser = ownerId?.toString() === currentUserId;
   return {
     ownedByUser,
-    creator: ownedByUser ? "You" : playlist.user?.userName || "HayKasa listener",
+    creator: ownedByUser ? "You" : playlist.user?.userName || "HeyKasa listener",
   };
 }
 
@@ -67,7 +70,7 @@ function CollectionBadges({ item }) {
   return (
     <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2 text-[10px] font-semibold uppercase text-gray-300">
       {item.pinned && (
-        <span className="inline-flex items-center gap-1"><BsPinAngleFill size="1em" fill="currentColor" className="text-[#096192]" /> Pinned</span>
+        <span className="inline-flex items-center gap-1"><BsPinAngleFill size="1em" fill="currentColor" className="text-[#3CC8D8]" /> Pinned</span>
       )}
       {item.smartShuffle && (
         <span className="inline-flex items-center gap-1"><FiZap size="1em" className="text-[var(--accent)]" /> Shuffle + Discovery</span>
@@ -80,9 +83,16 @@ function CollectionBadges({ item }) {
 }
 
 function CollectionCover({ item }) {
+  if (item.type === "folder") {
+    return (
+      <div className="grid aspect-square w-full place-items-center bg-[var(--navy-raised)]">
+        <FiFolder size="1em" aria-hidden="true" className="h-14 w-14 text-[#3CC8D8]" />
+      </div>
+    );
+  }
   if (item.type === "liked") {
     return (
-      <div className="grid aspect-square w-full place-items-center bg-gradient-to-br from-[#1399c6] via-[#096192] to-[#1171ba]">
+      <div className="grid aspect-square w-full place-items-center bg-gradient-to-br from-[#2FB9CB] via-[#0E7385] to-[#178EA2]">
         <FiHeart size="1em" className="h-16 w-16 fill-white text-white" />
       </div>
     );
@@ -90,7 +100,16 @@ function CollectionCover({ item }) {
   return <PlaylistCover playlist={item} />;
 }
 
-function GridItem({ item }) {
+function GridItem({ item, folders, onOpenFolder }) {
+  if (item.type === "folder") {
+    return (
+      <button type="button" onClick={() => onOpenFolder(item.folder)} className="library-tile group block min-w-0 text-left">
+        <div className="overflow-hidden rounded-[4px] shadow-xl"><CollectionCover item={item} /></div>
+        <h2 className="home-shelf-title mt-3">{item.title}</h2>
+        <p className="home-shelf-subtitle">{item.meta}</p>
+      </button>
+    );
+  }
   return (
     <ContextMenuTarget className="library-tile group relative min-w-0">
       <Link href={item.href} className="block focus-visible:outline-none">
@@ -101,7 +120,7 @@ function GridItem({ item }) {
         <p className="home-shelf-subtitle">{item.meta}</p>
         <p className="mt-1 truncate text-xs text-gray-500">{item.updatedLabel}</p>
         {item.category && item.type === "playlist" ? (
-          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#096192]">{item.category}{item.subgenre ? ` · ${item.subgenre}` : ""}</p>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#3CC8D8]">{item.category}{item.subgenre ? ` · ${item.subgenre}` : ""}</p>
         ) : null}
         <CollectionBadges item={item} />
       </Link>
@@ -110,12 +129,23 @@ function GridItem({ item }) {
           <LikePlaylistButton playlist={item} className="bg-black/50 backdrop-blur" />
         </div>
       ) : null}
-      {item.type === "playlist" && <PlaylistItemMenu playlist={item} className="absolute bottom-2 right-2 bg-black/60" />}
+      {item.type === "playlist" && <PlaylistItemMenu playlist={item} folders={folders} className="absolute bottom-2 right-2 bg-black/60" />}
     </ContextMenuTarget>
   );
 }
 
-function ListItem({ item }) {
+function ListItem({ item, folders, onOpenFolder }) {
+  if (item.type === "folder") {
+    return (
+      <button type="button" onClick={() => onOpenFolder(item.folder)} className="grid min-h-[76px] w-full grid-cols-[56px_minmax(0,1fr)] items-center gap-3 rounded-md px-2 py-2 text-left transition duration-200 ease-out hover:bg-white/[0.07] sm:grid-cols-[64px_minmax(0,1fr)]">
+        <div className="overflow-hidden rounded-[4px]"><CollectionCover item={item} /></div>
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-semibold text-white sm:text-base">{item.title}</h2>
+          <p className="mt-1 truncate text-xs text-gray-400">{item.meta}</p>
+        </div>
+      </button>
+    );
+  }
   return (
     <ContextMenuTarget className="group grid min-h-[76px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 rounded-md px-2 py-2 transition duration-200 ease-out hover:bg-white/[0.07] sm:grid-cols-[64px_minmax(0,1fr)_minmax(150px,0.6fr)_auto]">
       <Link href={item.href} className="contents">
@@ -126,7 +156,7 @@ function ListItem({ item }) {
         </div>
         <p className="hidden truncate text-xs text-gray-400 sm:block">{item.updatedLabel}</p>
       </Link>
-      {item.type === "playlist" ? <div className="flex"><LikePlaylistButton playlist={item} /><PlaylistItemMenu playlist={item} /></div> : <CollectionBadges item={item} />}
+      {item.type === "playlist" ? <div className="flex"><LikePlaylistButton playlist={item} /><PlaylistItemMenu playlist={item} folders={folders} /></div> : <CollectionBadges item={item} />}
     </ContextMenuTarget>
   );
 }
@@ -136,7 +166,7 @@ function GuestLibrary({ playlists, loading, error, onRetry }) {
     <>
       <section className="glass-panel mt-2 flex flex-col gap-5 rounded-2xl px-5 py-7 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="flex min-w-0 items-start gap-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#096192]"><FiLock size="1em" /></span>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#3CC8D8]"><FiLock size="1em" /></span>
           <div>
             <h2 className="text-xl font-bold text-white">Keep every favorite within reach</h2>
             <p className="mt-2 max-w-xl text-sm text-gray-300">Save your favorite tracks in one place. Log in or create a free account.</p>
@@ -150,7 +180,7 @@ function GuestLibrary({ playlists, loading, error, onRetry }) {
 
       <section className="mt-10" aria-labelledby="featured-public-playlists">
         <div className="mb-5">
-          <p className="text-xs font-semibold uppercase text-[#096192]">Public playlists</p>
+          <p className="text-xs font-semibold uppercase text-[#3CC8D8]">Public playlists</p>
           <h2 id="featured-public-playlists" className="mt-2 text-2xl font-bold text-white">Featured for everyone</h2>
         </div>
         {loading && <CardGridSkeleton count={5} />}
@@ -180,17 +210,19 @@ function GuestLibrary({ playlists, loading, error, onRetry }) {
 }
 
 export default function LibraryView() {
-  const { data: session, status } = useSession();
-  const owner = accountOwner(session, status);
-  return <AccountLibraryView key={owner || status} session={session} status={status} owner={owner} />;
+  const { data: session } = useSession();
+  const scope = useAccountScope();
+  return <AccountLibraryView key={scope.key} session={session} scope={scope} />;
 }
 
-function AccountLibraryView({ session, status, owner }) {
-  const cacheKey = `${LIBRARY_CACHE_KEY}:${owner}`;
-  const cached = owner ? readNavCache(cacheKey) : null;
+function AccountLibraryView({ session, scope }) {
+  const { status, owner } = scope;
+  const cacheKey = `${LIBRARY_CACHE_KEY}:${scope.key}`;
+  const cached = owner && scope.isCurrentView() && (status !== "authenticated" || scope.isCurrent()) ? readNavCache(cacheKey) : null;
   const [filter, setFilter] = useState("all");
   const { view, sort, setView, setSort } = useLibraryPresentation(owner);
   const [query, setQuery] = useState("");
+  const [openFolder, setOpenFolder] = useState("");
   const [favourites, setFavourites] = useState(() => cached?.favourites ?? null);
   const [playlists, setPlaylists] = useState(() => cached?.playlists ?? []);
   const [publicPlaylists, setPublicPlaylists] = useState(() => cached?.publicPlaylists ?? []);
@@ -199,21 +231,38 @@ function AccountLibraryView({ session, status, owner }) {
   const [error, setError] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const requestGeneration = useRef(0);
 
   useEffect(() => {
     const onPlaylistsChanged = (event) => {
-      if (event.detail?.owner && event.detail.owner !== owner) return;
-      const created = event.detail?.playlist;
-      if (created?._id) setPlaylists((current) => [created, ...current.filter((item) => item._id !== created._id)]);
+      if (!isCurrentPlaylistEvent(event, scope)) return;
+      requestGeneration.current += 1;
+      if (event.detail?.playlist?._id || event.detail?.deletedId) {
+        setPlaylists((current) => {
+          if (!scope.isCurrent()) return current;
+          const next = applyPlaylistChange(current, event.detail, owner);
+          if (favourites) writeNavCache(cacheKey, { favourites, playlists: next, publicPlaylists: [], covers });
+          return next;
+        });
+        setError(null);
+      }
       setRefreshKey((value) => value + 1);
     };
-    window.addEventListener("heykasa:playlists-changed", onPlaylistsChanged);
-    return () => window.removeEventListener("heykasa:playlists-changed", onPlaylistsChanged);
-  }, [owner]);
+    window.addEventListener(PLAYLISTS_CHANGED_EVENT, onPlaylistsChanged);
+    return () => window.removeEventListener(PLAYLISTS_CHANGED_EVENT, onPlaylistsChanged);
+  }, [scope, owner, cacheKey, favourites, covers]);
 
   useEffect(() => {
-    if (!owner) return;
+    if (!owner || status === "loading" || !scope.isCurrentView()) return;
+    if (status === "authenticated" && !scope.isCurrent()) {
+      setError(toUserError({ code: "UNAUTHORIZED" }));
+      setLoading(false);
+      return;
+    }
     let active = true;
+    const request = ++requestGeneration.current;
+    const current = () => active && request === requestGeneration.current
+      && (status === "authenticated" ? scope.isCurrent() : scope.isCurrentView());
 
     const loadLibrary = async () => {
       if (!readNavCache(cacheKey)) setLoading(true);
@@ -221,7 +270,7 @@ function AccountLibraryView({ session, status, owner }) {
       try {
         if (status === "unauthenticated") {
           const publicData = await getPublicLibrary();
-          if (active) {
+          if (current()) {
             const nextPublic = Array.isArray(publicData?.sections?.featuredPlaylists)
               ? publicData.sections.featuredPlaylists.filter(
                 (playlist) => playlist && typeof playlist === "object" && playlist.id,
@@ -242,6 +291,7 @@ function AccountLibraryView({ session, status, owner }) {
           getFavouriteLibrary(),
           getUserPlaylists(),
         ]);
+        if (!current()) return;
         if (!playlistData?.success) throw playlistData;
         const nextPlaylists = Array.isArray(playlistData.data?.playlists)
           ? playlistData.data.playlists.filter(
@@ -255,7 +305,7 @@ function AccountLibraryView({ session, status, owner }) {
         } catch {
           // Covers are optional; keep the loaded collections usable.
         }
-        if (active) {
+        if (current()) {
           const nextCovers = Object.fromEntries(coverTracks.map((track) => [track.id, track.thumbnail]));
           setFavourites(favouriteData);
           setPlaylists(nextPlaylists);
@@ -268,7 +318,7 @@ function AccountLibraryView({ session, status, owner }) {
           });
         }
       } catch (loadError) {
-        if (active) {
+        if (current()) {
           const normalized = toUserError(loadError);
           setError(normalized.code === "UNAUTHORIZED"
             ? normalized
@@ -278,7 +328,7 @@ function AccountLibraryView({ session, status, owner }) {
             }));
         }
       } finally {
-        if (active) setLoading(false);
+        if (current()) setLoading(false);
       }
     };
 
@@ -286,7 +336,7 @@ function AccountLibraryView({ session, status, owner }) {
     return () => {
       active = false;
     };
-  }, [status, refreshKey, owner, cacheKey]);
+  }, [refreshKey, scope, status, owner, cacheKey]);
 
   const items = useMemo(() => {
     if (status !== "authenticated" || !favourites) return [];
@@ -309,6 +359,7 @@ function AccountLibraryView({ session, status, owner }) {
     const playlistItems = playlists.map((playlist) => {
       const { ownedByUser, creator } = ownerDetails(playlist, currentUserId);
       const songIds = validYouTubeIds(playlist.songs);
+      const songCount = Array.isArray(playlist.items) ? playlist.items.length : songIds.length;
       return {
         ...playlist,
         id: playlist._id,
@@ -318,7 +369,7 @@ function AccountLibraryView({ session, status, owner }) {
         creator,
         ownedByUser,
         collaborative: (playlist.collaborators?.length || 0) > 0,
-        meta: `${ownedByUser ? "By You" : `By ${creator}`} • ${songIds.length.toLocaleString()} ${songIds.length === 1 ? "song" : "songs"}`,
+        meta: `${ownedByUser ? "By You" : `By ${creator}`} • ${songCount.toLocaleString()} ${songCount === 1 ? "song" : "songs"}`,
         updatedLabel: relativeDate(playlist.updatedAt),
         cover: playlist.coverImage || covers[songIds[0]],
       };
@@ -331,8 +382,14 @@ function AccountLibraryView({ session, status, owner }) {
       return true;
     });
     const list = ["all", "playlists", "by-you", "liked"].includes(filter) ? [likedItem, ...visible] : visible;
-    return sortLibraryItems(list.filter((item) => `${item.title} ${item.creator}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), sort);
-  }, [covers, favourites, filter, playlists, session?.user?.id, sort, status, query]);
+    const matches = list.filter((item) => `${item.title} ${item.creator}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+    return sortLibraryItems(query.trim() ? matches : groupLibraryFolders(matches, openFolder), sort);
+  }, [covers, favourites, filter, playlists, session?.user?.id, sort, status, query, openFolder]);
+  const folderNames = useMemo(() => libraryFolderNames(playlists), [playlists]);
+  // Leave a folder once its last playlist has moved out.
+  useEffect(() => {
+    if (openFolder && !folderNames.includes(openFolder)) setOpenFolder("");
+  }, [folderNames, openFolder]);
 
   return (
     <main className="page text-white">
@@ -375,7 +432,7 @@ function AccountLibraryView({ session, status, owner }) {
                 <select
                   value={PLAYLIST_CATEGORIES.includes(filter) ? filter : ""}
                   onChange={(event) => setFilter(event.target.value || "playlists")}
-                  className="min-h-11 appearance-none rounded-full border border-white/10 bg-[#101f36] py-0 pl-3 pr-9 text-xs font-semibold text-white outline-none focus:border-[#096192]"
+                  className="min-h-11 appearance-none rounded-full border border-white/10 bg-[#122749] py-0 pl-3 pr-9 text-xs font-semibold text-white outline-none focus:border-[#0E7385]"
                 >
                   <option value="">All types</option>
                   {PLAYLIST_CATEGORIES.map((item) => (
@@ -390,7 +447,7 @@ function AccountLibraryView({ session, status, owner }) {
               </div>
               <label className="relative flex items-center">
                 <span className="sr-only">Sort library</span>
-                <select value={sort} onChange={(event) => setSort(event.target.value)} className="min-h-11 appearance-none rounded-md border border-white/10 bg-[#101f36] py-0 pl-3 pr-9 text-xs font-semibold text-white outline-none focus:border-[#096192]">
+                <select value={sort} onChange={(event) => setSort(event.target.value)} className="min-h-11 appearance-none rounded-md border border-white/10 bg-[#122749] py-0 pl-3 pr-9 text-xs font-semibold text-white outline-none focus:border-[#0E7385]">
                   {SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
                 <FiChevronDown size="1em" className="pointer-events-none absolute right-3 text-gray-400" />
@@ -398,6 +455,12 @@ function AccountLibraryView({ session, status, owner }) {
             </div>
           </section>
 
+          {openFolder && !query.trim() && (
+            <div className="mt-6 flex items-center gap-3">
+              <button type="button" onClick={() => setOpenFolder("")} aria-label="Back to Your Library" title="Back to Your Library" className="icon-btn h-11 w-11"><FiArrowLeft size="1em" /></button>
+              <h2 className="flex min-w-0 items-center gap-2 text-xl font-bold"><FiFolder size="1em" aria-hidden="true" className="shrink-0 text-[#3CC8D8]" /><span className="truncate">{openFolder}</span></h2>
+            </div>
+          )}
           {loading && items.length === 0 && <div className="mt-6"><CardGridSkeleton /></div>}
           {!loading && error && (
             <div className="mt-8">
@@ -422,12 +485,12 @@ function AccountLibraryView({ session, status, owner }) {
           )}
           {!loading && !error && view === "grid" && (
             <section className="collection-grid mt-6" aria-label="Library collections">
-              {items.map((item) => <GridItem key={item.id} item={item} />)}
+              {items.map((item) => <GridItem key={item.id} item={item} folders={folderNames} onOpenFolder={setOpenFolder} />)}
             </section>
           )}
           {!loading && !error && view === "list" && (
             <section className="mt-6 space-y-1" aria-label="Library collections">
-              {items.map((item) => <ListItem key={item.id} item={item} />)}
+              {items.map((item) => <ListItem key={item.id} item={item} folders={folderNames} onOpenFolder={setOpenFolder} />)}
             </section>
           )}
         </>

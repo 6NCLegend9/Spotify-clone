@@ -75,7 +75,7 @@ export async function PUT(request) {
     const userData = await UserData.findByIdAndUpdate(
       accountData._id,
       { $set: { language } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).select("language").lean();
     if (!userData) {
       return apiError("NOT_FOUND", { message: "User profile not found." });

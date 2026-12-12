@@ -1,23 +1,27 @@
 {
   "id": "/",
-  "name": "HayKasa - Free Music Streaming & Playlists",
-  "short_name": "HayKasa",
-  "description": "Stream and download English songs for free on HayKasa. Build playlists, follow artists, and discover new releases in high quality.",
+  "name": "HeyKasa - Free Music Streaming & Playlists",
+  "short_name": "HeyKasa",
+  "description": "Stream and download English songs for free on HeyKasa. Build playlists, follow artists, and discover new releases in high quality.",
   "lang": "en",
   "dir": "ltr",
-  "theme_color": "#060d1b",
-  "background_color": "#060d1b",
+  "theme_color": "#071328",
+  "background_color": "#071328",
   "display": "standalone",
   "orientation": "any",
   "scope": "/",
   "start_url": "/?utm_source=pwa",
-  "categories": ["music", "entertainment", "lifestyle"],
+  "categories": [
+    "music",
+    "entertainment",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "/icon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icon-256x256.png",
@@ -35,7 +39,13 @@
       "src": "/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [

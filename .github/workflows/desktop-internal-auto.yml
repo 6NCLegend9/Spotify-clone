@@ -1,0 +1,48 @@
+name: Desktop Internal Auto Release
+
+# Until a Windows code-signing certificate is configured, every push to main
+# also publishes an unsigned internal build so the website download always
+# offers the newest desktop app. Signed stable releases are unaffected.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: desktop-internal-auto
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Start unsigned internal release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Dispatch Desktop Release (internal channel)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$(node -p "require('./desktop/package.json').version.split('-')[0]")"
+          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "desktop/package.json version is not semantic: $base" >&2
+            exit 1
+          fi
+          # Start above the hand-published test builds (up to internal.9003): the app never
+          # installs a lower version, so a small run number would look like a downgrade.
+          version="${base}-internal.$((GITHUB_RUN_NUMBER + 10000))"
+          echo "Publishing unsigned internal desktop build $version from $GITHUB_SHA"
+          gh workflow run desktop-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f channel=internal -f version="$version" -f minimum_version=1.0.0
+          {
+            echo "### Unsigned desktop build requested"
+            echo "- Version: \`$version\`"
+            echo "- Source: \`$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"

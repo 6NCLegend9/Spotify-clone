@@ -36,8 +36,8 @@ jobs:
           node-version: 22.x
       - name: Install desktop dependencies
         run: npm ci --no-audit --no-fund
-      - name: Audit runtime dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit shipped runtime and build dependencies
+        run: npm audit --include=dev --audit-level=high
       - name: Stamp preview version and build channel
         shell: pwsh
         run: |
@@ -49,7 +49,7 @@ jobs:
         with:
           name: haykasa-desktop-preview-${{ github.sha }}
           path: |
-            desktop/dist/HayKasa-Setup-*-x64.exe
+            desktop/dist/HeyKasa-Setup-*-x64.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
           if-no-files-found: error

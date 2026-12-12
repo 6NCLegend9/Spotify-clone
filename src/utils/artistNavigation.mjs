@@ -1,12 +1,15 @@
 import { cleanArtist, cleanTitle } from "./text.js";
 import { normalizeRadioArtist } from "./radioSeed.mjs";
 
-const CHANNEL_ID_PATTERN = /^UC[A-Za-z0-9_-]{20,24}$/;
+// An artist is a YouTube channel ID, or a MusicBrainz artist ID (MBID) when the song catalog is on.
+export const ARTIST_ID_PATTERN = /^(?:UC[A-Za-z0-9_-]{20,24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const MBID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const FEATURE_MARKER = /\s*\b(?:feat(?:uring)?|ft)\.?\s+/i;
 const MEDIA_SEGMENT = /^(?:official\s+(?:music\s+)?(?:video|audio)|music\s+video|lyrics?|audio|visuali[sz]er)\b/i;
 
 export function musicReleaseHref(albumId) {
-  return typeof albumId === "string" && /^MPR[A-Za-z0-9_-]{3,125}$/.test(albumId)
+  // YouTube Music release IDs, or MusicBrainz release IDs from the song catalog.
+  return typeof albumId === "string" && /^(?:MPR[A-Za-z0-9_-]{3,125}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(albumId)
     ? `/album/${encodeURIComponent(albumId)}`
     : "";
 }
@@ -14,7 +17,7 @@ export function musicReleaseHref(albumId) {
 export function artistPageHref(channelId, name) {
   const id = typeof channelId === "string" ? channelId.trim() : "";
   const artist = cleanTitle(name).slice(0, 120);
-  if (CHANNEL_ID_PATTERN.test(id)) {
+  if (ARTIST_ID_PATTERN.test(id)) {
     return `/artist/${encodeURIComponent(id)}${artist ? `?name=${encodeURIComponent(artist)}` : ""}`;
   }
   return artist ? `/artist?name=${encodeURIComponent(artist)}` : "";
@@ -26,7 +29,7 @@ export function normalizeArtistCredits(value) {
     const name = cleanArtist(typeof artist === "string" ? artist : artist?.name || artist?.title).slice(0, 120);
     if (!name) continue;
     const id = typeof artist?.channelId === "string" ? artist.channelId.trim() : typeof artist?.id === "string" ? artist.id.trim() : "";
-    const credit = { name, ...(CHANNEL_ID_PATTERN.test(id) ? { channelId: id } : {}) };
+    const credit = { name, ...(ARTIST_ID_PATTERN.test(id) ? { channelId: id } : {}) };
     const existing = credits.find(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase());
     if (existing) {
       if (!existing.channelId && credit.channelId) existing.channelId = credit.channelId;
@@ -43,7 +46,7 @@ export function trackArtistCredits(track = {}) {
     ...(Array.isArray(track.primaryArtists) ? track.primaryArtists : []),
   ];
   const individual = explicit.flatMap(artist => {
-    if (typeof artist === "object" && CHANNEL_ID_PATTERN.test(artist?.channelId || artist?.id || "")) return [artist];
+    if (typeof artist === "object" && ARTIST_ID_PATTERN.test(artist?.channelId || artist?.id || "")) return [artist];
     const name = cleanArtist(typeof artist === "string" ? artist : artist?.name || artist?.title);
     const names = name.split(/\s*,\s*/).filter(Boolean);
     return names.length > 1 ? names.map(name => ({ name })) : [artist];
@@ -65,7 +68,7 @@ export function trackArtistCredits(track = {}) {
     credits = normalizeArtistCredits(names);
   }
   const channelKey = normalizeRadioArtist(track.channelTitle || track.channel);
-  return credits.map(credit => !credit.channelId && channelKey && normalizeRadioArtist(credit.name) === channelKey && CHANNEL_ID_PATTERN.test(track.channelId)
+  return credits.map(credit => !credit.channelId && channelKey && normalizeRadioArtist(credit.name) === channelKey && ARTIST_ID_PATTERN.test(track.channelId)
     ? { ...credit, channelId: track.channelId }
     : credit);
 }
@@ -73,7 +76,7 @@ export function trackArtistCredits(track = {}) {
 export function artistChannelChoices(results, name) {
   const choices = [];
   for (const item of Array.isArray(results) ? results : []) {
-    if (!CHANNEL_ID_PATTERN.test(item?.id) || !cleanTitle(item?.title) || choices.some(choice => choice.id === item.id)) continue;
+    if (!ARTIST_ID_PATTERN.test(item?.id) || !cleanTitle(item?.title) || choices.some(choice => choice.id === item.id)) continue;
     choices.push({ id: item.id, title: cleanTitle(item.title), thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : "" });
   }
   const exact = choices.filter(item => normalizeRadioArtist(item.title) === normalizeRadioArtist(name));
@@ -87,6 +90,22 @@ function artistIdentity(value) {
     .replace(/\s+/g, "");
 }
 
+// Search often returns one artist three times: "Drake", "Drake - Topic" and "DrakeVEVO".
+// Keep one card per artist, preferring the plain channel, then VEVO, then Topic.
+export function withoutDuplicateArtistChannels(results) {
+  const rank = (item) => /[-–—]\s*Topic\s*$/i.test(item?.title || "") ? 1 : /vevo$/i.test(item?.title || "") ? 2 : 3;
+  const best = new Map();
+  for (const item of Array.isArray(results) ? results : []) {
+    // YouTube has one artist under several channels (Topic, VEVO); MusicBrainz ids are already one per
+    // artist, and two artists may share a name.
+    const key = MBID_PATTERN.test(item?.id || "") ? item.id : artistIdentity(item?.title || "") || item?.id;
+    const current = best.get(key);
+    if (!current || rank(item) > rank(current)) best.set(key, item);
+  }
+  const kept = new Set(best.values());
+  return (Array.isArray(results) ? results : []).filter((item) => kept.has(item));
+}
+
 export function preferredArtistChannel(results, name) {
   const choices = artistChannelChoices(results, "");
   const identity = artistIdentity(name);
@@ -98,4 +117,13 @@ export function preferredArtistChannel(results, name) {
     return rank(b) - rank(a);
   });
   return matches[0] || null;
+}
+
+// A song belongs to an artist when a credit links to their channel, or, for a credit with no
+// channel (re-uploads and fan videos only name the artist in the title), when the name matches.
+export function trackIsByArtist(track, artistId, artistName = "") {
+  const name = normalizeRadioArtist(artistName);
+  return trackArtistCredits(track).some(credit => credit.channelId
+    ? credit.channelId === artistId
+    : Boolean(name) && normalizeRadioArtist(credit.name) === name);
 }

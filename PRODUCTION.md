@@ -8,13 +8,13 @@
 - [ ] Keep `.env.local` local and out of source control. Configure production
   values in Vercel Project Settings instead.
 - [ ] Set `NEXT_PUBLIC_APP_URL` and `NEXTAUTH_URL` to the exact canonical HTTPS
-  production origin: `https://haykasa.vercel.app`.
+  production origin: `https://heykasa.vercel.app`.
 - [ ] Generate unique, high-entropy values for `JWT_SECRET` (or
   `NEXTAUTH_SECRET`) and `RATE_LIMIT_SECRET`.
 
 ## Authentication origin contract
 
-- Production has one authenticated origin: `https://haykasa.vercel.app`.
+- Production has one authenticated origin: `https://heykasa.vercel.app`.
   Configure every old Vercel deployment alias to redirect browser navigation to
   that host. The application also redirects the known legacy alias, but Vercel
   domain configuration remains the first line of defense.
@@ -110,7 +110,7 @@
 - [ ] Test signup verification and password reset delivery. Reset links expire
   after 15 minutes. Verify a reset also rejects a previously issued session.
 - [ ] Confirm verification and reset links start with
-  `https://haykasa.vercel.app` and contain only a random one-time token. Opening
+  `https://heykasa.vercel.app` and contain only a random one-time token. Opening
   a verification link must not change the account until the user presses
   **Verify email**; mail scanners and prefetchers may perform GET requests.
 - [ ] There is no email-provider allow-list. “Accept all emails” means ordinary

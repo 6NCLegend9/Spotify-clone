@@ -36,6 +36,8 @@ function radioArtistField(track) {
   const values = [
     track?.radioSeedArtist,
     track?.primaryArtists,
+    // Catalog credits [{name}]: the first credited artist, not the joined "A, B" channel.
+    Array.isArray(track?.artists) ? track.artists : null,
     track?.artist,
     track?.author_name,
     track?.author,

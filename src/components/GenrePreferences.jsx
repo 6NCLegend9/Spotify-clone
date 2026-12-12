@@ -20,17 +20,18 @@ import AuthMessage from "@/components/AuthMessage";
 import { normalizeGenreName } from "@/utils/genreTaxonomy";
 import { requestJson } from "@/services/http";
 import { userErrorDetails } from "@/utils/userError";
+import useAccountScope from "@/hooks/useAccountScope";
 
 const MAX_SELECTED_GENRES = 12;
 const MAX_PERSONAL_GENRES = 40;
 const SAVED_STATUS_DURATION = 2200;
 
 const CATEGORY_TONES = [
-  "from-[#096192]/25 via-[#1399c6]/10 to-transparent",
-  "from-[#1171ba]/25 via-[#24aae2]/10 to-transparent",
-  "from-[#1399c6]/25 via-[#1171ba]/10 to-transparent",
-  "from-[#24aae2]/25 via-[#1399c6]/10 to-transparent",
-  "from-[#0e8c7f]/25 via-[#1171ba]/10 to-transparent",
+  "from-[#0E7385]/25 via-[#2FB9CB]/10 to-transparent",
+  "from-[#178EA2]/25 via-[#3CC8D8]/10 to-transparent",
+  "from-[#2FB9CB]/25 via-[#178EA2]/10 to-transparent",
+  "from-[#3CC8D8]/25 via-[#2FB9CB]/10 to-transparent",
+  "from-[#0e8c7f]/25 via-[#178EA2]/10 to-transparent",
 ];
 
 function genreKey(value) {
@@ -88,7 +89,7 @@ function GenreChoice({ item, selected, parentName, onToggle, disabled = false })
       disabled={disabled}
       className={`group flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition duration-200 ease-out active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
         selected
-          ? "border-[#096192]/70 bg-[#096192]/10 text-white shadow-[0_0_16px_rgba(9,97,146,0.08)]"
+          ? "border-[#0E7385]/70 bg-[#0E7385]/10 text-white shadow-[0_0_16px_rgba(14,115,133,0.08)]"
           : "border-white/10 bg-white/[0.035] text-white hover:border-white/25 hover:bg-white/[0.06]"
       }`}
     >
@@ -102,8 +103,8 @@ function GenreChoice({ item, selected, parentName, onToggle, disabled = false })
         aria-hidden="true"
         className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs transition ${
           selected
-            ? "border-[#096192] bg-[#096192] text-[#030814]"
-            : "border-white/15 text-white/70 group-hover:border-[#096192]/60 group-hover:text-[#096192]"
+            ? "border-[#0E7385] bg-[#0E7385] text-[#040A18]"
+            : "border-white/15 text-white/70 group-hover:border-[#0E7385]/60 group-hover:text-[#3CC8D8]"
         }`}
       >
         {selected ? <FiCheck size="1em" aria-hidden="true" /> : <FiPlus size="1em" aria-hidden="true" />}
@@ -119,7 +120,7 @@ function CategoryCard({ item, index, selected, onBrowse, onToggle }) {
   return (
     <article
       className={`relative overflow-hidden rounded-xl border bg-gradient-to-br ${toneForGenre(item, index)} bg-[#091522] transition duration-200 ease-out hover:border-white/25 ${
-        selected ? "border-[#096192]/55" : "border-white/10"
+        selected ? "border-[#0E7385]/55" : "border-white/10"
       }`}
     >
       <div className="flex items-start gap-2 px-3 py-2.5">
@@ -147,8 +148,8 @@ function CategoryCard({ item, index, selected, onBrowse, onToggle }) {
           onClick={() => onToggle(item)}
           className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs transition ${
             selected
-              ? "border-[#096192] bg-[#096192] text-[#030814]"
-              : "border-white/20 bg-black/20 text-white hover:border-[#096192] hover:text-[#096192]"
+              ? "border-[#0E7385] bg-[#0E7385] text-[#040A18]"
+              : "border-white/20 bg-black/20 text-white hover:border-[#0E7385] hover:text-[#3CC8D8]"
           }`}
         >
           {selected ? <FiCheck size="1em" aria-hidden="true" /> : <FiPlus size="1em" aria-hidden="true" />}
@@ -245,7 +246,7 @@ function CustomGenreDialog({
         aria-modal="true"
         aria-labelledby="custom-genre-title"
         aria-describedby="custom-genre-description"
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] border border-white/10 bg-[#0b1629] p-5 shadow-2xl sm:max-w-lg sm:rounded-[24px] sm:p-7"
+        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-[28px] border border-white/10 bg-[#0C1C38] p-5 shadow-2xl sm:max-w-lg sm:rounded-[24px] sm:p-7"
       >
         <div className="mx-auto mb-5 h-1 w-12 rounded-full bg-white/20 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4">
@@ -344,16 +345,22 @@ function CustomGenreDialog({
   );
 }
 
-let genrePrefsCache = null;
+export default function GenrePreferences() {
+  const scope = useAccountScope();
+  return <AccountGenrePreferences key={scope.key} scope={scope} />;
+}
 
-export default function GenrePreferences({ status }) {
-  const [selectedGenres, setSelectedGenres] = useState(() => genrePrefsCache?.selected ?? []);
-  const [catalog, setCatalog] = useState(() => genrePrefsCache?.catalog ?? []);
-  const [genreTree, setGenreTree] = useState(() => genrePrefsCache?.tree ?? []);
-  const [personalGenres, setPersonalGenres] = useState(() => genrePrefsCache?.personal ?? []);
+function AccountGenrePreferences({ scope }) {
+  const { status } = scope;
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const [selectedGenres, setSelectedGenres] = useState([]);
+  const [catalog, setCatalog] = useState([]);
+  const [genreTree, setGenreTree] = useState([]);
+  const [personalGenres, setPersonalGenres] = useState([]);
   const [query, setQuery] = useState("");
   const [activeCategoryId, setActiveCategoryId] = useState(null);
-  const [initialLoading, setInitialLoading] = useState(status === "authenticated" && !genrePrefsCache);
+  const [initialLoading, setInitialLoading] = useState(status === "authenticated");
   const [loadError, setLoadError] = useState("");
   const [interactionError, setInteractionError] = useState("");
   const [saveState, setSaveState] = useState("idle");
@@ -368,12 +375,15 @@ export default function GenrePreferences({ status }) {
   const [deletingId, setDeletingId] = useState(null);
 
   const mountedRef = useRef(true);
+  const mutationControllerRef = useRef(null);
+  if (!mutationControllerRef.current) mutationControllerRef.current = new AbortController();
   const selectedRef = useRef([]);
   const persistedRef = useRef([]);
   const failedSelectionRef = useRef(null);
   const saveLoopRef = useRef(false);
   const savedTimerRef = useRef(null);
   const customOpenerRef = useRef(null);
+  const isCurrent = useCallback(() => mountedRef.current && scopeRef.current.isCurrent(), []);
 
   const roots = useMemo(() => {
     if (genreTree.length > 0) return genreTree;
@@ -428,31 +438,34 @@ export default function GenrePreferences({ status }) {
   );
 
   const announceSaved = useCallback(() => {
-    if (!mountedRef.current) return;
+    if (!isCurrent()) return;
     if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
     setSaveState("saved");
     savedTimerRef.current = window.setTimeout(() => {
-      if (mountedRef.current) setSaveState("idle");
+      if (isCurrent()) setSaveState("idle");
     }, SAVED_STATUS_DURATION);
-  }, []);
+  }, [isCurrent]);
 
   useEffect(() => {
     mountedRef.current = true;
+    if (mutationControllerRef.current.signal.aborted) mutationControllerRef.current = new AbortController();
     return () => {
       mountedRef.current = false;
+      mutationControllerRef.current.abort();
       if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
     if (status !== "authenticated") {
-      genrePrefsCache = null;
       setInitialLoading(false);
       return undefined;
     }
 
     let cancelled = false;
-    if (!genrePrefsCache) setInitialLoading(true);
+    if (!isCurrent()) return undefined;
+    setInitialLoading(true);
+    const controller = new AbortController();
     setLoadError("");
     setInteractionError("");
 
@@ -460,16 +473,19 @@ export default function GenrePreferences({ status }) {
       try {
         const [settingsData, catalogData] = await Promise.all([
           requestJson("/api/settings", {
+            signal: controller.signal,
             fallbackMessage: "Your saved music taste could not be loaded.",
           }),
           requestJson("/api/genres", {
+            signal: controller.signal,
+            useCache: false,
             fallbackMessage: "Genre options are unavailable right now.",
           }),
         ]);
         if (!Array.isArray(settingsData?.genres) || !Array.isArray(catalogData?.genres)) {
           throw new Error("Genre preferences did not return usable data.");
         }
-        if (cancelled) return;
+        if (cancelled || !isCurrent()) return;
 
         const loadedSelection = Array.isArray(settingsData?.genres) ? settingsData.genres : [];
         const loadedCatalog = Array.isArray(catalogData?.genres) ? catalogData.genres : [];
@@ -481,41 +497,37 @@ export default function GenrePreferences({ status }) {
         setGenreTree(Array.isArray(catalogData?.tree) ? catalogData.tree : []);
         setPersonalGenres(Array.isArray(catalogData?.personalGenres) ? catalogData.personalGenres : []);
         setSaveState("idle");
-        genrePrefsCache = {
-          selected: loadedSelection,
-          catalog: loadedCatalog,
-          tree: Array.isArray(catalogData?.tree) ? catalogData.tree : [],
-          personal: Array.isArray(catalogData?.personalGenres) ? catalogData.personalGenres : [],
-        };
       } catch (error) {
-        if (!cancelled) {
+        if (!cancelled && isCurrent()) {
           setLoadError(safeErrorMessage(error, "Genre options are unavailable right now."));
         }
       } finally {
-        if (!cancelled) setInitialLoading(false);
+        if (!cancelled && isCurrent()) setInitialLoading(false);
       }
     };
 
     loadGenres();
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [loadAttempt, status]);
+  }, [loadAttempt, status, isCurrent]);
 
   const persistLatestSelection = useCallback(async () => {
-    if (saveLoopRef.current || status !== "authenticated") return;
+    if (saveLoopRef.current || !isCurrent()) return;
     saveLoopRef.current = true;
     let failed = false;
 
-    if (mountedRef.current) setSaveState("saving");
+    if (isCurrent()) setSaveState("saving");
 
     while (
-      mountedRef.current
+      isCurrent()
       && !sameGenreList(persistedRef.current, selectedRef.current)
     ) {
       const snapshot = [...selectedRef.current];
       try {
         const data = await requestJson("/api/recommendations", {
+          signal: mutationControllerRef.current.signal,
           method: "POST",
           body: { genres: snapshot },
           fallbackMessage: "Your music taste could not be saved.",
@@ -523,20 +535,22 @@ export default function GenrePreferences({ status }) {
         if (!Array.isArray(data?.profile?.genres)) {
           throw new Error("Genre preferences did not return usable data.");
         }
+        if (!isCurrent()) return;
         const canonicalSelection = data.profile.genres;
 
         persistedRef.current = canonicalSelection;
         failedSelectionRef.current = null;
         if (sameGenreList(selectedRef.current, snapshot)) {
           selectedRef.current = canonicalSelection;
-          if (mountedRef.current) setSelectedGenres(canonicalSelection);
+          if (isCurrent()) setSelectedGenres(canonicalSelection);
         }
-        if (mountedRef.current) setInteractionError("");
+        if (isCurrent()) setInteractionError("");
       } catch (error) {
+        if (!isCurrent()) return;
         failedSelectionRef.current = snapshot;
         const rollback = [...persistedRef.current];
         selectedRef.current = rollback;
-        if (mountedRef.current) {
+        if (isCurrent()) {
           setSelectedGenres(rollback);
           setInteractionError(safeErrorMessage(error, "Your music taste could not be saved."));
           setSaveState("error");
@@ -547,17 +561,18 @@ export default function GenrePreferences({ status }) {
     }
 
     saveLoopRef.current = false;
-    if (!failed && mountedRef.current) announceSaved();
-  }, [announceSaved, status]);
+    if (!failed && isCurrent()) announceSaved();
+  }, [announceSaved, isCurrent]);
 
   const updateSelection = useCallback((nextSelection) => {
+    if (!isCurrent()) return;
     selectedRef.current = nextSelection;
     failedSelectionRef.current = null;
     setSelectedGenres(nextSelection);
     setInteractionError("");
     setSaveState("saving");
     void persistLatestSelection();
-  }, [persistLatestSelection]);
+  }, [persistLatestSelection, isCurrent]);
 
   const toggleGenre = useCallback((item) => {
     const current = selectedRef.current;
@@ -581,6 +596,7 @@ export default function GenrePreferences({ status }) {
   }, [toggleGenre]);
 
   const retrySave = useCallback(() => {
+    if (!isCurrent()) return;
     const failedSelection = failedSelectionRef.current;
     if (!failedSelection) return;
     selectedRef.current = failedSelection;
@@ -588,11 +604,11 @@ export default function GenrePreferences({ status }) {
     setInteractionError("");
     setSaveState("saving");
     void persistLatestSelection();
-  }, [persistLatestSelection]);
+  }, [persistLatestSelection, isCurrent]);
 
   const restoreCustomOpener = useCallback(() => {
-    window.requestAnimationFrame(() => customOpenerRef.current?.focus?.());
-  }, []);
+    window.requestAnimationFrame(() => { if (isCurrent()) customOpenerRef.current?.focus?.(); });
+  }, [isCurrent]);
 
   const openCustomDialog = useCallback((prefill = "") => {
     customOpenerRef.current = document.activeElement;
@@ -611,6 +627,7 @@ export default function GenrePreferences({ status }) {
 
   const handleCreateCustomGenre = async (event) => {
     event.preventDefault();
+    if (!isCurrent()) return;
     const name = customName.trim().replace(/\s+/g, " ");
     if (name.length < 2 || name.length > 80) {
       setCustomError("Use a name between 2 and 80 characters.");
@@ -621,6 +638,7 @@ export default function GenrePreferences({ status }) {
     setCustomError("");
     try {
       const data = await requestJson("/api/genres", {
+        signal: mutationControllerRef.current.signal,
         method: "POST",
         body: {
           name,
@@ -630,6 +648,7 @@ export default function GenrePreferences({ status }) {
       });
       if (!data?.genre) throw new Error("That genre could not be created.");
 
+      if (!isCurrent()) return;
       const genre = data.genre;
       setCatalog((current) => (
         current.some((item) => item.id === genre.id) ? current : [...current, genre]
@@ -656,13 +675,15 @@ export default function GenrePreferences({ status }) {
         toast.success(data.created ? "Custom genre created and selected." : "Genre added to your picks.");
       }
     } catch (error) {
+      if (!isCurrent()) return;
       setCustomError(safeErrorMessage(error, "That genre could not be created."));
     } finally {
-      setCustomLoading(false);
+      if (isCurrent()) setCustomLoading(false);
     }
   };
 
   const handleDeletePersonalGenre = async (genre) => {
+    if (!isCurrent()) return;
     if (saveState === "saving") {
       setInteractionError("Wait for your current changes to finish saving before deleting a custom genre.");
       return;
@@ -672,11 +693,13 @@ export default function GenrePreferences({ status }) {
     setInteractionError("");
     try {
       const data = await requestJson(`/api/genres?id=${encodeURIComponent(genre.id)}`, {
+        signal: mutationControllerRef.current.signal,
         method: "DELETE",
         fallbackMessage: "That custom genre could not be deleted.",
       });
       if (data?.success !== true) throw new Error("Genre deletion did not complete.");
 
+      if (!isCurrent()) return;
       const removedIds = new Set([genre.id]);
       let foundDescendant = true;
       while (foundDescendant) {
@@ -702,9 +725,10 @@ export default function GenrePreferences({ status }) {
       announceSaved();
       toast.success("Custom genre deleted.");
     } catch (error) {
+      if (!isCurrent()) return;
       setInteractionError(safeErrorMessage(error, "That custom genre could not be deleted."));
     } finally {
-      setDeletingId(null);
+      if (isCurrent()) setDeletingId(null);
     }
   };
 
@@ -713,24 +737,24 @@ export default function GenrePreferences({ status }) {
   const saveStatus = {
     idle: { icon: null, text: "Changes save automatically", className: "text-[#748493]" },
     saving: { icon: <FiLoader size="1em" className="animate-spin" aria-hidden="true" />, text: "Saving", className: "text-[#9aa8b5]" },
-    saved: { icon: <FiCheck size="1em" aria-hidden="true" />, text: "Saved", className: "text-[#096192]" },
+    saved: { icon: <FiCheck size="1em" aria-hidden="true" />, text: "Saved", className: "text-[#3CC8D8]" },
     error: { icon: <FiAlertCircle size="1em" aria-hidden="true" />, text: "Not saved", className: "text-amber-300" },
   }[saveState];
 
   return (
     <section
       aria-labelledby="music-taste-title"
-      className="mb-8 overflow-hidden rounded-[22px] border border-white/10 bg-[#0b1629]/75 shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
+      className="mb-8 overflow-hidden rounded-[22px] border border-white/10 bg-[#0C1C38]/75 shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
     >
       <div className="relative overflow-hidden border-b border-white/10 p-5 sm:p-7">
         <div
-          className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[#096192]/10 blur-3xl"
+          className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[#0E7385]/10 blur-3xl"
           aria-hidden="true"
         />
         <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
           <div className="flex items-start gap-4">
             <span
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#096192]/25 bg-[#096192]/10 text-[#096192]"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-[#0E7385]/25 bg-[#0E7385]/10 text-[#3CC8D8]"
               aria-hidden="true"
             >
               <FiHeadphones size="1em" className="h-5 w-5" />
@@ -748,7 +772,7 @@ export default function GenrePreferences({ status }) {
           {status === "authenticated" ? (
             <div className="flex shrink-0 items-center justify-between gap-5 rounded-2xl border border-white/10 bg-black/15 px-4 py-3 sm:block sm:text-right">
               <p className="text-sm font-semibold text-white" aria-live="polite">
-                <span className="text-[#096192]">{selectedCount}</span> / {MAX_SELECTED_GENRES} selected
+                <span className="text-[#3CC8D8]">{selectedCount}</span> / {MAX_SELECTED_GENRES} selected
               </p>
               <p
                 role="status"
@@ -798,7 +822,7 @@ export default function GenrePreferences({ status }) {
                   <p className="mt-0.5 text-[11px] text-[#748493]">Choose broad genres or get specific with subgenres.</p>
                 </div>
                 {selectedCount > 0 ? (
-                  <span className="shrink-0 text-[11px] font-semibold text-[#096192]">{selectedCount} saved</span>
+                  <span className="shrink-0 text-[11px] font-semibold text-[#3CC8D8]">{selectedCount} saved</span>
                 ) : null}
               </div>
               {selectedItems.length > 0 ? (
@@ -810,11 +834,11 @@ export default function GenrePreferences({ status }) {
                         key={`${item.id}-${name}`}
                         type="button"
                         onClick={() => toggleGenre(item)}
-                        className="group inline-flex items-center gap-1.5 rounded-full border border-[#096192]/50 bg-[#096192]/10 px-3 py-2 text-xs font-medium text-[#dbeafe] transition hover:border-[#096192] hover:bg-[#096192]/15"
+                        className="group inline-flex items-center gap-1.5 rounded-full border border-[#0E7385]/50 bg-[#0E7385]/10 px-3 py-2 text-xs font-medium text-[#dbeafe] transition hover:border-[#0E7385] hover:bg-[#0E7385]/15"
                         aria-label={`Remove ${name} from your picks`}
                       >
                         {name}
-                        <FiX size="1em" className="text-[#096192]" aria-hidden="true" />
+                        <FiX size="1em" className="text-[#3CC8D8]" aria-hidden="true" />
                       </button>
                     );
                   })}
@@ -1023,7 +1047,7 @@ export default function GenrePreferences({ status }) {
                               className="min-w-0 flex-1 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.04]"
                             >
                               <span className="block truncate text-sm font-semibold text-white">{name}</span>
-                              <span className={`mt-1 block text-[11px] ${selected ? "text-[#096192]" : "text-[#748493]"}`}>
+                              <span className={`mt-1 block text-[11px] ${selected ? "text-[#3CC8D8]" : "text-[#748493]"}`}>
                                 {selected ? "In your picks" : "Tap to add"}
                               </span>
                             </button>

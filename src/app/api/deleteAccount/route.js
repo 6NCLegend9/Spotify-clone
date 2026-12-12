@@ -5,6 +5,7 @@ import UserData from "@/models/UserData";
 import Playlist from "@/models/Playlist";
 import Genre from "@/models/Genre";
 import Tag from "@/models/Tag";
+import SongRequest from "@/models/SongRequest";
 import { ApiRouteError, apiError, apiSuccess, handleApiError, readRequestJson } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
 import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
@@ -20,7 +21,10 @@ export async function POST(request) {
       return apiError("UNAUTHORIZED");
     }
     const body = await readRequestJson(request);
-    if (body.confirm !== "DELETE") return apiError("VALIDATION_ERROR", { message: "Confirm account deletion." });
+    // Both the typed word and the "this is permanent" box must arrive together.
+    if (body.confirm !== "DELETE" || body.acknowledged !== true) {
+      return apiError("VALIDATION_ERROR", { message: "Confirm that you understand deletion is permanent, then type DELETE." });
+    }
     const userEmail = user.email;
 
     const rateLimit = await isRateLimited(`delete-account:${userEmail}`, {
@@ -53,9 +57,11 @@ export async function POST(request) {
           { session },
         );
       }
+      await UserData.updateMany({ friends: user._id }, { $pull: { friends: user._id }, $inc: { __v: 1 } }, { session });
       await Playlist.deleteMany({ user: user._id }, { session });
       await Genre.deleteMany({ scope: "personal", ownerId: user._id }, { session });
       await Tag.deleteMany({ scope: "personal", ownerId: user._id }, { session });
+      await SongRequest.deleteMany({ user: user._id }, { session });
       if (current.userData) await UserData.deleteOne({ _id: current.userData }, { session });
       await User.deleteOne({ _id: user._id }, { session });
     });

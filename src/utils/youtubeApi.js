@@ -4,9 +4,11 @@ import { reportProvider } from "./providerRequestContext.mjs";
 import { cachedYoutubeRead } from "./providerCache.js";
 import { Innertube, Log, UniversalCache } from "youtubei.js";
 import { cleanTitle } from "./text.js";
-import { filterMusicPlaybackResults } from "./officialMusicSearch.mjs";
+import { musicRowsToSearchItems } from "./musicSearchRows.mjs";
+import { filterDiscoveryMusicResults } from "./officialMusicSearch.mjs";
 import { firstSuccessfulSearch } from "./youtubeSearchFallback.mjs";
 import { isYoutubeVideoId } from "./youtubeVideoId.mjs";
+import { normalizeYoutubeMix } from "./youtubeMix.mjs";
 import { videoIdsMentionedInText } from "./commentVideoIds.mjs";
 import { createMusicCatalogReader } from "./artistMusicCatalog.mjs";
 import {
@@ -81,12 +83,72 @@ function artistMusicReader() {
   return musicCatalogReader;
 }
 
+// Songs only, without the Data API: YouTube Music's song search. The plain keyless search
+// has no music filter, so a genre seed like "emo" or "house" returns skits and TV clips.
+function musicSearchRows(search, shelf) {
+  return search?.[shelf]?.contents || (search?.contents || []).flatMap((group) => group?.contents || []);
+}
+
+async function musicSongSearch(query, maxResults) {
+  const innertube = await getInnertube();
+  const search = await innertube.music.search(String(query || ""), { type: "song" });
+  return musicRowsToSearchItems(musicSearchRows(search, "songs"), maxResults);
+}
+
+export async function searchMusicSongs(query, maxResults = 32) {
+  return musicSongSearch(query, maxResults).catch(() => []);
+}
+
+// Genre playlists and artist mixes are the same for every user: one shared 15-minute copy
+// instead of one fetch per server instance. Empty results are not cached.
+async function sharedMusicItems(params, load) {
+  const result = await cachedYoutubeRead("search", params, {}, async () => ({ ok: true, status: 200, data: { items: await load() } }));
+  return result?.data?.items || [];
+}
+
+// A song search for a genre name only matches titles ("Hardcore Punk Jingle"). YouTube
+// Music's own playlists for the genre hold the songs people know it by. `pick` chooses
+// which playlist, so two shelves for one genre do not repeat each other.
+export async function searchMusicGenreSongs(genre, { pick = 0, maxResults = 40 } = {}) {
+  return sharedMusicItems({ q: String(genre || ""), musicShelf: "genre", pick: String(pick) }, async () => {
+    const innertube = await getInnertube();
+    const search = await innertube.music.search(String(genre || ""), { type: "playlist" });
+    const ids = musicSearchRows(search, "playlists").map((row) => row?.id).filter((id) => typeof id === "string" && id);
+    if (!ids.length) return [];
+    const playlist = await innertube.music.getPlaylist(ids[pick % Math.min(ids.length, 3)]);
+    return musicRowsToSearchItems(playlist?.items || playlist?.contents, maxResults);
+  }).catch(() => []);
+}
+
+// Songs by artists close to this one: YouTube's Mix seeded from the artist's top song.
+export async function searchMusicSimilarSongs(artist) {
+  return sharedMusicItems({ q: String(artist || ""), musicShelf: "similar" }, async () => {
+    const [seed] = await musicSongSearch(artist, 1);
+    if (!seed) return [];
+    return (await fetchYouTubeMix(seed.id.videoId)).map((track) => ({
+      id: { videoId: track.id },
+      snippet: { title: track.title, channelTitle: track.channel, description: "", publishedAt: "", thumbnails: { high: { url: track.thumbnail } } },
+      contentDetails: { duration: secondsToIso(track.duration) },
+    }));
+  }).catch(() => []);
+}
+
 export async function fetchYouTubeArtistSections(channelId) {
   return artistMusicReader().artist(channelId);
 }
 
 export async function fetchYouTubeMusicAlbum(albumId) {
   return artistMusicReader().album(albumId);
+}
+
+// YouTube's own Mix (playlist "RD<id>") for a video: similar songs by
+// related artists. Mixes seeded from an official music video are far better
+// than ones seeded from an auto-generated "- Topic" audio upload.
+export async function fetchYouTubeMix(videoId) {
+  if (!isYoutubeVideoId(videoId)) return [];
+  const youtube = await getInnertube();
+  const response = await youtube.actions.execute("/next", { videoId, playlistId: `RD${videoId}` });
+  return normalizeYoutubeMix(videoId, response?.data);
 }
 
 function textValue(value) {
@@ -283,7 +345,22 @@ function secondsToIso(totalSeconds) {
 // No-API-key duration lookup via Innertube. oEmbed does not expose duration,
 // so when the official Data API is throttled we ask YouTube's own player
 // endpoint for it. Bounded and defensive: returns 0 (unknown) on any failure.
-async function fetchVideoDurationSeconds(id) {
+// Without a Data API key (or once its daily quota is spent) the player lookup below is
+// refused on hosted servers, so read the length off YouTube's own search listing first:
+// searching for a video id, then for its title, returns that video with its duration.
+async function searchListingDurationSeconds(id, hint = "") {
+  for (const query of [id, hint].filter(Boolean)) {
+    const result = await searchViaInnerTubeHttp(query, "video", 20).catch(() => null);
+    const match = result?.data?.items?.find((item) => item?.id?.videoId === id);
+    const seconds = parseIsoDuration(match?.contentDetails?.duration);
+    if (seconds > 0) return seconds;
+  }
+  return 0;
+}
+
+async function fetchVideoDurationSeconds(id, hint = "") {
+  const listed = await searchListingDurationSeconds(id, hint);
+  if (listed > 0) return listed;
   try {
     const innertube = await getInnertube();
     const info = await Promise.race([
@@ -312,7 +389,7 @@ async function fetchOEmbedVideo(id) {
       return fallback;
     }
     const data = await response.json();
-    const durationSeconds = await fetchVideoDurationSeconds(id);
+    const durationSeconds = await fetchVideoDurationSeconds(id, [data.title, data.author_name].filter(Boolean).join(" "));
     const value = syntheticVideo(id, {
       title: data.title || "",
       channelTitle: data.author_name || "YouTube",
@@ -346,22 +423,6 @@ async function mapWithConcurrency(values, concurrency, mapper) {
 
 let officialApiCooldownUntil = 0;
 let officialQuotaWarned = false;
-const OFFICIAL_SEARCH_WINDOW_MS = 60_000;
-const OFFICIAL_SEARCH_MAX_PER_WINDOW = 15;
-let officialSearchWindowStart = 0;
-let officialSearchCount = 0;
-
-function allowOfficialSearch() {
-  const now = Date.now();
-  if (now - officialSearchWindowStart >= OFFICIAL_SEARCH_WINDOW_MS) {
-    officialSearchWindowStart = now;
-    officialSearchCount = 0;
-  }
-  if (officialSearchCount >= OFFICIAL_SEARCH_MAX_PER_WINDOW) return false;
-  officialSearchCount += 1;
-  return true;
-}
-
 function officialApiAvailable() {
   return Date.now() >= officialApiCooldownUntil && Boolean(youtubeApiKey());
 }
@@ -453,6 +514,8 @@ function mapLockupView(view, type) {
   const channel = cleanTitle(rows?.[0]?.metadataParts?.[0]?.text?.content || "", "YouTube");
   const image =
     view?.contentImage?.thumbnailViewModel?.image?.sources ||
+    // Playlists show a stack of covers; the front one is the playlist's picture.
+    view?.contentImage?.collectionThumbnailViewModel?.primaryThumbnail?.thumbnailViewModel?.image?.sources ||
     view?.contentImage?.image?.sources;
   const mapped = {
     snippet: {
@@ -579,10 +642,12 @@ export async function searchYouTubeChannels(query) {
   });
 }
 
-async function fetchFromOfficialApi(endpoint, params, fetchOptions) {
+// A search costs 100 quota units of a 10,000-unit day; a video lookup costs 1. The key is
+// spent on searches only when the user picked a sort, a length filter or a next page.
+async function fetchFromOfficialApi(endpoint, params, { officialSearch = false, ...fetchOptions } = {}) {
   const key = youtubeApiKey();
   if (!key || Date.now() < officialApiCooldownUntil) return null;
-  if (endpoint === "search" && !allowOfficialSearch()) return null;
+  if (endpoint === "search" && !officialSearch) return null;
 
   try {
     const query = new URLSearchParams();
@@ -861,7 +926,7 @@ export async function fetchYouTubeChannel(id, { name = "", maxResults = 50, page
     if (!page.ok) throw new ApiRouteError("SERVICE_UNAVAILABLE", { message: "More artist songs could not be loaded. Please try again." });
     return {
       artist: artist || { id, title: name || "Artist", description: "", thumbnail: "" },
-      tracks: await hydrateYoutubeCatalogTracks(filterMusicPlaybackResults(page.tracks, name)),
+      tracks: await hydrateYoutubeCatalogTracks(filterDiscoveryMusicResults(page.tracks, name)),
       nextPageToken: page.nextPageToken,
     };
   }
@@ -908,7 +973,7 @@ export async function fetchYouTubeChannel(id, { name = "", maxResults = 50, page
   extras.seedQuery = artist?.title || name;
   extras.genre = artist?.title || name;
 
-  const tracks = filterMusicPlaybackResults(mergeTracks([
+  const tracks = filterDiscoveryMusicResults(mergeTracks([
     mapSearchItemsToTracks(popular?.data?.items, extras),
     uploads.tracks,
     mapSearchItemsToTracks(audioSearch?.data?.items, extras),
@@ -948,7 +1013,7 @@ export async function fetchLatestChannelVideos(channelId, { name = "", maxResult
     order: "date",
     maxResults: String(maxResults),
   });
-  const officialTracks = filterMusicPlaybackResults(
+  const officialTracks = filterDiscoveryMusicResults(
     mapSearchItemsToTracks(official?.data?.items, extras),
     name,
   );
@@ -957,12 +1022,12 @@ export async function fetchLatestChannelVideos(channelId, { name = "", maxResult
   const uploadsId = uploadsPlaylistId(channelId);
   if (uploadsId) {
     const page = await fetchPlaylistPages(uploadsId, extras, maxResults);
-    const uploadTracks = filterMusicPlaybackResults(page.tracks, name);
+    const uploadTracks = filterDiscoveryMusicResults(page.tracks, name);
     if (uploadTracks.length) return uploadTracks.slice(0, maxResults);
   }
 
   const innertube = await channelFromInnertube(channelId, Math.max(maxResults, 8));
-  return filterMusicPlaybackResults(
+  return filterDiscoveryMusicResults(
     mapSearchItemsToTracks(innertube?.tracks, extras),
     name,
   ).slice(0, maxResults);
@@ -1006,7 +1071,7 @@ async function youtubeFetchUncached(endpoint, params, fetchOptions) {
   const started = performance.now();
   try {
     const { requireOfficial = false, ...requestOptions } = fetchOptions;
-    const officialResult = await fetchFromOfficialApi(endpoint, params, requestOptions);
+    const officialResult = await fetchFromOfficialApi(endpoint, params, { ...requestOptions, officialSearch: requireOfficial });
     if (officialResult) {
       if (endpoint === "search" && params.type === "video" && officialResult.ok) {
         return { ...officialResult, data: { ...officialResult.data, items: await hydrateSearchItems(officialResult.data?.items || []) }, source: "official" };
@@ -1021,6 +1086,15 @@ async function youtubeFetchUncached(endpoint, params, fetchOptions) {
     );
     if (endpoint === "search") {
       const type = params.type === "playlist" ? "playlist" : "video";
+      // Music-category searches are songs only (owner's rule): YouTube Music answers them,
+      // and they never fall through to the plain video search, which has no music filter.
+      if (type === "video" && params.videoCategoryId === "10") {
+        try {
+          return { ok: true, status: 200, source: "music", data: { items: params.publishedAfter ? [] : await musicSongSearch(params.q || "", maxResults) } };
+        } catch {
+          return { ok: false, status: 502, source: "music", data: null };
+        }
+      }
       return await firstSuccessfulSearch([
         () => searchViaInnerTubeHttp(params.q || "", type, maxResults),
         () => fetchFromInnertube(endpoint, params),
@@ -1196,7 +1270,7 @@ export async function fetchChannelAlsoPlayed(channelId, { name = "", seedIds = [
     }
     if (mentioned.length >= 8) break;
   }
-  return filterMusicPlaybackResults(await fetchYoutubeTracksByIds(mentioned), name);
+  return filterDiscoveryMusicResults(await fetchYoutubeTracksByIds(mentioned), name);
 }
 
 async function captionLinesFromTrack(track) {

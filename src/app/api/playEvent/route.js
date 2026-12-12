@@ -8,6 +8,7 @@ import { mutateDocument } from "@/utils/documentMutation.mjs";
 import { insightEvent, listeningSummary, retainedListeningEvents, MAX_INSIGHT_EVENTS } from "@/utils/listeningInsights.mjs";
 import { shouldRecordWeekPulse } from "@/utils/weekPulse.mjs";
 import { incrementWeekPulse } from "@/utils/weekPulseStore.mjs";
+import { addToYearStats } from "@/utils/yourYear.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -66,6 +67,7 @@ export async function POST(request) {
         const events = retainedListeningEvents(current.listeningEvents);
         if (!events.some((entry) => entry.eventId === observation.eventId)) {
           changes.listeningEvents = [...events, observation].slice(-MAX_INSIGHT_EVENTS);
+          changes.yearStats = addToYearStats(current.yearStats, observation);
           addedObservation = true;
         }
       }
@@ -98,7 +100,7 @@ export async function DELETE(request) {
   if (!isTrustedRequestOrigin(request)) return apiError("FORBIDDEN");
   try {
     const { userData } = await getAuthenticatedAccount(request);
-    await UserData.updateOne({ _id: userData._id }, { $set: { listeningEvents: [] }, $inc: { __v: 1 } });
+    await UserData.updateOne({ _id: userData._id }, { $set: { listeningEvents: [], yearStats: [] }, $inc: { __v: 1 } });
     return NextResponse.json({ success: true }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return handleApiError(error, "Clear listening insights"); }
 }

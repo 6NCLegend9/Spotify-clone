@@ -6,7 +6,7 @@ import {
 } from "./siteConfig.js";
 import { isYoutubeVideoId } from "./youtubeVideoId.mjs";
 
-export const LISTEN_ON_HEYKASA = "Listen on HayKasa";
+export const LISTEN_ON_HEYKASA = "Listen on HeyKasa";
 
 const YTIMG =
   /^https:\/\/i(?:[0-9]+)?\.ytimg\.com\/(?:vi(?:_webp)?|an)\/[A-Za-z0-9_-]{11}\//i;
@@ -85,5 +85,9 @@ export function playlistEmbedUrl(playlistId) {
 
 export function playlistEmbedSnippet(playlistId) {
   const src = playlistEmbedUrl(playlistId);
-  return `<iframe src="${src}" width="100%" height="360" style="border:0;border-radius:12px;overflow:hidden;background:#0b1629" loading="lazy" title="${SITE_NAME} playlist" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>`;
+  return `<iframe src="${src}" width="100%" height="360" style="border:0;border-radius:12px;overflow:hidden;background:#0C1C38" loading="lazy" title="${SITE_NAME} playlist" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>`;
+}
+
+export function songShareUrl(videoId) {
+  return `${SITE_URL}/song/${encodeURIComponent(String(videoId || ""))}`;
 }

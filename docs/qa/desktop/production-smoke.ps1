@@ -13,7 +13,7 @@ $exit = 1
 try {
     node docs/qa/desktop/production-smoke.cjs preflight
     if ($LASTEXITCODE -ne 0) { throw 'Public installer preflight failed.' }
-    $installer = Join-Path $scratch 'HayKasa-public-setup.exe'
+    $installer = Join-Path $scratch 'HeyKasa-public-setup.exe'
     $signature = Get-AuthenticodeSignature -FilePath $installer
     @{ status = "$($signature.Status)"; statusMessage = $signature.StatusMessage;
        signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { $null } } |
@@ -21,8 +21,8 @@ try {
     $setup = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$install") -PassThru
     if (-not $setup.WaitForExit(120000)) { $setup.Kill(); throw 'Silent installation exceeded two minutes.' }
     if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)." }
-    $executable = Join-Path $install 'HayKasa.exe'
-    if (-not (Test-Path $executable)) { throw 'The public installer did not create HayKasa.exe at the isolated installation path.' }
+    $executable = Join-Path $install 'HeyKasa.exe'
+    if (-not (Test-Path $executable)) { throw 'The public installer did not create HeyKasa.exe at the isolated installation path.' }
     $version = (Get-Item $executable).VersionInfo
     @{ productVersion = $version.ProductVersion; fileVersion = $version.FileVersion;
        executableSha256 = (Get-FileHash $executable -Algorithm SHA256).Hash.ToLowerInvariant() } |
@@ -50,7 +50,7 @@ try {
         ConvertTo-Json | Set-Content (Join-Path $output 'windows-error.json')
 } finally {
     Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $started; Level = @(1,2) } -ErrorAction SilentlyContinue |
-        Where-Object { $_.Message -match 'HayKasa|Electron' } | Select-Object TimeCreated, Id, ProviderName, Message |
+        Where-Object { $_.Message -match 'HeyKasa|Electron' } | Select-Object TimeCreated, Id, ProviderName, Message |
         ConvertTo-Json -Depth 5 | Set-Content (Join-Path $output 'windows-crashes.json')
     Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($install, [StringComparison]::OrdinalIgnoreCase) } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }

@@ -8,6 +8,8 @@ import ArtistNameLink from "@/components/ArtistNameLink";
 import { useNav } from "@/components/Layout/AppShell";
 import type { PlayerDockProps } from "./player.types";
 import PlayerTimeline from "./PlayerTimeline";
+import SleepTimerButton, { SleepTimerWatcher } from "./SleepTimerButton";
+import RemoteButton, { RemoteWatcher } from "./RemoteButton";
 import MediaPresentation from "./MediaPresentation";
 import type { MediaPresentationHandle } from "./MediaPresentation";
 import styles from "./playerDock.module.css";
@@ -23,7 +25,7 @@ export function Transport(props: PlayerDockProps) {
   return <div className={styles.transport}>
     <PlayerIconButton label="Shuffle" active={props.shuffle} disabled={props.disabled} onClick={props.onShuffle}><Shuffle size={18} /></PlayerIconButton>
     <PlayerIconButton label="Previous song" disabled={props.disabled} onClick={props.onPrevious}><SkipBack size={21} /></PlayerIconButton>
-    <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.disabled} onClick={props.onPlayPause} className={styles.playButton}>{props.playing ? <Pause size={23} fill="currentColor" /> : <Play size={23} fill="currentColor" />}</PlayerIconButton>
+    <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.playDisabled ?? props.disabled} onClick={props.onPlayPause} className={styles.playButton}>{props.playing ? <Pause size={23} fill="currentColor" /> : <Play size={23} fill="currentColor" />}</PlayerIconButton>
     <PlayerIconButton label="Next song" disabled={props.nextDisabled ?? props.disabled} onClick={props.onNext}><SkipForward size={21} /></PlayerIconButton>
     <PlayerIconButton label={props.repeatOne ? "Repeat one: turn repeat off" : props.repeat ? "Repeat queue: repeat one song" : "Repeat off: repeat queue"} active={props.repeat} disabled={props.disabled} onClick={props.onRepeat}>{props.repeatOne ? <Repeat1 size={18} /> : <Repeat size={18} />}</PlayerIconButton>
   </div>;
@@ -58,7 +60,7 @@ export default function PlayerDock(props: PlayerDockProps) {
     : 0;
 
   return <>
-    <div className={`${styles.dock} ${sanitizerStyles.scope}`} data-testid="player-dock">
+    <div className={`${styles.dock} ${sanitizerStyles.scope}`} data-testid="player-dock" data-playback-entry-id={props.track.queueEntryId || props.track.id}>
       <div className={styles.mobileProgress} aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
       <div className={styles.track}>
         <button type="button" aria-label={`Expand player: ${props.track.title}`} onClick={openPresentation} className={styles.trackButton}>
@@ -79,17 +81,21 @@ export default function PlayerDock(props: PlayerDockProps) {
       <div className={styles.tools}>
         {props.onLyrics && <PlayerIconButton label="Show live lyrics" onClick={openLyrics} className={styles.lyricsToggle}><Mic2 size={18} /></PlayerIconButton>}
         <PlayerIconButton label="Queue" onClick={openQueue}><ListMusic size={19} /></PlayerIconButton>
+        <SleepTimerButton />
+        <RemoteButton />
         <PlayerIconButton label={rightPanelCollapsed ? "Open now playing panel" : "Close now playing panel"} aria-controls="desktop-now-playing" aria-expanded={!rightPanelCollapsed} active={!rightPanelCollapsed} onClick={toggleRightPanel} className={styles.nowPlayingToggle}><PanelRight size={18} /></PlayerIconButton>
         <div className={styles.volume}>{props.qualityControl}{props.volume}</div>
       </div>
       <div className={styles.mobile}>
         <PlayerIconButton label="Previous song" disabled={props.disabled} onClick={props.onPrevious} className={`${styles.mobileButton} ${styles.mobilePrevious}`}><SkipBack size={20} /></PlayerIconButton>
-        <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.disabled} onClick={props.onPlayPause} className={`${styles.mobileButton} ${styles.playButton}`}>
+        <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.playDisabled ?? props.disabled} onClick={props.onPlayPause} className={`${styles.mobileButton} ${styles.playButton}`}>
           {props.playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
         </PlayerIconButton>
         <PlayerIconButton label="Next song" disabled={props.nextDisabled ?? props.disabled} onClick={props.onNext} className={styles.mobileButton}><SkipForward size={20} /></PlayerIconButton>
       </div>
     </div>
+    <SleepTimerWatcher playing={props.playing} onPause={props.onPlayPause} />
+    <RemoteWatcher playing={props.playing} track={props.track} onPlayPause={props.onPlayPause} onNext={props.onNext} onPrevious={props.onPrevious} />
     <MediaPresentation ref={presentationRef} {...props} onQueue={openQueue} />
     {queueOpen && <ExpandedPlayer {...props} onClose={closeQueue} />}
   </>;

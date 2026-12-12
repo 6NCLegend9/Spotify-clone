@@ -2,10 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import { EQ_PRESETS, updateEqBands, updateSetting } from "@/redux/features/settingsSlice";
 import { EQ_BAND_FREQS, bandsForPreset } from "@/utils/eqPresets";
-import { useSession } from "next-auth/react";
 import { signOutWithPrivacy as signOut } from "@/utils/signOut";
 import Link from "next/link";
 import { FaDiscord } from "react-icons/fa";
@@ -14,12 +13,15 @@ import { getDiscordPresenceStatus, subscribeDiscordPresenceStatus } from "@/util
 import { discordPresenceTransport } from "@/lib/discordPresenceClient";
 import DeleteAccountForm from "@/components/DeleteAccountForm";
 import ExportDataButton from "@/components/ExportDataButton";
+import RestoreDataButton from "@/components/RestoreDataButton";
 import UserMessage from "@/components/UserMessage";
 import { requestJson } from "@/services/http";
 import { userErrorDetails } from "@/utils/userError";
 import AccessibleDialog from "@/components/AccessibleDialog";
-import { accountOwner } from "@/utils/accountCache.mjs";
+import { hasAndroidAudioBridge, getAndroidAudioProcessingSupport, getAndroidMeasuredLoudnessSupport, subscribeAndroidAudioProcessingSupport } from "@/components/MusicPlayer/media/androidAudioElement.mjs";
+import useAccountScope from "@/hooks/useAccountScope";
 import { browserNotificationPermission, browserNotificationsEnabled, requestBrowserNotificationPermission } from "@/utils/browserNotifications.mjs";
+import { DEFAULT_CROSSFADE_SECONDS, MAX_CROSSFADE_SECONDS } from "@/utils/crossfade.mjs";
 
 const normalizationOptions = [["quiet", "Quiet"], ["normal", "Original"], ["loud", "Loud"]];
 const eqPresetOptions = EQ_PRESETS.map((preset) => [preset, preset]);
@@ -67,17 +69,17 @@ function Toggle({ label, description, checked, disabled = false, onChange }) {
         ) : null}
       </span>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="peer sr-only" />
-      <span className="relative h-6 w-11 shrink-0 rounded-full bg-white/15 transition peer-checked:bg-[#096192] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#096192] after:absolute after:left-1 after:top-1 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5 peer-checked:after:bg-black" />
+      <span className="relative h-6 w-11 shrink-0 rounded-full bg-white/15 transition peer-checked:bg-[#0E7385] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0E7385] after:absolute after:left-1 after:top-1 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5 peer-checked:after:bg-black" />
     </label>
   );
 }
 
 function discordStatusCopy(status, transport) {
   if (transport === "desktop-unsupported") {
-    return "This HayKasa Desktop version is too old for native Discord presence. Update the desktop app first.";
+    return "This HeyKasa Desktop version is too old for native Discord presence. Update the desktop app first.";
   }
   if (transport === "unavailable") {
-    return "Discord Rich Presence is available in HayKasa Desktop for Windows.";
+    return "Discord Rich Presence is available in HeyKasa Desktop for Windows.";
   }
   if (transport === "local-development-bridge" && status.state === "idle") {
     return "Local development bridge detected. Play a song with Discord Desktop open to test Rich Presence.";
@@ -103,6 +105,8 @@ function discordStatusCopy(status, transport) {
 function DiscordPresenceHint({ transport }) {
   const [status, setStatus] = useState(getDiscordPresenceStatus);
   useEffect(() => subscribeDiscordPresenceStatus(setStatus), []);
+  // The toggle above already says Discord needs the Windows app; don't say it twice.
+  if (transport === "unavailable") return null;
   return (
     <p className="mt-3 text-xs leading-5 text-[#9aa8b5]">
       {transport === "checking" ? "Checking Discord connection…" : discordStatusCopy(status, transport)}
@@ -110,14 +114,15 @@ function DiscordPresenceHint({ transport }) {
   );
 }
 
-function SelectControl({ label, value, options, onChange }) {
+function SelectControl({ label, value, options, onChange, disabled = false }) {
   return (
     <label className="flex flex-col gap-2 border-b border-white/10 py-4 text-sm text-gray-300 sm:flex-row sm:items-center sm:justify-between">
       <span>{label}</span>
       <select
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-11 rounded-md border border-white/15 bg-[#101b29] px-3 py-2 text-sm text-white outline-none focus:border-[#096192]"
+        className="min-h-11 rounded-md border border-white/15 bg-[#101b29] px-3 py-2 text-sm text-white outline-none focus:border-[#0E7385] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}
       </select>
@@ -126,14 +131,28 @@ function SelectControl({ label, value, options, onChange }) {
 }
 
 export default function SettingsPage() {
-  const { data: session, status } = useSession();
-  const owner = accountOwner(session, status);
-  return <AccountSettings key={owner || status} owner={owner} status={status} />;
+  const scope = useAccountScope();
+  return <AccountSettings key={scope.key} scope={scope} />;
 }
 
-function AccountSettings({ owner, status }) {
+function AccountSettings({ scope }) {
+  const { owner, status } = scope;
   const dispatch = useDispatch();
+  const store = useStore();
   const settings = useSelector((state) => state.settings);
+  const [androidAudio, setAndroidAudio] = useState(false);
+  const [androidProcessing, setAndroidProcessing] = useState(false);
+  const [androidLoudness, setAndroidLoudness] = useState(false);
+  useEffect(() => {
+    setAndroidAudio(hasAndroidAudioBridge());
+    setAndroidProcessing(getAndroidAudioProcessingSupport());
+    setAndroidLoudness(getAndroidMeasuredLoudnessSupport());
+    return subscribeAndroidAudioProcessingSupport(() => {
+      setAndroidProcessing(getAndroidAudioProcessingSupport());
+      setAndroidLoudness(getAndroidMeasuredLoudnessSupport());
+    });
+  }, []);
+  const audioProcessingUnavailable = androidAudio && !androidProcessing;
   const [saveState, setSaveState] = useState("idle");
   const [saveError, setSaveError] = useState(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -173,7 +192,9 @@ function AccountSettings({ owner, status }) {
   }, []);
 
   const changeBrowserNotifications = async (enabled) => {
-    if (notificationPending) return;
+    const current = () => scope.isCurrentView() && (status !== "authenticated" || scope.isCurrent())
+      && store.getState().settings.owner === owner;
+    if (notificationPending || !current()) return;
     setNotificationError(null);
     if (!enabled) {
       set("browserNotifications", false);
@@ -183,6 +204,9 @@ function AccountSettings({ owner, status }) {
     setNotificationPending(true);
     try {
       const permission = await requestBrowserNotificationPermission();
+      // Browser permission is site-wide, but this preference belongs only to
+      // the initiating mounted account/privacy generation.
+      if (!current()) return;
       setNotificationPermission(permission);
       set("browserNotifications", permission === "granted");
       if (permission !== "granted") setNotificationError({
@@ -190,9 +214,9 @@ function AccountSettings({ owner, status }) {
         message: "Allow notifications in your browser's site settings, then try again.",
       });
     } catch {
-      setNotificationError({ title: "Notifications unavailable", message: "This browser could not enable notifications. Try again or check its site settings." });
+      if (current()) setNotificationError({ title: "Notifications unavailable", message: "This browser could not enable notifications. Try again or check its site settings." });
     } finally {
-      setNotificationPending(false);
+      if (current()) setNotificationPending(false);
     }
   };
 
@@ -307,9 +331,10 @@ function AccountSettings({ owner, status }) {
         <div className="glass-panel rounded-xl p-5 sm:p-7 lg:col-span-2">
           <h2 className="mb-2 text-xl font-semibold">Playback sound</h2>
           <SelectControl label="Playback level" value={settings.normalization} options={normalizationOptions} onChange={(value) => set("normalization", value)} />
-          <Toggle label="Mono audio" description="Applies mono output only to HayKasa’s native audio path. YouTube embedded audio stays unchanged because it cannot be routed through HayKasa’s Web Audio graph." checked={settings.monoAudio} onChange={(value) => set("monoAudio", value)} />
+          <Toggle label="Normalize track loudness" disabled={!androidAudio || !androidLoudness} checked={settings.normalizeLoudness === true} onChange={(value) => set("normalizeLoudness", value)} description={androidAudio && androidLoudness ? "Uses measured track loudness to balance supported Android audio. Peak protection can keep some tracks quieter; unmeasured tracks play unchanged. EQ and Playback level can change the final level." : "Start native audio playback in an updated Android app to check support. Your preference is kept; browser and embedded playback are unchanged."} />
+          <Toggle label="Mono audio" disabled={audioProcessingUnavailable} description={audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check mono support. Your saved preference is kept." : "Combines audio channels on supported HeyKasa native and Web Audio players. YouTube embedded audio is unchanged."} checked={settings.monoAudio} onChange={(value) => set("monoAudio", value)} />
           <p className="mt-4 text-xs leading-5 text-[#9aa8b5]">
-            YouTube chooses stream quality automatically from the uploaded source, connection, device, and player conditions. HayKasa&apos;s Audio-focused and Data Saver options only change HayKasa presentation and visual work; they do not select a different YouTube stream.
+            YouTube chooses stream quality automatically from the uploaded source, connection, device, and player conditions. HeyKasa&apos;s Audio-focused and Data Saver options only change HeyKasa presentation and visual work; they do not select a different YouTube stream.
           </p>
         </div>
       </section>
@@ -321,15 +346,16 @@ function AccountSettings({ owner, status }) {
             <button
               type="button"
               onClick={() => set("eqPreset", "Flat / Neutral")}
-              className="min-h-11 rounded-full border border-white/15 px-4 text-sm font-semibold text-gray-200 transition hover:border-[#096192] hover:text-[#096192]"
+              disabled={audioProcessingUnavailable}
+              className="min-h-11 rounded-full border border-white/15 px-4 text-sm font-semibold text-gray-200 transition hover:border-[#0E7385] hover:text-[#3CC8D8] disabled:cursor-not-allowed disabled:opacity-60"
             >
               Reset to flat
             </button>
           </div>
-          <p className="mb-4 text-xs text-gray-400">Presets and faders apply true multi-band EQ only on HayKasa&apos;s native audio path. YouTube&apos;s embedded audio cannot be routed through HayKasa&apos;s Web Audio EQ.</p>
-          <SelectControl label="Preset" value={settings.eqPreset} options={eqPresetOptions} onChange={(value) => set("eqPreset", value)} />
+          <p className="mb-4 text-xs text-gray-400">{audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check equalizer support. Your saved preset is kept." : "Presets and faders apply on supported HeyKasa native and Web Audio players. Processing reserves headroom for boosts and limits sample peaks. YouTube embedded audio is unchanged."}</p>
+          <SelectControl label="Preset" disabled={audioProcessingUnavailable} value={settings.eqPreset} options={eqPresetOptions} onChange={(value) => set("eqPreset", value)} />
           <div className="mt-5 overflow-x-auto pb-2" aria-label="Six-band equalizer">
-            <div className="min-w-[660px] rounded-lg border border-white/10 bg-black/15 px-4 py-5">
+            <div className="min-w-[320px] sm:min-w-[660px] rounded-lg border border-white/10 bg-black/15 px-4 py-5">
               <div className="grid grid-cols-6 gap-3">
                 {EQ_BAND_FREQS.map((frequency) => (
                   <span key={`eq-max-${frequency}`} className="text-center text-[10px] text-gray-500">+{EQ_GAIN_LIMIT} dB</span>
@@ -342,7 +368,7 @@ function AccountSettings({ owner, status }) {
                   return (
                     <label key={frequency} className="eq-band">
                       <span className="eq-fader-slot">
-                        <input type="range" min={-EQ_GAIN_LIMIT} max={EQ_GAIN_LIMIT} step="1" value={gain}
+                        <input disabled={audioProcessingUnavailable} type="range" min={-EQ_GAIN_LIMIT} max={EQ_GAIN_LIMIT} step="1" value={gain}
                           aria-label={`${formatBandFrequency(frequency)} gain`} aria-orientation="vertical"
                           aria-valuetext={`${gain > 0 ? "plus " : ""}${gain} decibels`}
                           onChange={(event) => setBand(index, Number(event.target.value))}
@@ -357,7 +383,7 @@ function AccountSettings({ owner, status }) {
                   const gain = Number(eqBands[index] || 0);
                   return (
                     <div key={`eq-meta-${frequency}`} className="flex flex-col items-center text-sm text-gray-300">
-                      <span className="text-xs tabular-nums text-[#096192]">{gain > 0 ? `+${gain}` : gain} dB</span>
+                      <span className="text-xs tabular-nums text-[#3CC8D8]">{gain > 0 ? `+${gain}` : gain} dB</span>
                       <span className="mt-2 font-semibold text-white">{formatBandFrequency(frequency)}</span>
                       <span className="mt-1 text-[10px] text-gray-500">−{EQ_GAIN_LIMIT} dB</span>
                     </div>
@@ -366,7 +392,7 @@ function AccountSettings({ owner, status }) {
               </div>
             </div>
           </div>
-          <p className="mt-4 text-xs text-[#9aa8b5]">Positive EQ boosts reserve preamp headroom before the peak limiter so tone shaping does not turn into clipping or heavy compression. YouTube tracks keep their source balance unchanged.</p>
+          <p className="mt-4 text-xs text-[#9aa8b5]">On supported players, positive EQ boosts reduce preamp gain to provide headroom. This does not guarantee a peak ceiling or improve the source recording’s quality.</p>
         </section>
       )}
 
@@ -390,9 +416,33 @@ function AccountSettings({ owner, status }) {
             disabled={settings.fadeEnabled === false}
             aria-valuetext={`${Number(settings.fadeSeconds ?? 0.8).toFixed(1)} seconds`}
             onChange={(event) => set("fadeSeconds", Number(event.target.value))}
-            className="mt-3 h-8 w-full accent-[#096192] disabled:opacity-40"
+            style={{ "--fill": `${((Number(settings.fadeSeconds ?? 0.8) - 0.2) / 11.8) * 100}%` }}
+            className="kasa-range mt-3 h-8 w-full accent-[#0E7385] disabled:opacity-40"
           />
         </label>
+        <div className="mt-6 border-t border-white/10 pt-5">
+          <Toggle
+            label="Crossfade songs"
+            description="The next song starts while the current one fades out, so they overlap. Works in desktop browsers and the Windows app; phones keep the fade above."
+            checked={Number(settings.crossfadeSeconds) > 0}
+            onChange={(value) => set("crossfadeSeconds", value ? DEFAULT_CROSSFADE_SECONDS : 0)}
+          />
+          {Number(settings.crossfadeSeconds) > 0 && (
+            <label className="mt-4 block text-sm text-gray-300">
+              Crossfade length · {Number(settings.crossfadeSeconds).toFixed(1)}s
+              <input
+                type="range"
+                min="1"
+                max={MAX_CROSSFADE_SECONDS}
+                step="0.5"
+                value={settings.crossfadeSeconds}
+                aria-valuetext={`${Number(settings.crossfadeSeconds).toFixed(1)} seconds`}
+                onChange={(event) => set("crossfadeSeconds", Number(event.target.value))}
+                className="mt-3 h-8 w-full accent-[#0E7385]"
+              />
+            </label>
+          )}
+        </div>
       </section>
 
       <section className="settings-grid mb-8 grid gap-6">
@@ -400,25 +450,25 @@ function AccountSettings({ owner, status }) {
           <h2 className="mb-2 text-xl font-semibold">Playback & data</h2>
           <Toggle
             label="Data Saver mode"
-            description="Reduces HayKasa visual work and hides video surfaces. YouTube still chooses the media stream and quality."
+            description="Reduces HeyKasa visual work and hides video surfaces. YouTube still chooses the media stream and quality."
             checked={settings.dataSaver}
             onChange={(value) => set("dataSaver", value)}
           />
           <Toggle
             label="Audio-focused mode"
-            description="Hides HayKasa video surfaces while keeping YouTube playback mounted. This is not a separate audio-only YouTube stream."
+            description="Hides HeyKasa video surfaces while keeping YouTube playback mounted. This is not a separate audio-only YouTube stream."
             checked={settings.audioOnly}
             onChange={(value) => set("audioOnly", value)}
           />
-          <Toggle label="Captions when available" description="Ask YouTube to show captions on the current video when the uploader provided them. Fullscreen highlights the current caption line from those same captions." checked={settings.captions !== false} onChange={(value) => set("captions", value)} />
+          <Toggle label="Captions and synced lyrics" description="Shows YouTube captions on the video when the uploader added them. In the full-screen player, shows synced lyrics instead when we have them." checked={settings.captions !== false} onChange={(value) => set("captions", value)} />
           <Toggle label="Letter keyboard shortcuts" description="Single-letter playback shortcuts such as J, L, M, F/V, and T. Turn this off if they conflict with a screen reader, browser extension, or another keyboard layout." checked={settings.keyboardShortcuts !== false} onChange={(value) => set("keyboardShortcuts", value)} />
           <Toggle label="Live synced lyrics" checked={settings.syncedLyrics !== false} onChange={(value) => set("syncedLyrics", value)} />
-          <Toggle label="Floating player (desktop)" description="Opens HayKasa controls in a separate desktop window when the browser supports Document Picture-in-Picture. This does not place the YouTube video itself into native video PiP." checked={settings.pictureInPicture !== false} onChange={(value) => set("pictureInPicture", value)} />
+          <Toggle label="Floating player (desktop)" description="Opens HeyKasa controls in a separate desktop window when the browser supports Document Picture-in-Picture. This does not place the YouTube video itself into native video PiP." checked={settings.pictureInPicture !== false} onChange={(value) => set("pictureInPicture", value)} />
           <Toggle label="Wi-Fi-only downloads" description="When enabled, downloads are blocked unless the browser can confirm a Wi-Fi connection. Browsers that cannot expose network type must turn this off to download." checked={settings.wifiOnlyDownloads} onChange={(value) => set("wifiOnlyDownloads", value)} />
         </div>
         <div className="glass-panel rounded-xl p-5 sm:p-7">
           <h2 className="mb-2 text-xl font-semibold">Taste & privacy</h2>
-          <Toggle label="Allow explicit content" description="When off, hides tracks marked explicit from search and recommendations and blocks them in playback and queues. Unlabelled tracks may still contain explicit lyrics." checked={settings.explicitContent} onChange={(value) => set("explicitContent", value)} />
+          <Toggle label="Allow explicit content" description="When off, hides songs whose title or album says explicit. Our song data doesn't mark explicit songs yet, so some may still play." checked={settings.explicitContent} onChange={(value) => set("explicitContent", value)} />
           <Toggle label="Private session" checked={settings.privateSession} onChange={(value) => set("privateSession", value)} />
           <Toggle
             label="Browser notifications"
@@ -426,7 +476,7 @@ function AccountSettings({ owner, status }) {
               ? "Notifications are not supported in this browser."
               : notificationPermission === "denied"
                 ? "Notifications are blocked. Allow them in your browser's site settings to enable alerts."
-                : "Alert you when artists you follow drop a new song, even if HayKasa is in another tab. Private session keeps these quiet."}
+                : "Alert you when artists you follow drop a new song, even if HeyKasa is in another tab. Private session keeps these quiet."}
             checked={browserNotificationsEnabled(settings.browserNotifications, notificationPermission)}
             disabled={notificationPermission === "unsupported" || notificationPending}
             onChange={(value) => { void changeBrowserNotifications(value); }}
@@ -436,7 +486,7 @@ function AccountSettings({ owner, status }) {
             label="Discord listening activity"
             description={discordPresenceAvailable
               ? "Show the current song on your Discord profile. Discord Desktop must be open on this computer."
-              : "Discord Rich Presence requires HayKasa Desktop for Windows."}
+              : "Discord Rich Presence requires HeyKasa Desktop for Windows."}
             checked={settings.discordPresence === true}
             disabled={!discordPresenceAvailable && settings.discordPresence !== true}
             onChange={(value) => {
@@ -502,7 +552,11 @@ function AccountSettings({ owner, status }) {
         <section className="mb-8 glass-panel rounded-xl p-5 sm:p-7">
           <h2 className="mb-2 text-xl font-semibold">Your data</h2>
           <p className="mb-4 text-xs text-gray-400">Download a copy of your account, library, history, and playlists as a JSON file.</p>
-          <ExportDataButton />
+          <div className="flex flex-wrap items-start gap-3">
+            <ExportDataButton />
+            <RestoreDataButton />
+          </div>
+          <p id="restore-data-description" className="mt-3 text-xs text-gray-400">Restoring adds the playlists, liked songs, artists and settings from an export file to this account. Nothing already here is removed. Privacy choices such as listening insights and Discord status stay off until you turn them on again.</p>
         </section>
       )}
 

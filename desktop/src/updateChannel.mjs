@@ -24,7 +24,11 @@ export function effectiveUpdateChannel(
   { isPackaged = true, buildChannel = "stable" } = {},
 ) {
   const stored = normalizeStoredUpdateChannel(value);
-  if (!isPackaged || stored !== "internal") return stored;
   const packagedChannel = normalizeStoredUpdateChannel(buildChannel);
+  // An unsigned internal build cannot install signed stable releases' feed
+  // until one exists, so it follows the internal feed instead of stopping.
+  // This also moves upgrades from the legacy 1.0.0 install (stored "stable").
+  if (isPackaged && packagedChannel === "internal" && stored === "stable") return "internal";
+  if (!isPackaged || stored !== "internal") return stored;
   return packagedChannel === "internal" ? "internal" : packagedChannel;
 }

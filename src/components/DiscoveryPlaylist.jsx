@@ -17,10 +17,9 @@ import { requestJson } from "@/services/http";
 import { toUserError } from "@/utils/userError";
 import { cleanArtist, cleanTitle } from "@/utils/text";
 import { collectionPlayback, mergePlaylistTracks } from "@/utils/discoveryPlaylist.mjs";
-import { buildYoutubeSearchUrl } from "@/utils/youtubeSearchUrl.mjs";
-import { SITE_BRAND, SITE_URL } from "@/utils/siteConfig";
+import { SITE_BRAND, SITE_NAME, SITE_URL } from "@/utils/siteConfig";
 
-export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist", thumbnail: initialThumbnail = "", creator: initialCreator = SITE_BRAND, query = "", href }) {
+export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist", thumbnail: initialThumbnail = "", creator: initialCreator = SITE_BRAND, href }) {
   const router = useRouter();
   const dispatch = useDispatch();
   const [metadata, setMetadata] = useState(null);
@@ -34,9 +33,7 @@ export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist"
   const [search, setSearch] = useState("");
   const requestController = useRef(null);
   const pageBusy = useRef(false);
-  const endpoint = query
-    ? buildYoutubeSearchUrl({ type: "video", q: query }, "discovery")
-    : `/api/youtube-playlist?id=${encodeURIComponent(id)}`;
+  const endpoint = `/api/youtube-playlist?id=${encodeURIComponent(id)}`;
   const [tracks, setTracks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -55,7 +52,7 @@ export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist"
     })
       .then((data) => {
         if (controller.signal.aborted) return;
-        setTracks(mergePlaylistTracks([], query ? data?.results : data?.tracks));
+        setTracks(mergePlaylistTracks([], data?.tracks));
         setMetadata(data?.playlist || null);
         setNextPageToken(data?.nextPageToken || "");
       })
@@ -66,9 +63,9 @@ export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist"
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [endpoint, query, retryKey]);
+  }, [endpoint, retryKey]);
 
-  const playback = useMemo(() => collectionPlayback({ id, title, query }, tracks), [id, title, query, tracks]);
+  const playback = useMemo(() => collectionPlayback({ id, title }, tracks), [id, title, tracks]);
   const seededTracks = playback?.queue || [];
   const visibleTracks = seededTracks.filter((track) => `${track.title} ${track.channel}`.toLowerCase().includes(search.trim().toLowerCase()));
   const playTrack = (track) => {
@@ -86,7 +83,7 @@ export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist"
     try {
       const data = await requestJson(`${endpoint}&pageToken=${encodeURIComponent(nextPageToken)}`, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      setTracks((current) => mergePlaylistTracks(current, query ? data?.results : data?.tracks));
+      setTracks((current) => mergePlaylistTracks(current, data?.tracks));
       setNextPageToken(data?.nextPageToken === nextPageToken ? "" : data?.nextPageToken || "");
     } catch (failure) {
       if (!controller.signal.aborted) setMoreError(toUserError(failure));
@@ -98,7 +95,7 @@ export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist"
 
   return (
     <main className="text-white">
-      <section className="bg-[linear-gradient(180deg,rgba(9,97,146,0.22),rgba(11,22,41,0.94))] px-[3vw] pb-8 pt-6">
+      <section className="bg-[linear-gradient(180deg,rgba(14,115,133,0.22),rgba(12,28,56,0.94))] px-[3vw] pb-8 pt-6">
         <div className="mx-auto w-full max-w-[1440px]">
           <button type="button" onClick={() => router.back()} className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm text-gray-300 hover:text-white">
             <FiArrowLeft size="1em" /> Back
@@ -140,7 +137,9 @@ export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist"
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="mt-2 block min-h-11 w-full rounded-md border border-white/20 bg-black/20 px-3 text-white sm:max-w-md" />
         </label>}
         {loading && <SongRowsSkeleton />}
-        {!loading && error && <UserMessage title={error.title} message={error.message} onRetry={() => setRetryKey((value) => value + 1)} />}
+        {!loading && error && error.retryable && <UserMessage title={error.title} message={error.message} onRetry={() => setRetryKey((value) => value + 1)} />}
+        {/* Not found or invalid (e.g. an old YouTube playlist link in catalog mode): trying again can't help. */}
+        {!loading && error && !error.retryable && <EmptyState title={`This YouTube playlist isn’t on ${SITE_NAME}`} message="Try our lists of top songs, genres and decades." href="/search" actionLabel="Browse music" />}
         {!loading && !error && tracks.length === 0 && <EmptyState title="This playlist is empty" message="No playable songs were found." />}
 
         {!loading && !error && tracks.length > 0 && (

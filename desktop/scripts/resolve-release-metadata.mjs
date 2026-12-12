@@ -62,7 +62,7 @@ async function main() {
   const automatic = process.env.GITHUB_EVENT_NAME === "push";
   let currentManifest, tags = [];
   if (automatic) {
-    const response = await fetch("https://haykasa.vercel.app/api/desktop/manifest?channel=stable", {
+    const response = await fetch("https://heykasa.vercel.app/api/desktop/manifest?channel=stable", {
       headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) throw new Error(`Current stable manifest returned HTTP ${response.status}.`);

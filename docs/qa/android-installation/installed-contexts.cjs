@@ -40,7 +40,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
         if (config.iosStandalone) Object.defineProperty(navigator, "standalone", { value: true });
         if (config.androidBridge) window.HayKasaAndroidMedia = { postMessage() {} };
         if (config.desktop) {
-          const info = { productName: "HayKasa", desktopVersion: "1.0.2", apiVersion: 1, capabilities: ["updaterV1"], platform: "win32", arch: "x64", packaged: true };
+          const info = { productName: "HeyKasa", desktopVersion: "1.0.2", apiVersion: 1, capabilities: ["updaterV1"], platform: "win32", arch: "x64", packaged: true };
           const pending = [];
           let resolved = false;
           window.__qaDesktopInfoCalls = 0;
@@ -62,7 +62,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
         window.__qaInstallerFlashes = [];
         if (config.name !== "windows-browser") {
           const forbidden = [".app-navbar a[href='/open-desktop']"];
-          if (config.desktop) forbidden.push("a[download='HayKasa-Setup-x64.exe']");
+          if (config.desktop) forbidden.push("a[download='HeyKasa-Setup-x64.exe']");
           const inspect = node => {
             if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
             if (!node) return;
@@ -94,7 +94,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
           "/api/followedArtists": { success: true, data: [], artists: [] },
           "/api/favourite": { success: true, data: { favourites: [] } },
           "/api/media/resolve": { enabled: false },
-          "/api/desktop/manifest": { published: true, latest: "1.0.3", minimum: "1.0.0", desktopApiVersion: 1, downloadUrl: "/fixtures/HayKasa-Setup-x64.exe", sizeBytes: 20971520, signed: true },
+          "/api/desktop/manifest": { published: true, latest: "1.0.3", minimum: "1.0.0", desktopApiVersion: 1, downloadUrl: "/fixtures/HeyKasa-Setup-x64.exe", sizeBytes: 20971520, signed: true },
           "/api/android/manifest": { available: true, downloadUrl: "/api/android/download", sizeBytes: 5026587, sha256: "a".repeat(64), preview: true, minimumAndroid: "6.0" },
         };
         return route.fulfill({ contentType: "application/json", body: JSON.stringify(fixtures[url.pathname] || { success: true, data: [] }) });
@@ -115,7 +115,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
         await install.waitFor();
         assert.equal(await install.getAttribute("href"), "/open-desktop");
         await windowsDownload.waitFor();
-        assert.equal(await windowsDownload.getAttribute("href"), "/fixtures/HayKasa-Setup-x64.exe");
+        assert.equal(await windowsDownload.getAttribute("href"), "/fixtures/HeyKasa-Setup-x64.exe");
         await navbar.screenshot({ path: path.join(output, "windows-browser-header.png") });
         await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
         await install.waitFor({ state: "detached" });
@@ -131,16 +131,16 @@ module.exports = async function installedContexts({ browser, origin, output }) {
             assert.equal(await install.count(), 0, "Pending native desktop status never offers Navbar installation");
             await navbar.screenshot({ path: path.join(output, "native-desktop-before-status-header.png") });
             await page.evaluate(() => window.__qaResolveDesktopInfo());
-            await page.getByText("HayKasa 1.0.2", { exact: true }).waitFor();
+            await page.getByText("HeyKasa 1.0.2", { exact: true }).waitFor();
             const checkUpdates = page.getByRole("button", { name: "Check for updates", exact: true });
             await checkUpdates.waitFor();
             await checkUpdates.click();
             await page.waitForFunction(() => window.__qaDesktopUpdateChecks === 1);
-            await page.getByText("HayKasa Desktop is up to date.", { exact: true }).waitFor();
+            await page.getByText("HeyKasa Desktop is up to date.", { exact: true }).waitFor();
             await navbar.screenshot({ path: path.join(output, "native-desktop-after-status-header.png") });
             coverage.push("delayed native status has no installer flash", "installed desktop version", "native updater action preserved");
           } else {
-            await page.getByRole("status").filter({ hasText: "Desktop status is unavailable. Close and reopen HayKasa to retry." }).waitFor();
+            await page.getByRole("status").filter({ hasText: "Desktop status is unavailable. Close and reopen HeyKasa to retry." }).waitFor();
             coverage.push("rejected native status shows recovery message");
           }
           assert.equal(await windowsDownload.count(), 0, `${testCase.name}: native desktop does not offer its installer`);

@@ -1,33 +1,33 @@
 import Link from "next/link";
-import { Focus, Moon, Music2, Play, Star } from "lucide-react";
+import { Moon, Music2, Play, Star } from "lucide-react";
 import RecentSearches from "./RecentSearches";
 
+// Each query names a catalog list (scripts/catalog/catalogBuild.mjs buildLists: "Top songs", MusicBrainz genres,
+// decades, "New releases") and is still a good YouTube playlist search. scripts/check-catalog.mjs checks both match.
 const CATEGORIES = [
-  { id: "music", title: "Music", query: "popular music playlists", colors: ["#1399c6", "#0b1629"], icon: Music2 },
-  { id: "hip-hop", title: "Hip-Hop", query: "hip hop rap playlists", colors: ["#096192", "#162943"], mark: "HH" },
-  { id: "rnb", title: "R&B", query: "r&b soul playlists", colors: ["#162943", "#030814"], mark: "R&B" },
-  { id: "pop", title: "Pop", query: "pop hits playlists", colors: ["#101f36", "#1399c6"], mark: "POP" },
-  { id: "afrobeats", title: "Afrobeats", query: "afrobeats playlists", colors: ["#1399c6", "#060d1b"], mark: "AFRO" },
-  { id: "amapiano", title: "Amapiano", query: "amapiano playlists", colors: ["#096192", "#101f36"], mark: "AMA" },
-  { id: "latin", title: "Latin", query: "latin reggaeton playlists", colors: ["#1399c6", "#0b1629"], mark: "LAT" },
-  { id: "dance", title: "Dance / Electronic", query: "dance electronic playlists", colors: ["#096192", "#162943"], mark: "EDM" },
-  { id: "rock", title: "Rock", query: "rock playlists", colors: ["#162943", "#030814"], mark: "ROCK" },
-  { id: "kpop", title: "K-Pop", query: "k-pop playlists", colors: ["#101f36", "#1399c6"], mark: "K" },
-  { id: "jazz", title: "Jazz", query: "jazz playlists", colors: ["#1399c6", "#060d1b"], mark: "JAZZ" },
-  { id: "country", title: "Country", query: "country music playlists", colors: ["#096192", "#101f36"], mark: "C" },
-  { id: "chill", title: "Chill", query: "chill playlists", colors: ["#1399c6", "#0b1629"], mark: "CHILL" },
-  { id: "workout", title: "Workout", query: "workout gym playlists", colors: ["#096192", "#162943"], mark: "GO" },
-  { id: "focus", title: "Focus", query: "focus study playlists", colors: ["#162943", "#030814"], icon: Focus },
-  { id: "party", title: "Party", query: "party club playlists", colors: ["#101f36", "#1399c6"], icon: Star },
-  { id: "sleep", title: "Sleep", query: "sleep ambient playlists", colors: ["#1399c6", "#060d1b"], icon: Moon },
-  { id: "throwbacks", title: "Throwbacks", query: "throwback classics playlists", colors: ["#096192", "#101f36"], mark: "90s" },
+  { id: "music", title: "Music", query: "top songs", colors: ["#2FB9CB", "#0C1C38"], icon: Music2 },
+  { id: "hip-hop", title: "Hip-Hop", query: "hip hop", colors: ["#0E7385", "#19325A"], mark: "HH" },
+  { id: "rnb", title: "R&B", query: "r&b", colors: ["#19325A", "#040A18"], mark: "R&B" },
+  { id: "pop", title: "Pop", query: "pop", colors: ["#122749", "#2FB9CB"], mark: "POP" },
+  { id: "afrobeats", title: "Afrobeats", query: "afrobeats", colors: ["#2FB9CB", "#071328"], mark: "AFRO" },
+  { id: "amapiano", title: "Amapiano", query: "amapiano", colors: ["#0E7385", "#122749"], mark: "AMA" },
+  { id: "latin", title: "Latin", query: "latin", colors: ["#2FB9CB", "#0C1C38"], mark: "LAT" },
+  { id: "dance", title: "Dance / Electronic", query: "electronic", colors: ["#0E7385", "#19325A"], mark: "EDM" },
+  { id: "rock", title: "Rock", query: "rock", colors: ["#19325A", "#040A18"], mark: "ROCK" },
+  { id: "kpop", title: "K-Pop", query: "k-pop", colors: ["#122749", "#2FB9CB"], mark: "K" },
+  { id: "jazz", title: "Jazz", query: "jazz", colors: ["#2FB9CB", "#071328"], mark: "JAZZ" },
+  { id: "country", title: "Country", query: "country", colors: ["#0E7385", "#122749"], mark: "C" },
+  { id: "chill", title: "Chill", query: "chillout", colors: ["#2FB9CB", "#0C1C38"], mark: "CHILL" },
+  { id: "party", title: "Party", query: "dance", colors: ["#122749", "#2FB9CB"], icon: Star },
+  { id: "sleep", title: "Sleep", query: "ambient", colors: ["#2FB9CB", "#071328"], icon: Moon },
+  { id: "throwbacks", title: "Throwbacks", query: "1990s", colors: ["#0E7385", "#122749"], mark: "90s" },
 ];
 
 const QUICK_PICKS = [
-  { id: "hits", title: "Today’s Hits", subtitle: "Big tracks right now", query: "top hits 2026 playlist", colors: ["#1399c6", "#0b1629"] },
-  { id: "rap", title: "Rap Right Now", subtitle: "Fresh rap and hip-hop", query: "new rap hip hop 2026 playlist", colors: ["#096192", "#162943"] },
-  { id: "viral", title: "Viral", subtitle: "Songs moving fast", query: "viral songs 2026 playlist", colors: ["#162943", "#030814"] },
-  { id: "late", title: "Late Night R&B", subtitle: "Slow, smooth, after dark", query: "late night r&b playlist", colors: ["#101f36", "#1399c6"] },
+  { id: "hits", title: "Today’s Hits", subtitle: "Big tracks right now", query: "top songs", colors: ["#2FB9CB", "#0C1C38"] },
+  { id: "rap", title: "Rap Right Now", subtitle: "Fresh rap and hip-hop", query: "hip hop", colors: ["#0E7385", "#19325A"] },
+  { id: "viral", title: "Viral", subtitle: "Songs moving fast", query: "new releases", colors: ["#19325A", "#040A18"] },
+  { id: "late", title: "Late Night R&B", subtitle: "Slow, smooth, after dark", query: "r&b", colors: ["#122749", "#2FB9CB"] },
 ];
 
 function playlistHref(query) {

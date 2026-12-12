@@ -1,7 +1,7 @@
 export const PRODUCT_NOTIFICATIONS = [
   {
     id: "product:windows-installer-v1",
-    title: "HayKasa for Windows",
+    title: "HeyKasa for Windows",
     body: "Install the desktop app from Settings for Discord presence and a one-click Windows setup.",
     href: "/settings",
     createdAt: "2026-09-19T00:00:00.000Z",
@@ -9,7 +9,7 @@ export const PRODUCT_NOTIFICATIONS = [
   {
     id: "product:privacy-v1",
     title: "Privacy Policy update",
-    body: "We updated how HayKasa describes the data we keep for your account and playback.",
+    body: "We updated how HeyKasa describes the data we keep for your account and playback.",
     href: "/privacy",
     createdAt: "2026-09-01T00:00:00.000Z",
   },
@@ -83,7 +83,7 @@ export function buildNotificationItems({
       id: FOLLOW_HINT_ID,
       type: "follow",
       title: "Follow artists you like",
-      body: "HayKasa will tell you here when they drop a new song.",
+      body: "HeyKasa will tell you here when they drop a new song.",
       href: "/search",
       createdAt: new Date(now).toISOString(),
       unread: !seen.has(FOLLOW_HINT_ID),

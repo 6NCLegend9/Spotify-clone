@@ -18,14 +18,25 @@ let authenticated = true, modelMode = 'empty', playlist = null;
 function chain(value) {
  const q = { then: (ok, fail) => Promise.resolve(value).then(ok, fail) };
  for (const m of ['select', 'lean', 'session', 'sort', 'populate', 'limit']) q[m] = () => q;
+ q.lean = async () => { const doc = await value; return typeof doc?.toObject === 'function' ? doc.toObject({flattenMaps:true}) : doc; };
  return q;
 }
 const mockModel = new Proxy({}, {get: (_, key) => {
  if (key === 'db') return {transaction: async (cb) => cb({})};
+ if (key === 'populate') return async doc => doc;
  if (key === 'findById') return () => chain(modelMode === 'playlist' ? playlist : syntheticData);
  if (key === 'findOne') return () => chain(null);
  if (key === 'find') return () => chain([]);
- if (key === 'create') return async (v) => Array.isArray(v) ? v.map(x => ({...x, _id:'507f1f77bcf86cd799439013'})) : {...v,_id:'507f1f77bcf86cd799439013'};
+ if (key === 'create') return async (v) => {
+  const document = value => { const doc={...value,_id:'507f1f77bcf86cd799439013'}; doc.populate=async()=>doc; return doc; };
+  return Array.isArray(v) ? v.map(document) : document(v);
+ };
+ if (key === 'findOneAndUpdate') return (_, changes) => chain((async () => {
+  if(modelMode !== 'playlist' || !playlist) return null;
+  playlist.set(changes.$set || {});
+  for(const [field, amount] of Object.entries(changes.$inc || {})) playlist.set(field,(playlist[field] || 0)+amount);
+  await playlist.validate(); return playlist;
+ })());
  if (key === 'findByIdAndUpdate') return (_, changes) => chain({ ...syntheticData, settings: Object.fromEntries(Object.entries(changes.$set || {}).filter(([k])=>k.startsWith('settings.')).map(([k,v])=>[k.slice(9),v])) });
  if (key === 'updateOne' || key === 'deleteOne' || key === 'updateMany') return async () => ({modifiedCount:1});
  return undefined;
@@ -41,7 +52,7 @@ const stubs = {
   return {user:syntheticUser,userData:syntheticData,email:syntheticUser.email};
  }},
  'next-auth/jwt': {getToken:async()=>authenticated?{id:syntheticUser._id}:null, encode:async()=> 'AUDIT_SYNTHETIC_SESSION'},
- '@/utils/youtubeApi': {hasYouTubeApiKey:()=>false,youtubeFetch:async()=>({ok:true,data:{items:[]}}), fetchYouTubeCaptionLines:async()=>[],fetchYouTubeChannel:async()=>null,fetchYouTubeMusicAlbum:async()=>null,parseIsoDuration:()=>0,hydrateYoutubeCatalogTracks:async()=>[]},
+ '@/utils/youtubeApi': {hasYouTubeApiKey:()=>false,youtubeFetch:async()=>({ok:true,data:{items:[]}}), fetchYouTubeCaptionLines:async()=>[],fetchYouTubeChannel:async()=>null,fetchYouTubeMusicAlbum:async()=>null,fetchYouTubeMix:async()=>[],parseIsoDuration:()=>0,hydrateYoutubeCatalogTracks:async()=>[]},
 };
 function load(file, extra={}, globals={}) {
  const absolute=path.resolve(root,file);
@@ -126,7 +137,7 @@ async function routeCall(file,method,body,url='/api/audit',origin) {
    await record('foreign-origin:'+file+':'+method,()=>routeCall(file,method,{},'/api/audit','https://attacker.invalid'));
   }
  }
- const getRoutes=[['youtube-captions','videoId'],['youtube-videos','id'],['youtube-playlist','id'],['youtube-channel','id'],['youtube-album','id']];
+ const getRoutes=[['youtube-videos','id'],['youtube-playlist','id'],['youtube-channel','id'],['youtube-album','id'],['youtube-radio','id']];
  for(const [name,key] of getRoutes)for(let j=0;j<values.length;j++){
   const raw=values[j]===undefined?'':typeof values[j]==='object'?JSON.stringify(values[j]):String(values[j]);
   await record(`query:${name}:case:${j}`,()=>routeCall(`src/app/api/${name}/route.js`,'GET',null,`/api/${name}?${key}=${encodeURIComponent(raw)}`));
@@ -152,7 +163,7 @@ async function routeCall(file,method,body,url='/api/audit',origin) {
  }
  const auth=await import(pathToFileURL(path.join(root,'desktop/src/authFlow.mjs')));
  const sec=await import(pathToFileURL(path.join(root,'desktop/src/security.mjs')));
- const urls=['','%','heykasa://auth','heykasa://open/../../settings','file:///etc/passwd','javascript:alert(1)','https://haykasa.vercel.app.attacker.invalid','https://user:pass@haykasa.vercel.app','heykasa://auth?code='+ 'A'.repeat(32)+'&state='+ 'B'.repeat(32),'heykasa://auth?code='+ 'A'.repeat(10001)+'&state='+ 'B'.repeat(32)];
+ const urls=['','%','heykasa://auth','heykasa://open/../../settings','file:///etc/passwd','javascript:alert(1)','https://heykasa.vercel.app.attacker.invalid','https://user:pass@heykasa.vercel.app','heykasa://auth?code='+ 'A'.repeat(32)+'&state='+ 'B'.repeat(32),'heykasa://auth?code='+ 'A'.repeat(10001)+'&state='+ 'B'.repeat(32)];
  const origins=sec.buildTrustedOrigins();
  for(const url of urls)await record('url:'+url.slice(0,100),()=>({authLink:auth.parseDesktopAuthDeepLink(url),safeDeepLink:sec.isSafeHeyKasaDeepLink(url),trustedRenderer:sec.isTrustedRendererUrl(url,origins),safeExternal:sec.isSafeExternalUrl(url)}));
  let seed=7301;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed;};
@@ -228,8 +239,8 @@ async function routeCall(file,method,body,url='/api/audit',origin) {
   assert.equal(networkAttempts,0);
  }
  const output=process.argv[2]||path.join(os.tmpdir(),'haykasa-security-audit.json');
- const summary={routeInventory:routeFiles.length,cases:results.length,networkAttempts,exceptions:results.filter(x=>x.error).length,http500:results.filter(x=>x.observation?.status>=500).length,results,logs};
+ const summary={routeInventory:routeFiles.length,cases:results.length,networkAttempts,exceptions:results.filter(x=>x.error).length,http500:results.filter(x=>x.observation?.status===500).length,http5xx:results.filter(x=>x.observation?.status>=500).length,serviceUnavailable:results.filter(x=>x.observation?.status===503).length,results,logs};
  fs.writeFileSync(output,JSON.stringify(summary,null,2)+'\n');
  fs.rmSync(folders,{recursive:true,force:true});
- console.log(JSON.stringify({output,routeInventory:routeFiles.length,cases:results.length,networkAttempts,exceptions:summary.exceptions,http500:summary.http500}));
+ console.log(JSON.stringify({output,routeInventory:routeFiles.length,cases:results.length,networkAttempts,exceptions:summary.exceptions,http500:summary.http500,http5xx:summary.http5xx,serviceUnavailable:summary.serviceUnavailable}));
 })().catch(e=>{console.error(e);process.exitCode=1});

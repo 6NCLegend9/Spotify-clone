@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { fetchYouTubeChannel, hasYouTubeApiKey } from "@/utils/youtubeApi";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
+import { ARTIST_ID_PATTERN } from "@/utils/artistNavigation.mjs";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { artistChannel } from "@/utils/catalogArtists.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -18,7 +21,8 @@ export async function GET(request) {
       });
     }
 
-    if (!hasYouTubeApiKey()) {
+    const catalog = catalogEnabled();
+    if (!catalog && !hasYouTubeApiKey()) {
       return apiError("SERVICE_UNAVAILABLE", {
         message: "Artist pages are not configured.",
       });
@@ -27,15 +31,18 @@ export async function GET(request) {
     const channelId = request.nextUrl.searchParams.get("id")?.trim() || "";
     const name = request.nextUrl.searchParams.get("name")?.trim().slice(0, 120) || "";
     const pageToken = request.nextUrl.searchParams.get("pageToken")?.trim() || "";
-    if (!CHANNEL_ID_PATTERN.test(channelId)) {
+    if (!(catalog ? ARTIST_ID_PATTERN : CHANNEL_ID_PATTERN).test(channelId)) {
       return apiError("VALIDATION_ERROR", { message: "A valid artist id is required." });
     }
 
-    const { artist, tracks, nextPageToken } = await fetchYouTubeChannel(channelId, {
+    // Catalog mode answers old UC links with the artist's MBID, so the page can move to it.
+    const result = catalog ? await artistChannel(channelId) : await fetchYouTubeChannel(channelId, {
       name,
       maxResults: 50,
       pageToken,
     });
+    if (!result) return apiError("NOT_FOUND", { message: "This artist isn't in HeyKasa yet." });
+    const { artist, tracks, nextPageToken } = result;
     return NextResponse.json(
       { artist, tracks, nextPageToken: nextPageToken || "" },
       {

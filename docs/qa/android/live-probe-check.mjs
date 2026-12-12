@@ -27,7 +27,7 @@ const window = {
   fetch: async () => ({ status: 200, clone: () => ({ json: async () => ({ enabled: false, reason: "service_disabled" }) }) }),
 };
 vm.runInNewContext(fs.readFileSync(new URL("../../../android/app/src/androidTest/assets/live-playback-probe.js", import.meta.url), "utf8"), {
-  window, document, URL, location: { href: "https://haykasa.vercel.app/search/qa" },
+  window, document, URL, location: { href: "https://heykasa.vercel.app/search/qa" },
   performance: { timeOrigin: 123 }, innerWidth: 390, innerHeight: 844,
 });
 const snapshot = () => JSON.parse(JSON.stringify(window.qaLivePlayback.snapshot()));
@@ -82,5 +82,8 @@ assert.equal(snapshot().youtube.state, null, "No active deck must not reuse the 
 assert.deepEqual(snapshot().providerErrors, []);
 frames = [];
 assert.equal(snapshot().youtube.position, null, "Destroyed decks must not leave stale evidence of playback");
+
+await window.fetch("/api/catalog/alternates?id=qa000000001");
+assert.deepEqual(snapshot().network.at(-1), { route: "/api/catalog/alternates", status: 200 }, "Catalog recovery lookups are recorded by route only, never with the video ID");
 
 console.log("PASS: actual live probe isolates active, preload, outgoing, unrelated and destroyed iframe state/error evidence; no live playback is simulated or claimed");

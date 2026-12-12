@@ -81,7 +81,7 @@ export async function isRateLimited(
       },
       {
         upsert: true,
-        new: true,
+        returnDocument: "after",
       },
     ).select("count").lean();
   } catch (error) {
@@ -89,7 +89,7 @@ export async function isRateLimited(
     bucket = await RateLimit.findOneAndUpdate(
       filter,
       { $inc: { count: 1 } },
-      { new: true },
+      { returnDocument: "after" },
     ).select("count").lean();
     if (!bucket) throw error;
   }
