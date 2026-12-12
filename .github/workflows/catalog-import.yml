@@ -1,0 +1,98 @@
+name: Catalog import
+
+# Phase 2 of the song catalog: fill catalogSongs, catalogArtists and catalogLists from open data (CC0):
+# the MusicBrainz dump (published Wednesday and Saturday), canonical MusicBrainz data and ListenBrainz.
+# Writes only when the MONGODB_URL secret is set (database name from the CATALOG_DB_NAME variable);
+# otherwise it is a dry run that reports counts and samples.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 7 * * 4,0"
+  push:
+    branches:
+      - feat/pr42-ytdlp-migration
+    paths:
+      - scripts/catalog/import.mjs
+      - scripts/catalog/catalogBuild.mjs
+      - scripts/catalog/youtubeLinks.mjs
+      - .github/workflows/catalog-import.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    defaults:
+      run:
+        shell: bash # with pipefail, so a failed import fails the step despite tee
+    env:
+      MONGODB_URL: ${{ secrets.MONGODB_URL }}
+      DB_NAME: ${{ vars.CATALOG_DB_NAME }}
+      CATALOG_MAX_SONGS: ${{ vars.CATALOG_MAX_SONGS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lbzip2 zstd
+      - name: Use the biggest disk
+        run: |
+          df -h / /mnt || true
+          if sudo mkdir -p /mnt/catalog 2>/dev/null && sudo chown "$USER" /mnt/catalog; then
+            echo "WORK=/mnt/catalog" >> "$GITHUB_ENV"
+          else
+            mkdir -p "$RUNNER_TEMP/catalog" && echo "WORK=$RUNNER_TEMP/catalog" >> "$GITHUB_ENV"
+          fi
+      - name: Download the MusicBrainz dump tables
+        run: |
+          base=https://data.metabrainz.org/pub/musicbrainz/data/fullexport
+          latest=$(curl -fsS "$base/LATEST" | tr -d '[:space:]')
+          echo "MB_DUMP=$latest" >> "$GITHUB_ENV"
+          cd "$WORK"
+          curl -fsS -o SHA256SUMS "$base/$latest/SHA256SUMS"
+          for archive in mbdump.tar.bz2 mbdump-derived.tar.bz2; do
+            curl -fsSL --retry 3 -o "$archive" "$base/$latest/$archive"
+            grep " \*\?$archive\$" SHA256SUMS | sed 's/\*//' | sha256sum -c -
+          done
+          tar -I lbzip2 -xf mbdump.tar.bz2 mbdump/link_type mbdump/link_attribute_type mbdump/link \
+            mbdump/link_attribute mbdump/url mbdump/l_recording_url mbdump/recording \
+            mbdump/artist_credit_name mbdump/l_artist_url mbdump/artist mbdump/artist_alias mbdump/genre
+          rm mbdump.tar.bz2
+          mkdir derived && tar -I lbzip2 -xf mbdump-derived.tar.bz2 -C derived mbdump/tag mbdump/artist_tag
+          rm mbdump-derived.tar.bz2
+          ls -la mbdump derived/mbdump
+      - name: Download canonical MusicBrainz data
+        run: |
+          base=https://data.metabrainz.org/pub/musicbrainz/canonical_data
+          latest=$(curl -fsS "$base/" | grep -o 'musicbrainz-canonical-dump-[0-9]\{8\}-[0-9]\{6\}' | sort -u | tail -1)
+          test -n "$latest"
+          echo "MB_CANONICAL=$latest" >> "$GITHUB_ENV"
+          cd "$WORK"
+          curl -fsSL --retry 3 -o canonical.tar.zst "$base/$latest/$latest.tar.zst"
+          echo "$(curl -fsS "$base/$latest/$latest.tar.zst.sha256" | tr -d '[:space:]')  canonical.tar.zst" | sha256sum -c -
+          mkdir canonical-raw canonical
+          tar --zstd -xf canonical.tar.zst -C canonical-raw --wildcards '*canonical_musicbrainz_data.csv' '*canonical_recording_redirect.csv'
+          rm canonical.tar.zst
+          find canonical-raw -name '*.csv' -exec mv {} canonical/ \;
+          ls -la canonical
+          head -c 600 canonical/canonical_musicbrainz_data.csv; echo
+      - name: Import
+        run: node --max-old-space-size=13000 scripts/catalog/import.mjs "$WORK/mbdump" "$WORK/derived/mbdump" "$WORK/canonical" | tee import.md
+      - if: always()
+        run: test -f import.md && cat import.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: catalog-import
+          path: |
+            import.md
+            catalog-import.json
+          if-no-files-found: ignore

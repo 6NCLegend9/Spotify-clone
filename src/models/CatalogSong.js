@@ -45,6 +45,7 @@ const schema = new mongoose.Schema(
 schema.index({ alternates: 1 });
 schema.index({ "artists.mbid": 1, popularity: -1 });
 schema.index({ popularity: -1 });
+schema.index({ genres: 1, popularity: -1 });
 schema.index({ source: 1, fetchedAt: 1 });
 
 export default mongoose.models.catalogSong || mongoose.model("catalogSong", schema, "catalogSongs");

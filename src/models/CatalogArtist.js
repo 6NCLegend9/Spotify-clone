@@ -13,6 +13,7 @@ const schema = new mongoose.Schema(
     similar: { type: [{ type: String, match: MBID }], default: [], validate: (values) => values.length <= 50 },
     // From MusicBrainz, so old /artist/UC... links and followed artists still find the artist.
     youtubeChannelId: { type: String, match: /^UC[A-Za-z0-9_-]{22}$/ },
+    fetchedAt: { type: Date }, // last import that saw this artist
   },
   { timestamps: true, versionKey: false },
 );

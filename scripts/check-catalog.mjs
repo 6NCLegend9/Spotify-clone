@@ -52,3 +52,54 @@ test("catalog songs keep the track shape the pages already use", async () => {
   assert.equal($limit, 50);
   assert.deepEqual($search.compound.mustNot, [{ equals: { path: "broken", value: true } }]);
 });
+
+test("canonical CSV: quotes, commas, lines inside quotes, with or without a header", async () => {
+  const { csvObjects, parseCsvRecord, uuidList } = await import("./catalog/catalogBuild.mjs");
+  assert.deepEqual(parseCsvRecord('1,"a, ""b""",,x'), ["1", 'a, "b"', "", "x"]);
+  const read = async (lines) => {
+    const out = [];
+    for await (const row of csvObjects(lines, ["id", "name"])) out.push(row);
+    return out;
+  };
+  assert.deepEqual(await read(["id,name", '1,"two', 'lines"', "2,b"]), [{ id: "1", name: "two\nlines" }, { id: "2", name: "b" }]);
+  assert.deepEqual(await read(["7,x"]), [{ id: "7", name: "x" }]);
+  assert.deepEqual(uuidList("{11111111-1111-4111-8111-111111111111,22222222-2222-4222-8222-222222222222}").length, 2);
+});
+
+test("each video belongs to one song, the most popular one, best link first", async () => {
+  const { assignVideos, videoRank, MAX_ALTERNATES } = await import("./catalog/catalogBuild.mjs");
+  assert.equal(videoRank({ free: true, video: true }), 0);
+  assert.equal(videoRank({ free: false, video: false }), 3);
+  const songs = assignVideos([
+    { name: "less popular", popularity: 1, listens: 0, videos: new Map([["shared00000", 0], ["own00000000", 1]]) },
+    { name: "popular", popularity: 9, listens: 0, videos: new Map([["paid0000000", 3], ["shared00000", 0]]) },
+    { name: "nothing left", popularity: 0, listens: 0, videos: new Map([["paid0000000", 0]]) },
+    { name: "many", popularity: 0, listens: 5, videos: new Map(Array.from({ length: 20 }, (_, i) => [`many${String(i).padStart(7, "0")}`, 1])) },
+  ]);
+  assert.deepEqual(songs.map(({ name, id, alternates }) => [name, id, alternates.length]), [
+    ["popular", "shared00000", 1],
+    ["less popular", "own00000000", 0],
+    ["many", "many0000000", MAX_ALTERNATES],
+  ]);
+});
+
+test("nightly lists: top, genres, decades and new releases with artist variety", async () => {
+  const { buildLists, listSlug } = await import("./catalog/catalogBuild.mjs");
+  assert.equal(listSlug("R&B / Soul"), "r-b-soul");
+  assert.equal(listSlug("J-Pop"), "j-pop");
+  assert.equal(listSlug("ポップ"), "");
+  const song = (id, artist, year, genres) => ({ _id: id, artists: [{ name: artist, mbid: artist }], album: { year }, genres });
+  const songs = [
+    ...Array.from({ length: 5 }, (_, i) => song(`a${i}`, "A", 1985, ["rock"])),
+    song("b1", "B", 2025, ["pop"]),
+    song("c1", "C", 1999, ["ポップ"]),
+  ];
+  const lists = Object.fromEntries(buildLists(songs, { year: 2026 }).map((list) => [list._id, list.songs]));
+  assert.deepEqual(lists.top, ["a0", "a1", "a2", "b1", "c1"]);
+  assert.deepEqual(lists["genre:rock"], ["a0", "a1", "a2"]);
+  assert.deepEqual(lists["decade:1980s"], ["a0", "a1", "a2"]);
+  assert.deepEqual(lists["decade:1990s"], ["c1"]);
+  assert.deepEqual(lists.new, ["b1"]);
+  assert.equal(lists["decade:1950s"], undefined);
+  assert.equal(Object.keys(lists).some((id) => !/^[a-z0-9:-]{1,60}$/.test(id)), false);
+});
