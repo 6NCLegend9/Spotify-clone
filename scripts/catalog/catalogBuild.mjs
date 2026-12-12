@@ -36,7 +36,7 @@ const oddQuotes = (text) => {
   return count % 2 === 1;
 };
 
-/** Feed CSV lines one by one; returns an object keyed by the header row once a record is complete, else null. */
+/** Feed CSV lines one by one; returns an object keyed by the header row once a record is complete, else null. Without a fallback header the first row is always the header. */
 export function csvReader(fallbackHeader) {
   let header = null;
   let pending = "";
@@ -48,7 +48,7 @@ export function csvReader(fallbackHeader) {
     if (!record) return null;
     if (!header) {
       // A header row names columns; a data row starts with an ID or MBID.
-      const named = record.every((name) => /^[a-z_]+$/.test(name));
+      const named = !fallbackHeader || record.every((name) => /^[a-z_]+$/.test(name));
       header = named ? record : fallbackHeader;
       if (named) return null;
     }
@@ -174,4 +174,34 @@ export function isoSeconds(value) {
   if (!match) return 0;
   const [, days = 0, hours = 0, minutes = 0, seconds = 0] = match.map((part) => Number(part) || 0);
   return days * 86_400 + hours * 3600 + minutes * 60 + seconds;
+}
+
+const PITCH = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+// Camelot codes by pitch class, [minor, major]: each step of a fifth is one hour; C major 8B, A minor 8A.
+const CAMELOT = Array.from({ length: 12 }, (_, pitch) => [`${((7 * pitch + 4) % 12) + 1}A`, `${((7 * pitch + 7) % 12) + 1}B`]);
+
+/** AcousticBrainz key ("F#", "Db", "a") and scale ("minor", "major") -> Camelot code ("11A", "3B"), "" when unknown. */
+export function camelotKey(key, scale) {
+  const match = /^([A-Ga-g])([#♯b♭]?)$/.exec(String(key || "").trim());
+  const mode = ["minor", "major"].indexOf(String(scale || "").trim().toLowerCase());
+  if (!match || mode === -1) return "";
+  const pitch = PITCH[match[1].toUpperCase()] + (match[2] === "#" || match[2] === "♯" ? 1 : match[2] ? -1 : 0);
+  return CAMELOT[(pitch + 12) % 12][mode];
+}
+
+/** Median of a recording's AcousticBrainz BPMs to one decimal, values outside 40–250 left out; undefined when none is left. */
+export function medianBpm(values) {
+  const sorted = values.filter((bpm) => bpm >= 40 && bpm <= 250).sort((a, b) => a - b);
+  if (!sorted.length) return undefined;
+  const middle = sorted.length >> 1;
+  return Math.round((sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2) * 10) / 10;
+}
+
+/** The most common value, ties going to the first seen; undefined for none. */
+export function mostCommon(values) {
+  const counts = new Map();
+  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
+  let best;
+  for (const [value, count] of counts) if (best === undefined || count > counts.get(best)) best = value;
+  return best;
 }

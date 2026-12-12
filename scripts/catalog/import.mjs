@@ -2,14 +2,15 @@
 //   MusicBrainz dump (CC0): recordings with YouTube links, artists, aliases, YouTube channels, genres
 //   Canonical MusicBrainz data (CC0): merges duplicate recordings, album (year from the dump's release dates)
 //   ListenBrainz (CC0): popularity
-// Usage: node scripts/catalog/import.mjs <mbdump dir> <mbdump-derived dir> <canonical dir>
+//   AcousticBrainz low-level features (CC0, frozen 2022): tempo and key, from every CSV in the optional 4th dir
+// Usage: node scripts/catalog/import.mjs <mbdump dir> <mbdump-derived dir> <canonical dir> [acousticbrainz dir]
 // Without MONGODB_URL it only writes catalog-import.json (a dry run with counts and samples).
-import { createReadStream, readFileSync, writeFileSync } from "node:fs";
-import { assignVideos, buildLists, csvReader, uuidList, videoRank } from "./catalogBuild.mjs";
+import { createReadStream, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { assignVideos, buildLists, camelotKey, csvReader, medianBpm, mostCommon, uuidList, videoRank } from "./catalogBuild.mjs";
 import { dumpRow, youtubeChannel, youtubeVideoId } from "./youtubeLinks.mjs";
 
-const [core, derived, canonical] = process.argv.slice(2);
-if (!core || !derived || !canonical) throw new Error("Usage: import.mjs <mbdump dir> <mbdump-derived dir> <canonical dir>");
+const [core, derived, canonical, acousticDir] = process.argv.slice(2);
+if (!core || !derived || !canonical) throw new Error("Usage: import.mjs <mbdump dir> <mbdump-derived dir> <canonical dir> [acousticbrainz dir]");
 const MAX_SONGS = Number(process.env.CATALOG_MAX_SONGS) || 1_000_000;
 const VIDEO_ATTRIBUTE_GID = "112054d5-e706-4dd8-99ea-09aabee36cd6";
 const USER_AGENT = "HeyKasa-catalog-import/1.0 (https://github.com/6NCLegend9/Spotify-clone)";
@@ -40,7 +41,7 @@ async function eachCsv(file, header, visit) {
   for await (const batch of lineBatches(file)) {
     for (const line of batch) {
       const row = read(line);
-      if (row) visit(row);
+      if (row && visit(row) === false) return; // the visitor is done with this file
     }
   }
 }
@@ -170,8 +171,10 @@ await eachCsv(`${canonical}/canonical_recording_redirect.csv`, ["recording_mbid"
   if (recordings.has(row.recording_mbid)) canonicalOf.set(row.recording_mbid, row.canonical_recording_mbid);
 });
 const groups = new Map(); // canonical gid -> { mbid, recording, videos }
+const mergedInto = new Map(); // duplicate recording gid -> canonical gid, so AcousticBrainz rows of either count for the song
 for (const [gid, recording] of recordings) {
   const key = canonicalOf.get(gid) || gid;
+  if (key !== gid) mergedInto.set(gid, key);
   const group = groups.get(key) || { mbid: key, recording: null, videos: new Map(), popularity: 0, listens: 0 };
   if (!group.recording || gid === key) group.recording = recording;
   for (const [id, rank] of recording.videos) group.videos.set(id, Math.min(rank, group.videos.get(id) ?? rank));
@@ -295,6 +298,41 @@ const songs = assignVideos([...groups.values()]).slice(0, MAX_SONGS).map((group)
 }).filter((song) => song.artists.length);
 groups.clear();
 
+// --- Tempo and key from AcousticBrainz: rows of the kept songs' recordings only, several submissions each ---
+const acoustic = new Map(songs.map((song) => [song.mbid, { bpms: [], keys: [] }]));
+const acousticFields = new Set(); // what the CSVs had: only those are cleared from songs that lack them
+const acousticFiles = acousticDir ? readdirSync(acousticDir, { recursive: true }).filter((name) => name.endsWith(".csv")).sort() : [];
+if (!acousticFiles.length) log(`no AcousticBrainz CSV${acousticDir ? ` in ${acousticDir}` : ""}: tempo and key skipped`);
+for (const name of acousticFiles) {
+  let columns = null;
+  await eachCsv(`${acousticDir}/${name}`, null, (row) => {
+    if (!columns) {
+      columns = { bpm: "bpm" in row, key: "key_key" in row && "key_scale" in row };
+      if (!("mbid" in row) || (!columns.bpm && !columns.key)) {
+        log(`AcousticBrainz ${name} skipped, no mbid with bpm or key_key and key_scale columns. Header: ${Object.keys(row).join(",")}`);
+        return false;
+      }
+      if (columns.bpm) acousticFields.add("bpm");
+      if (columns.key) acousticFields.add("key");
+    }
+    const entry = acoustic.get(mergedInto.get(row.mbid) || row.mbid);
+    if (!entry) return;
+    if (columns.bpm) entry.bpms.push(Number(row.bpm));
+    const key = columns.key && camelotKey(row.key_key, row.key_scale);
+    if (key) entry.keys.push(key);
+  });
+}
+mergedInto.clear();
+for (const song of songs) {
+  const { bpms, keys } = acoustic.get(song.mbid);
+  const bpm = medianBpm(bpms);
+  const key = mostCommon(keys);
+  if (bpm) song.bpm = bpm;
+  if (key) song.key = key;
+}
+acoustic.clear();
+log(`AcousticBrainz files: ${acousticFiles.length}, songs with tempo: ${songs.filter((song) => song.bpm).length}, with key: ${songs.filter((song) => song.key).length}`);
+
 const artistDocs = new Map();
 for (const song of songs) {
   for (const { mbid } of song.artists) {
@@ -323,6 +361,8 @@ const report = {
   withYear: songs.filter((song) => song.album?.year).length,
   withLength: songs.filter((song) => song.durationSec).length,
   withGenre: songs.filter((song) => song.genres.length).length,
+  withTempo: songs.filter((song) => song.bpm).length,
+  withKey: songs.filter((song) => song.key).length,
   withListeners: songs.filter((song) => song.popularity > 0).length,
   artists: artistDocs.size,
   artistsWithChannel: [...artistDocs.values()].filter((artist) => artist.youtubeChannelId).length,
@@ -377,7 +417,7 @@ if (process.env.MONGODB_URL && popularityError) {
   }
 
   // The player's reports set dead and broken; the import leaves dead alone.
-  await upsertAll(CatalogSong, songs, { broken: false }, ["album", "durationSec"]);
+  await upsertAll(CatalogSong, songs, { broken: false }, ["album", "durationSec", ...acousticFields]);
   // Labels make videos private for a while: once a month dead marks are forgotten, and the player
   // reports (and oEmbed confirms) the ones still gone.
   if (runStart.getUTCDate() <= 7) await CatalogSong.updateMany({ "dead.0": { $exists: true } }, { $set: { dead: [], broken: false } });
@@ -421,6 +461,8 @@ console.log(`## Song catalog import (MusicBrainz ${report.dump}, canonical ${rep
 | With album year | ${n(report.withYear)} |
 | With length | ${n(report.withLength)} |
 | With genre | ${n(report.withGenre)} |
+| With tempo | ${n(report.withTempo)} |
+| With key | ${n(report.withKey)} |
 | With ListenBrainz listeners | ${n(report.withListeners)} |
 | Artists | ${n(report.artists)} (${n(report.artistsWithChannel)} with a YouTube channel) |
 | Lists | ${lists.length} |

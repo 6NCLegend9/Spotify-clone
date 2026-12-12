@@ -1,7 +1,8 @@
 name: Catalog import
 
 # Phase 2 of the song catalog: fill catalogSongs, catalogArtists and catalogLists from open data (CC0):
-# the MusicBrainz dump (published Wednesday and Saturday), canonical MusicBrainz data and ListenBrainz.
+# the MusicBrainz dump (published Wednesday and Saturday), canonical MusicBrainz data, ListenBrainz and
+# AcousticBrainz (tempo and key, frozen since 2022).
 # Writes only when the MONGODB_URL secret is set (database name from the CATALOG_DB_NAME variable);
 # otherwise it is a dry run that reports counts and samples.
 on:
@@ -86,8 +87,27 @@ jobs:
           find canonical-raw -name '*.csv' -exec mv {} canonical/ \;
           ls -la canonical
           head -c 600 canonical/canonical_musicbrainz_data.csv; echo
+      - name: Download AcousticBrainz tempo and key
+        # Frozen since 2022 and optional: if this fails, the import runs without tempo and key.
+        continue-on-error: true
+        run: |
+          base=https://data.metabrainz.org/pub/musicbrainz/acousticbrainz/dumps/acousticbrainz-lowlevel-features-20220623
+          mkdir -p "$WORK/acousticbrainz"
+          cd "$WORK"
+          curl -fsS -o ab-sha256sums "$base/sha256sums"
+          cat ab-sha256sums
+          for part in rhythm tonal; do
+            archive=acousticbrainz-lowlevel-features-20220623-$part.tar.zst
+            curl -fsSL --retry 3 -o "$archive" "$base/$archive"
+            echo "$(grep -m1 -- "$archive" ab-sha256sums | cut -d' ' -f1)  $archive" | sha256sum -c -
+            mkdir -p "acousticbrainz/$part"
+            tar --zstd -xf "$archive" -C "acousticbrainz/$part" --wildcards '*.csv'
+            rm "$archive"
+          done
+          find acousticbrainz -name '*.csv' | sort | while read -r csv; do ls -la "$csv"; head -c 300 "$csv"; echo; done
+          df -h .
       - name: Import
-        run: node --max-old-space-size=13000 scripts/catalog/import.mjs "$WORK/mbdump" "$WORK/derived/mbdump" "$WORK/canonical" | tee import.md
+        run: node --max-old-space-size=13000 scripts/catalog/import.mjs "$WORK/mbdump" "$WORK/derived/mbdump" "$WORK/canonical" "$WORK/acousticbrainz" | tee import.md
       - if: always()
         run: test -f import.md && cat import.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()

@@ -103,6 +103,63 @@ test("canonical CSV: quotes, commas, lines inside quotes, with or without a head
   assert.deepEqual(uuidList("{11111111-1111-4111-8111-111111111111,22222222-2222-4222-8222-222222222222}").length, 2);
 });
 
+test("AcousticBrainz key -> Camelot code, sharps, flats and enharmonics", async () => {
+  const { camelotKey } = await import("./catalog/catalogBuild.mjs");
+  assert.equal(camelotKey("A", "minor"), "8A");
+  assert.equal(camelotKey("C", "major"), "8B");
+  assert.equal(camelotKey("F#", "minor"), "11A");
+  assert.equal(camelotKey("Gb", "minor"), "11A");
+  assert.equal(camelotKey("Db", "major"), "3B");
+  assert.equal(camelotKey("C#", "major"), "3B");
+  assert.equal(camelotKey("C♯", "major"), "3B");
+  assert.equal(camelotKey("Eb", "minor"), "2A");
+  assert.equal(camelotKey("D#", "minor"), "2A");
+  assert.equal(camelotKey("B", "major"), "1B");
+  assert.equal(camelotKey("Cb", "major"), "1B");
+  assert.equal(camelotKey("G#", "minor"), "1A");
+  assert.equal(camelotKey("E", "major"), "12B");
+  assert.equal(camelotKey("C#", "minor"), "12A");
+  assert.equal(camelotKey("F", "major"), "7B");
+  assert.equal(camelotKey(" bb ", "Minor"), "3A");
+  // Every key of the wheel once: 12 major and 12 minor codes.
+  const names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+  const codes = names.flatMap((name) => [camelotKey(name, "major"), camelotKey(name, "minor")]);
+  assert.equal(new Set(codes).size, 24);
+  assert.ok(codes.every((code) => /^(?:[1-9]|1[0-2])[AB]$/.test(code)), codes.join(" "));
+  for (const [key, scale] of [["", "major"], ["H", "minor"], ["C##", "major"], ["C", "dorian"], ["C", "constructor"], [null, null]]) {
+    assert.equal(camelotKey(key, scale), "", `${key} ${scale}`);
+  }
+});
+
+test("AcousticBrainz submissions -> median tempo and most common key", async () => {
+  const { csvObjects, medianBpm, mostCommon } = await import("./catalog/catalogBuild.mjs");
+  assert.equal(medianBpm([120]), 120);
+  assert.equal(medianBpm([118, 122]), 120);
+  assert.equal(medianBpm([140.04, 90, 120.11]), 120.1);
+  assert.equal(medianBpm([30, 300, Number.NaN, 0, 128.26]), 128.3);
+  assert.equal(medianBpm([39.9, 250.1]), undefined);
+  assert.equal(medianBpm([]), undefined);
+  assert.equal(mostCommon(["4A", "8B", "8B"]), "8B");
+  assert.equal(mostCommon(["4A", "8B", "8B", "4A"]), "4A"); // a tie goes to the first seen
+  assert.equal(mostCommon([]), undefined);
+  // Their CSVs always start with a header, whatever its column names look like.
+  const rows = [];
+  for await (const row of csvObjects(["mbid,bpm,hpcp_0", "x,120,1"], null)) rows.push(row);
+  assert.deepEqual(rows, [{ mbid: "x", bpm: "120", hpcp_0: "1" }]);
+});
+
+test("catalog tracks carry tempo and key only when the song has them", async () => {
+  const { catalogTrack, songSearchPipeline } = await import("../src/utils/catalogShape.mjs");
+  const track = catalogTrack({ _id: "dQw4w9WgXcQ", title: "x", bpm: 113.5, key: "4B" });
+  assert.equal(track.bpm, 113.5);
+  assert.equal(track.key, "4B");
+  assert.equal("bpm" in catalogTrack({ _id: "dQw4w9WgXcQ", title: "x" }), false);
+  assert.equal("key" in catalogTrack({ _id: "dQw4w9WgXcQ", title: "x" }), false);
+  const { $project } = songSearchPipeline("x").at(-1);
+  assert.equal($project.bpm, 1);
+  assert.equal($project.key, 1);
+});
+
 test("each video belongs to one song, the most popular one, best link first", async () => {
   const { assignVideos, videoRank, MAX_ALTERNATES } = await import("./catalog/catalogBuild.mjs");
   assert.equal(videoRank({ free: true, video: true }), 0);

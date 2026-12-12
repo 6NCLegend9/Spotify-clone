@@ -6,7 +6,9 @@ Do the steps in order. Each step says where to click and what to check.
 ## 1. What the catalog is
 
 The catalog is HeyKasa's own database of songs and music videos, kept in MongoDB.
-It is built from open data that we may copy and keep forever (all CC0): MusicBrainz (songs, artists, YouTube links, genres), canonical MusicBrainz data (merges duplicate recordings, adds album and year) and ListenBrainz (popularity).
+It is built from open data that we may copy and keep forever (all CC0): MusicBrainz (songs, artists, YouTube links, genres), canonical MusicBrainz data (merges duplicate recordings, adds album and year), ListenBrainz (popularity) and AcousticBrainz (tempo and key; frozen since 2022, so songs released later have neither).
+Tempo is `bpm` (40 to 250, the median of AcousticBrainz's analyses of the song). Key is `key` in Camelot notation, `1A` to `12B`: A is minor, B is major (`8A` = A minor, `8B` = C major).
+
 The live catalog also includes two batches from the [December 2026 Discogs masters export](https://data.discogs.com/?prefix=data%2F2026%2F).
 These songs have `source: "discogs"` and a `discogsMasterId` identifying the source release. They link to MusicBrainz artists and have no recording MBID or listener count from MusicBrainz or ListenBrainz.
 The second batch added 6,500 artist profiles using Wikidata links between [Discogs artist IDs](https://www.wikidata.org/wiki/Property:P1953) and [MusicBrainz artist IDs](https://www.wikidata.org/wiki/Property:P434). These profiles have no `fetchedAt` until the scheduled MusicBrainz import first sees them.
@@ -106,6 +108,8 @@ Set the secrets and variables first. A run uses the values that exist when it st
 ### 3.2 How long it takes
 
 It downloads about 7 GB of MusicBrainz data, then about 2 GB more (derived tables and canonical data).
+Then about 1.9 GB of AcousticBrainz features: `rhythm` (about 1 GB, has the tempo) and `tonal` (843 MB, has the key), each unpacked to one CSV file of several GB with about 29.4 million rows.
+If that download fails, the step shows a warning and the import runs without tempo and key.
 Then it asks ListenBrainz for popularity, 1,000 songs per request.
 GitHub allows the job up to 340 minutes.
 To see progress, open the run > **Import** step. Lines like `popularity 300000/…` appear every 100,000 songs.
@@ -117,7 +121,7 @@ Open the finished run. The **Summary** page shows a table:
 | Row | What to check |
 |---|---|
 | Songs | Close to the cap, or lower if fewer songs have YouTube links. |
-| With album / length / genre / ListenBrainz listeners | How complete the song details are. |
+| With album / length / genre / tempo / key / ListenBrainz listeners | How complete the song details are. |
 | Artists | Number of artists, and how many have a YouTube channel. |
 | Lists | Top songs, up to 30 genres, one per decade from the 1950s, and new releases. |
 | Written to the database | Must say **yes**. "no (dry run)" means nothing was saved (see section 6). |
@@ -258,6 +262,7 @@ Running it again is safe: it then finds 0 to clean.
 | Log: `kept N stale catalogSongs …` | Over 10% fewer songs than last time: a bad dump, or you lowered `CATALOG_MAX_SONGS` | Bad dump: wait for the next run. Lower cap on purpose: one run needs `CATALOG_ALLOW_SHRINK=1`. The workflow does not pass it today; ask your coding agent. |
 | Import fails while connecting to MongoDB | Network Access blocks GitHub, or wrong user or password | Check 2.2, update the secret, run again. |
 | Log: `search index … not set` | The import could not create the index | Create it in Atlas from `search-indexes.json` (3.4). |
+| Summary: "With tempo" or "With key" is 0 | The AcousticBrainz download failed (warning on the **Download AcousticBrainz tempo and key** step), or its CSV has other column names (log: `AcousticBrainz … skipped … Header: …`). Songs keep the tempo and key they had. | Download failed: wait for the next run. Other column names: post the header line to your coding agent. |
 | Site search shows no songs | Index missing or not **Ready**, or the site reads another database (Preview without Vercel `CATALOG_DB_NAME`) | Check 3.4 and 4.1. Search results are cached up to 15 minutes. |
 | Site still looks like YouTube mode (no "Can't find the song you want?") | Not redeployed, wrong environment ticked, or value not exactly `database` | Fix the variable, redeploy. |
 | No **Run workflow** button | The workflow is not on `main` yet | Push a change to an import file (2.5), or merge. |

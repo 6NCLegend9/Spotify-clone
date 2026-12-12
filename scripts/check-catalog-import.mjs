@@ -11,6 +11,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const N = "\\N";
 const nirvanaRecording = "5fb524f1-8cc8-4c04-a921-e34c0a911ea7";
+const nirvanaDuplicate = "0c3a8e2d-6f2b-4b8e-9a3c-2f1d5e7b9a11"; // merged into nirvanaRecording by the canonical data
+const unknownRecording = "00000000-0000-4000-8000-000000000000";
 const rickRecording = "8f3471b5-7e6a-48da-86a9-c1c07a0f47ae";
 const nevermindRemaster = "b52a8f31-b5ab-34e9-92f4-f5b7110220f0";
 const nevermindOriginal = "1b022e01-4da6-387b-8658-8678046e4cef";
@@ -36,18 +38,21 @@ function runImport() {
         ["10", "u-10", "https://www.youtube.com/watch?v=hTWKbfoikeg"],
         ["11", "u-11", "https://www.youtube.com/channel/UCzGrOwm7O0ILY9h3Dq3RTPg"],
         ["12", "u-12", "https://youtu.be/dQw4w9WgXcQ"],
+        ["13", "u-13", "https://youtu.be/nirvanaLive"],
       ],
-      l_recording_url: [["1", "100", "1000", "10"], ["2", "101", "1001", "12"]],
+      l_recording_url: [["1", "100", "1000", "10"], ["2", "101", "1001", "12"], ["3", "103", "1002", "13"]],
       l_artist_url: [["1", "102", "500", "11"]],
       link: [
         ["100", "1", N, N, N, N, N, N, "1", "2020-01-01", "f"],
         ["101", "1", N, N, N, N, N, N, "0", "2020-01-01", "f"],
         ["102", "2", N, N, N, N, N, N, "0", "2020-01-01", "f"],
+        ["103", "1", N, N, N, N, N, N, "0", "2020-01-01", "f"],
       ],
       link_attribute: [["100", "5", "2020-01-01"]],
       recording: [
         ["1000", nirvanaRecording, "Smells Like Teen Spirit", "50", "301000", "", "0", "2020-01-01", "t"],
         ["1001", rickRecording, "Never Gonna Give You Up", "51", "213000", "", "0", "2020-01-01", "t"],
+        ["1002", nirvanaDuplicate, "Smells Like Teen Spirit", "50", "301000", "", "0", "2020-01-01", "f"],
       ],
       artist_credit_name: [["50", "0", "500", "Nirvana", ""], ["51", "0", "501", "Rick Astley", ""]],
       artist: [
@@ -75,7 +80,34 @@ function runImport() {
     });
     const canonical = path.join(work, "canonical");
     mkdirSync(canonical);
-    writeFileSync(path.join(canonical, "canonical_recording_redirect.csv"), "recording_mbid,canonical_recording_mbid,canonical_release_mbid\n");
+    writeFileSync(path.join(canonical, "canonical_recording_redirect.csv"), [
+      "recording_mbid,canonical_recording_mbid,canonical_release_mbid",
+      `${nirvanaDuplicate},${nirvanaRecording},${nevermindRemaster}`,
+    ].join("\n") + "\n");
+    // AcousticBrainz feature CSVs as its dump code writes them (Python csv: header first, CRLF), one per tar.
+    const acoustic = (part, header, rows) => {
+      const dir = path.join(work, "acousticbrainz", part, "acousticbrainz-lowlevel-features-20220624");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, `acousticbrainz-lowlevel-features-20220624-${part}.csv`), [header, ...rows].join("\r\n") + "\r\n");
+    };
+    acoustic("rhythm", "mbid,submission_offset,bpm,bpm_histogram_first_peak_bpm_mean,bpm_histogram_first_peak_bpm_median,bpm_histogram_second_peak_bpm_mean,bpm_histogram_second_peak_bpm_median,danceability,onset_rate", [
+      `${nirvanaRecording},0,116.84,117,117,0,0,1.1,3.2`,
+      `${nirvanaRecording},1,30.5,30,30,0,0,1.1,3.2`, // out of range: left out
+      `${nirvanaDuplicate},0,117.5,117,117,0,0,1.1,3.2`,
+      `${rickRecording},0,112.5,113,113,0,0,1.2,3.0`,
+      `${rickRecording},1,114.5,113,113,0,0,1.2,3.0`,
+      `${unknownRecording},0,99,99,99,0,0,1,3`,
+    ]);
+    acoustic("tonal", "mbid,submission_offset,key_key,key_scale,tuning_frequency,tuning_equal_tempered_deviation", [
+      `${nirvanaRecording},0,Ab,major,440,0.1`,
+      `${nirvanaRecording},1,F,minor,440,0.1`,
+      `${nirvanaDuplicate},0,F,minor,440,0.1`,
+      `${rickRecording},0,Db,major,440,0.1`,
+      `${rickRecording},1,A#,minor,440,0.1`,
+      `${unknownRecording},0,C,major,440,0.1`,
+    ]);
+    // Not tempo or key: logged with its header and skipped.
+    acoustic("lowlevel", "mbid,submission_offset,average_loudness,dynamic_complexity,mfcc_zero_mean", [`${nirvanaRecording},0,0.9,3.1,-600`]);
     // The real header (Dec 2026): no year column.
     writeFileSync(path.join(canonical, "canonical_musicbrainz_data.csv"), [
       "id,artist_credit_id,artist_mbids,artist_credit_name,release_mbid,release_name,recording_mbid,recording_name,combined_lookup,score",
@@ -90,15 +122,15 @@ function runImport() {
     };\n`);
     const env = { ...process.env };
     delete env.MONGODB_URL;
-    execFileSync(process.execPath, ["--import", pathToFileURL(stub).href, path.join(root, "scripts/catalog/import.mjs"), "core", "derived", "canonical"], { cwd: work, env, stdio: "pipe" });
-    return JSON.parse(readFileSync(path.join(work, "catalog-import.json"), "utf8"));
+    const log = execFileSync(process.execPath, ["--import", pathToFileURL(stub).href, path.join(root, "scripts/catalog/import.mjs"), "core", "derived", "canonical", "acousticbrainz"], { cwd: work, env, stdio: "pipe" }).toString();
+    return { report: JSON.parse(readFileSync(path.join(work, "catalog-import.json"), "utf8")), log };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
-test("import dry run: songs, album years from release dates, decade lists", () => {
-  const report = runImport();
+test("import dry run: songs, album years from release dates, decade lists, tempo and key", () => {
+  const { report, log } = runImport();
   assert.equal(report.songs, 2);
   assert.equal(report.withAlbum, 2);
   assert.equal(report.withYear, 2);
@@ -111,4 +143,17 @@ test("import dry run: songs, album years from release dates, decade lists", () =
   assert.equal(report.artistsWithChannel, 1);
   assert.ok(report.lists.includes("decade:1990s (1)"), report.lists.join(", "));
   assert.ok(report.lists.includes("decade:1980s (1)"), report.lists.join(", "));
+  // The merged duplicate's video is an alternate, and its AcousticBrainz rows count for the song:
+  // median of 116.84 and 117.5 (30.5 is out of range); F minor twice beats A-flat major once.
+  assert.deepEqual(nirvana.alternates, ["nirvanaLive"]);
+  assert.equal(nirvana.bpm, 117.2);
+  assert.equal(nirvana.key, "4A");
+  // Two submissions: the median is their mean; D-flat major and A-sharp minor tie, so the first seen wins.
+  const rick = report.sample.find((song) => song.mbid === rickRecording);
+  assert.equal(rick.bpm, 113.5);
+  assert.equal(rick.key, "3B");
+  assert.equal(report.withTempo, 2);
+  assert.equal(report.withKey, 2);
+  assert.match(log, /\| With tempo \| 2 \|/);
+  assert.match(log, /lowlevel\.csv skipped.*Header: mbid,submission_offset,average_loudness/);
 });

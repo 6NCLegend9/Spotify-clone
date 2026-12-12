@@ -27,6 +27,9 @@ const schema = new mongoose.Schema(
       year: { type: Number, min: 1800, max: 2200 },
     },
     durationSec: { type: Number, min: 1, max: 86_400 },
+    // From AcousticBrainz: median tempo of its analyses, and the Camelot key (minor "A", major "B": 8A = A minor, 8B = C major).
+    bpm: { type: Number, min: 40, max: 250 },
+    key: { type: String, match: /^(?:[1-9]|1[0-2])[AB]$/ },
     genres: { type: [String], default: [], validate: (values) => values.length <= 20 },
     popularity: { type: Number, min: 0, default: 0 },
     // Other videos of the same recording, tried when the main one can't play.
