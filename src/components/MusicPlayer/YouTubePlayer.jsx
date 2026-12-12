@@ -69,7 +69,6 @@ import { decodeTrackFields } from "@/utils/text";
 import { buildRadioDiscoveryQueries, collectRadioArtistExclusions, diversifyRadioTracks, radioArtistIdentity } from "@/utils/radioSeed.mjs";
 import { buildYoutubeSearchUrl } from "@/utils/youtubeSearchUrl.mjs";
 import { createPlaybackClockStore, publishPlaybackTick } from "./playbackClock";
-import useYoutubeCaptions from "@/hooks/useYoutubeCaptions";
 import useWakeLock from "@/hooks/useWakeLock";
 import useKeyboardShortcuts from "@/hooks/useKeyboardShortcuts";
 import { updateSetting } from "@/redux/features/settingsSlice";
@@ -288,7 +287,14 @@ function YouTubePlayer() {
   useWakeLock(shouldHoldPlaybackWakeLock({ isPlaying, mediaTheater, videoVisible }));
   const karaokeHasLinesRef = useRef(false);
   const karaokeSurface = Boolean(mediaTheater);
-  const karaokeLines = useYoutubeCaptions(videoId, karaokeSurface && captionsEnabled);
+  // Karaoke in the theater view uses LRCLIB synced lyrics; YouTube captions are not ours to read.
+  const karaokeLyrics = useSyncedLyrics({
+    title: video?.title || "",
+    artist: video?.channel || "",
+    duration,
+    enabled: Boolean(video?.title) && karaokeSurface && captionsEnabled,
+  });
+  const karaokeLines = karaokeLyrics.data?.synced ? karaokeLyrics.lines : [];
   const karaokeHasLines = karaokeLines.length > 0;
   karaokeHasLinesRef.current = karaokeHasLines;
   const autoExtendingRef = useRef(null);
@@ -1025,6 +1031,15 @@ function YouTubePlayer() {
     const rejected = rejectedIds || alternateAttemptRef.current.rejectedIds;
     if (failedTrack?.id) rejected.add(failedTrack.id);
     try {
+      // Another video of the same song from the catalog first; a search only when it has none.
+      const own = await requestJson(`/api/catalog/alternates?id=${encodeURIComponent(failedTrack?.id || "")}`, {
+        fallbackTitle: "Could not find another upload",
+        fallbackMessage: "Choose another song or retry playback.",
+      }).catch(() => null);
+      const sameSong = (Array.isArray(own?.tracks) ? own.tracks : [])
+        .map((item) => decodeTrackFields(item))
+        .find((item) => item?.id && !rejected.has(item.id));
+      if (sameSong) return sameSong;
       const data = await requestJson(
         buildYoutubeSearchUrl({ type: "video", q: query }, "queue"),
         {

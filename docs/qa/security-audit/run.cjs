@@ -137,7 +137,7 @@ async function routeCall(file,method,body,url='/api/audit',origin) {
    await record('foreign-origin:'+file+':'+method,()=>routeCall(file,method,{},'/api/audit','https://attacker.invalid'));
   }
  }
- const getRoutes=[['youtube-captions','videoId'],['youtube-videos','id'],['youtube-playlist','id'],['youtube-channel','id'],['youtube-album','id'],['youtube-radio','id']];
+ const getRoutes=[['youtube-videos','id'],['youtube-playlist','id'],['youtube-channel','id'],['youtube-album','id'],['youtube-radio','id']];
  for(const [name,key] of getRoutes)for(let j=0;j<values.length;j++){
   const raw=values[j]===undefined?'':typeof values[j]==='object'?JSON.stringify(values[j]):String(values[j]);
   await record(`query:${name}:case:${j}`,()=>routeCall(`src/app/api/${name}/route.js`,'GET',null,`/api/${name}?${key}=${encodeURIComponent(raw)}`));

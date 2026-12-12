@@ -120,3 +120,38 @@ export function buildLists(songs, { year = new Date().getUTCFullYear(), size = 2
   lists.push({ _id: "new", title: "New releases", kind: "new", songs: pick(songs, (song) => song.album?.year >= year - 1, size) });
   return lists.filter((list) => list.songs.length);
 }
+
+/** Words of a text: lower-case letters and digits, accents removed. */
+export const words = (text) => String(text || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+
+/** Share (0 to 1) of the query's words that the candidate contains. */
+export function wordMatch(query, candidate) {
+  const wanted = [...new Set(words(query))];
+  if (!wanted.length) return 0;
+  const present = new Set(words(candidate));
+  return wanted.filter((word) => present.has(word)).length / wanted.length;
+}
+
+/** YouTube videos in a MusicBrainz recording lookup (inc=url-rels), best link first, ended links skipped. */
+export function recordingVideos(relations, youtubeVideoId) {
+  const videos = new Map();
+  for (const relation of relations || []) {
+    if (relation?.ended || (relation?.type !== "free streaming" && relation?.type !== "streaming")) continue;
+    const id = youtubeVideoId(relation.url?.resource);
+    if (!id) continue;
+    const rank = videoRank({ free: relation.type === "free streaming", video: (relation.attributes || []).includes("video") });
+    videos.set(id, Math.min(rank, videos.get(id) ?? rank));
+  }
+  return [...videos].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+}
+
+/** Songs that came from the YouTube API and must be refreshed or removed (YouTube policy III.E.4: 30 days). */
+export const refreshBefore = (now = Date.now()) => new Date(now - 25 * 86_400_000);
+
+/** Seconds of an ISO 8601 duration as YouTube gives it ("PT1H2M3S"), 0 when unknown. */
+export function isoSeconds(value) {
+  const match = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(String(value || ""));
+  if (!match) return 0;
+  const [, days = 0, hours = 0, minutes = 0, seconds = 0] = match.map((part) => Number(part) || 0);
+  return days * 86_400 + hours * 3600 + minutes * 60 + seconds;
+}

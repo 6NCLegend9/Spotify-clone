@@ -103,3 +103,24 @@ test("nightly lists: top, genres, decades and new releases with artist variety",
   assert.equal(lists["decade:1950s"], undefined);
   assert.equal(Object.keys(lists).some((id) => !/^[a-z0-9:-]{1,60}$/.test(id)), false);
 });
+
+test("song requests: word matching, MusicBrainz links and YouTube durations", async () => {
+  const { isoSeconds, recordingVideos, refreshBefore, wordMatch, words } = await import("./catalog/catalogBuild.mjs");
+  assert.deepEqual(words("Beyoncé – Halo (Live)"), ["beyonce", "halo", "live"]);
+  assert.equal(wordMatch("beyonce halo", "Halo Beyoncé"), 1);
+  assert.equal(wordMatch("daft punk one more time", "One More Time Daft Punk"), 1);
+  assert.equal(wordMatch("daft punk around the world", "One More Time Daft Punk"), 0.4);
+  assert.equal(wordMatch("", "anything"), 0);
+  assert.deepEqual(recordingVideos([
+    { type: "streaming", url: { resource: "https://youtu.be/paid0000000" } },
+    { type: "free streaming", attributes: ["video"], url: { resource: "https://www.youtube.com/watch?v=best0000000" } },
+    { type: "free streaming", ended: true, url: { resource: "https://www.youtube.com/watch?v=gone0000000" } },
+    { type: "purchase for download", url: { resource: "https://www.youtube.com/watch?v=shop0000000" } },
+    { type: "free streaming", url: { resource: "https://open.spotify.com/track/x" } },
+  ], youtubeVideoId), ["best0000000", "paid0000000"]);
+  assert.equal(isoSeconds("PT3M33S"), 213);
+  assert.equal(isoSeconds("PT1H"), 3600);
+  assert.equal(isoSeconds("P1DT1S"), 86_401);
+  assert.equal(isoSeconds("bogus"), 0);
+  assert.equal(refreshBefore(Date.UTC(2026, 0, 31)).toISOString(), "2026-01-06T00:00:00.000Z");
+});

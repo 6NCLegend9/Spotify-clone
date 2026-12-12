@@ -17,6 +17,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import EmptyState from "@/components/EmptyState";
 import UserMessage from "@/components/UserMessage";
+import SongRequestButton from "@/components/SongRequestButton";
 import { requestJson } from "@/services/http";
 import { toUserError } from "@/utils/userError";
 import { cleanArtist, cleanTitle } from "@/utils/text";
@@ -583,6 +584,7 @@ function AccountSearchResults({ query }) {
           </div>
         </div>
       )}
+      {!loading && !songError && resultType === "video" && searchSource === "catalog" && <SongRequestButton query={query} />}
       {pageError && <div className="mt-4"><UserMessage title={pageError.title} message={pageError.message} onRetry={loadMore} /></div>}
       {!loading && !isAll && nextPageToken && <button type="button" className="btn-ghost mt-6 min-h-12 px-5" disabled={loadingMore} onClick={loadMore}>{loadingMore ? "Loading..." : "Load more results"}</button>}
     </section>

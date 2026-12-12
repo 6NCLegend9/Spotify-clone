@@ -32,7 +32,10 @@ for await (const [id, , , , type0, type1, name] of rows(core, "link_type")) {
 let videoAttributeId = null;
 for await (const [id, , , , gid] of rows(core, "link_attribute_type")) if (gid === VIDEO_ATTRIBUTE_GID) videoAttributeId = id;
 const linkType = new Map();
-for await (const [id, type] of rows(core, "link")) if (recordingTypes.has(type) || artistYoutubeTypes.has(type)) linkType.set(id, type);
+// link: id link_type begin(3) end(3) attribute_count created ended; an ended link no longer holds.
+for await (const [id, type, , , , , , , , , ended] of rows(core, "link")) {
+  if (ended !== "t" && (recordingTypes.has(type) || artistYoutubeTypes.has(type))) linkType.set(id, type);
+}
 const videoLinks = new Set();
 for await (const [link, attribute] of rows(core, "link_attribute")) if (attribute === videoAttributeId && linkType.has(link)) videoLinks.add(link);
 const urlVideo = new Map();
@@ -245,6 +248,7 @@ if (process.env.MONGODB_URL && popularityError) {
   const { default: CatalogSong } = await import("../../src/models/CatalogSong.js");
   const { default: CatalogArtist } = await import("../../src/models/CatalogArtist.js");
   const { default: CatalogList } = await import("../../src/models/CatalogList.js");
+  const { default: SongRequest } = await import("../../src/models/SongRequest.js");
   await mongoose.connect(process.env.MONGODB_URL, { dbName: process.env.DB_NAME || undefined });
   await Promise.all([CatalogSong.createIndexes(), CatalogArtist.createIndexes(), CatalogList.createIndexes()]);
 
@@ -272,7 +276,9 @@ if (process.env.MONGODB_URL && popularityError) {
   // The player marks songs broken; the import leaves that flag alone.
   await upsertAll(CatalogSong, songs, { broken: false });
   await upsertAll(CatalogArtist, [...artistDocs.values()], { similar: [] });
-  report.removedSongs = await removeStale(CatalogSong, { source: "musicbrainz" }, songs.length);
+  // Songs added for a "Request this song" stay even when they are below the cap.
+  const requested = await SongRequest.distinct("songId", { status: "added" });
+  report.removedSongs = await removeStale(CatalogSong, { source: "musicbrainz", _id: { $nin: requested } }, songs.length);
   report.removedArtists = await removeStale(CatalogArtist, {}, artistDocs.size);
   await CatalogList.bulkWrite(lists.map((list) => ({ replaceOne: { filter: { _id: list._id }, replacement: list, upsert: true } })));
   await CatalogList.deleteMany({ _id: { $nin: lists.map((list) => list._id) } });

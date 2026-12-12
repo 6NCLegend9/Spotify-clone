@@ -92,8 +92,8 @@ jobs:
           node-version: 22.x
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Verify authentication, notification races and explicit Jam index migration on local MongoDB
-        run: node --test scripts/check-desktop-auth-grants.mjs scripts/check-notification-reads.mjs scripts/check-jam-room-index.mjs
+      - name: Verify authentication, notification races, Jam index migration and song requests on local MongoDB
+        run: node --test scripts/check-desktop-auth-grants.mjs scripts/check-notification-reads.mjs scripts/check-jam-room-index.mjs scripts/check-song-requests.mjs
 
   desktop-discord-ipc:
     name: Desktop IPC and policy (${{ matrix.os }})
