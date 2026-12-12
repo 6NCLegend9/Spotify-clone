@@ -1,6 +1,6 @@
 // Phase 2 of the song catalog: fill catalogSongs, catalogArtists and catalogLists from open data.
 //   MusicBrainz dump (CC0): recordings with YouTube links, artists, aliases, YouTube channels, genres
-//   Canonical MusicBrainz data (CC0): merges duplicate recordings, album and year
+//   Canonical MusicBrainz data (CC0): merges duplicate recordings, album (year from the dump's release dates)
 //   ListenBrainz (CC0): popularity
 // Usage: node scripts/catalog/import.mjs <mbdump dir> <mbdump-derived dir> <canonical dir>
 // Without MONGODB_URL it only writes catalog-import.json (a dry run with counts and samples).
@@ -181,15 +181,40 @@ for (const [gid, recording] of recordings) {
 canonicalOf.clear();
 recordings.clear();
 const albums = new Map();
-const canonicalHeader = ["id", "artist_credit_id", "artist_mbids", "artist_credit_name", "release_mbid", "release_name", "recording_mbid", "recording_name", "combined_lookup", "score", "year"];
+const canonicalHeader = ["id", "artist_credit_id", "artist_mbids", "artist_credit_name", "release_mbid", "release_name", "recording_mbid", "recording_name", "combined_lookup", "score"];
 await eachCsv(`${canonical}/canonical_musicbrainz_data.csv`, canonicalHeader, (row) => {
   if (!groups.has(row.recording_mbid) || albums.has(row.recording_mbid)) return;
   const title = clip(row.release_name, 300);
   const [mbid] = uuidList(row.release_mbid);
-  const year = Number(row.year);
-  if (title) albums.set(row.recording_mbid, { title, ...(mbid ? { mbid } : {}), ...(year >= 1800 && year <= 2200 ? { year } : {}) });
+  if (title) albums.set(row.recording_mbid, { title, ...(mbid ? { mbid } : {}) });
 });
-log(`songs after merging duplicates: ${groups.size}, with album: ${albums.size}`);
+
+// --- Album year: the first release date of the album's release group (the canonical file has no dates) ---
+const neededReleases = new Set([...albums.values()].map((album) => album.mbid).filter(Boolean));
+const groupOfGid = new Map(); // release gid -> release group id
+await eachRow(core, "release", ([, gid, , , group]) => { if (neededReleases.has(gid)) groupOfGid.set(gid, int(group)); });
+neededReleases.clear();
+const neededGroups = new Set(groupOfGid.values());
+const groupOfRelease = new Map(); // release id -> release group id, for every release of those groups
+await eachRow(core, "release", ([id, , , , group]) => { if (neededGroups.has(int(group))) groupOfRelease.set(int(id), int(group)); });
+neededGroups.clear();
+const groupYear = new Map();
+const releaseDate = (release, year) => {
+  const group = groupOfRelease.get(int(release));
+  const value = Number(year);
+  if (group === undefined || !(value >= 1800 && value <= 2200)) return;
+  if (!(groupYear.get(group) <= value)) groupYear.set(group, value);
+};
+await eachRow(core, "release_country", ([release, , year]) => releaseDate(release, year));
+await eachRow(core, "release_unknown_country", ([release, year]) => releaseDate(release, year));
+groupOfRelease.clear();
+for (const album of albums.values()) {
+  const year = groupYear.get(groupOfGid.get(album.mbid));
+  if (year) album.year = year;
+}
+groupOfGid.clear();
+groupYear.clear();
+log(`songs after merging duplicates: ${groups.size}, with album: ${albums.size}, with year: ${[...albums.values()].filter((album) => album.year).length}`);
 
 // --- Popularity from ListenBrainz, 1000 recordings per request ---
 async function popularity(mbids) {
@@ -295,6 +320,7 @@ const report = {
   listenerCounts,
   songs: songs.length,
   withAlbum: songs.filter((song) => song.album).length,
+  withYear: songs.filter((song) => song.album?.year).length,
   withLength: songs.filter((song) => song.durationSec).length,
   withGenre: songs.filter((song) => song.genres.length).length,
   withListeners: songs.filter((song) => song.popularity > 0).length,
@@ -392,6 +418,7 @@ console.log(`## Song catalog import (MusicBrainz ${report.dump}, canonical ${rep
 | ...with 1+ / 10+ / 100+ / 1,000+ ListenBrainz listeners | ${n(listenerCounts.atLeast1)} / ${n(listenerCounts.atLeast10)} / ${n(listenerCounts.atLeast100)} / ${n(listenerCounts.atLeast1000)} |
 | Songs kept | **${n(report.songs)}** (cap ${n(MAX_SONGS)}) |
 | With album | ${n(report.withAlbum)} |
+| With album year | ${n(report.withYear)} |
 | With length | ${n(report.withLength)} |
 | With genre | ${n(report.withGenre)} |
 | With ListenBrainz listeners | ${n(report.withListeners)} |

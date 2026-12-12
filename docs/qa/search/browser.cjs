@@ -306,8 +306,10 @@ const results = [];
     await catalogResult.getByRole("status").filter({ hasText: requestSent }).waitFor();
     assert.deepEqual(writes.filter(write => write.endpoint === "song-request"), [{ endpoint: "song-request", method: "POST", payload: { query: "Catalog Choir" } }], "One request carries the searched text");
     assert.equal(await catalogResult.getByRole("button", { name: "Request this song", exact: true }).count(), 0, "The button turns into the confirmation");
-    await catalogResult.getByRole("button", { name: "Play playlist Choral", exact: true }).click();
-    await page.getByText("This playlist has no songs that can play right now.", { exact: true }).waitFor();
+    if (device === "desktop") { // phones hide card play buttons (globals.css): the card opens the list instead
+      await catalogResult.getByRole("button", { name: "Play playlist Choral", exact: true }).click();
+      await page.getByText("This playlist has no songs that can play right now.", { exact: true }).waitFor();
+    }
     const catalogSongsTab = page.waitForResponse(response => {
       const params = new URL(response.url()).searchParams;
       return params.get("q") === "Catalog Choir" && params.get("type") === "video" && params.get("limit") === "50";

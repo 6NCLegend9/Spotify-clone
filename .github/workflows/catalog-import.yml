@@ -65,7 +65,8 @@ jobs:
           done
           tar -I lbzip2 -xf mbdump.tar.bz2 mbdump/link_type mbdump/link_attribute_type mbdump/link \
             mbdump/link_attribute mbdump/url mbdump/l_recording_url mbdump/recording \
-            mbdump/artist_credit_name mbdump/l_artist_url mbdump/artist mbdump/artist_alias mbdump/genre
+            mbdump/artist_credit_name mbdump/l_artist_url mbdump/artist mbdump/artist_alias mbdump/genre \
+            mbdump/release mbdump/release_country mbdump/release_unknown_country
           rm mbdump.tar.bz2
           mkdir derived && tar -I lbzip2 -xf mbdump-derived.tar.bz2 -C derived mbdump/tag mbdump/artist_tag
           rm mbdump-derived.tar.bz2
