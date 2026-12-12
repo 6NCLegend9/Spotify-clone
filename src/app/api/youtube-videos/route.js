@@ -4,6 +4,7 @@ import { cleanTitle } from "@/utils/text";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { catalogEnabled, getSongs, oembedTracks } from "@/utils/catalog.mjs";
+import CatalogMiss from "@/models/CatalogMiss";
 
 const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
@@ -47,7 +48,17 @@ export async function GET(request) {
     if (catalogEnabled()) {
       tracks = await getSongs(ids);
       const found = new Set(tracks.map((track) => track.id));
-      tracks.push(...await oembedTracks(ids.filter((id) => !found.has(id))));
+      const missing = await oembedTracks(ids.filter((id) => !found.has(id)));
+      tracks.push(...missing);
+      // Queue them for the nightly import (video IDs only). Showing the library never fails because of it.
+      if (missing.length) {
+        const now = new Date();
+        try {
+          await CatalogMiss.bulkWrite(missing.slice(0, 50).map(({ id }) => ({
+            updateOne: { filter: { _id: id }, update: { $setOnInsert: { firstSeenAt: now }, $set: { lastSeenAt: now } }, upsert: true },
+          })), { ordered: false });
+        } catch {}
+      }
     } else {
       const params = {
         part: "snippet,contentDetails",

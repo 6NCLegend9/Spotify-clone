@@ -130,7 +130,7 @@ test("catalog reads: oEmbed fallback, artist pictures and list search", async (t
 });
 
 // Route-level: the real route files, with the catalog and YouTube helpers replaced by recorders.
-let flag, limited, hasKey, youtubeCalls, catalogCalls;
+let flag, limited, hasKey, youtubeCalls, catalogCalls, missWrites, missWriteFails;
 const library = {
   aaaaaaaaaaa: { id: "aaaaaaaaaaa", title: "In catalog", channel: "Artist A", channelId: MBID, thumbnail: videoThumbnail("aaaaaaaaaaa"), duration: 200 },
   bbbbbbbbbbb: { id: "bbbbbbbbbbb", title: "Also in catalog", channel: "Artist B", channelId: "", thumbnail: videoThumbnail("bbbbbbbbbbb"), duration: 180 },
@@ -176,6 +176,10 @@ const youtubeApi = {
 const common = {
   "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
   "@/utils/catalog.mjs": catalogMock,
+  "@/models/CatalogMiss": { __esModule: true, default: { bulkWrite: async (ops, options) => {
+    missWrites.push({ ops, options });
+    if (missWriteFails) throw new Error("database unavailable");
+  } } },
   "@/utils/catalogShape.mjs": shape,
   "@/utils/youtubeApi": youtubeApi,
   "@/utils/text": text,
@@ -208,7 +212,7 @@ async function get(route, path) {
 }
 
 beforeEach((t) => {
-  flag = "database"; limited = false; hasKey = true; youtubeCalls = []; catalogCalls = [];
+  flag = "database"; limited = false; hasKey = true; youtubeCalls = []; catalogCalls = []; missWrites = []; missWriteFails = false;
   t.mock.method(globalThis, "fetch", async (url) => assert.fail(`Unexpected network call: ${url}`));
 });
 
@@ -221,8 +225,19 @@ test("library details in catalog mode: catalog songs, oEmbed for the rest, in th
   ]);
   assert.deepEqual(catalogCalls, [["getSongs", ["zzzzzzzzzzz", "bbbbbbbbbbb", "aaaaaaaaaaa"]], ["oembedTracks", ["zzzzzzzzzzz"]]]);
   assert.equal(cache, "private, no-store", "an unknown length is not cached, as before");
+  // The song oEmbed answered for is queued for the nightly import: its video ID and two dates, nothing else.
+  assert.equal(missWrites.length, 1);
+  const [{ ops: [op], options }] = missWrites;
+  const seenAt = op.updateOne.update.$set.lastSeenAt;
+  assert.ok(seenAt instanceof Date);
+  assert.deepEqual(op, { updateOne: { filter: { _id: "zzzzzzzzzzz" }, update: { $setOnInsert: { firstSeenAt: seenAt }, $set: { lastSeenAt: seenAt } }, upsert: true } });
+  assert.deepEqual([missWrites[0].ops.length, options], [1, { ordered: false }]);
   const known = await get(videosRoute, "/api/youtube-videos?id=aaaaaaaaaaa");
   assert.equal(known.cache, "public, s-maxage=3600, stale-while-revalidate=86400");
+  assert.equal(missWrites.length, 1, "nothing to queue when the catalog has every song");
+  missWriteFails = true;
+  const failing = await get(videosRoute, "/api/youtube-videos?id=zzzzzzzzzzz");
+  assert.deepEqual([failing.status, failing.body.tracks.map((item) => item.id)], [200, ["zzzzzzzzzzz"]], "a failed queue write never breaks the library");
   assert.deepEqual(youtubeCalls, []);
   assert.equal((await get(videosRoute, "/api/youtube-videos?id=" + "a".repeat(1001))).status, 400);
   assert.deepEqual((await get(videosRoute, "/api/youtube-videos?id=bad")).body, { tracks: [] });
@@ -237,6 +252,7 @@ test("library details with the flag off still come from the YouTube API", async 
   ]);
   assert.deepEqual(youtubeCalls.map(([name, endpoint]) => [name, endpoint]), [["youtubeFetch", "videos"]]);
   assert.deepEqual(catalogCalls, []);
+  assert.deepEqual(missWrites, [], "nothing is queued with the flag off");
   hasKey = false;
   assert.equal((await get(videosRoute, "/api/youtube-videos?id=aaaaaaaaaaa")).status, 503);
 });

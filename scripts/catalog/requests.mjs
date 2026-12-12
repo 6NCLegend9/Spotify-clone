@@ -5,9 +5,12 @@
 //   2. "Request this song": open requests, oldest first, not tried in the last 7 days, 300 a night.
 //      MusicBrainz search (CC0, 1 request a second) for a recording with a YouTube link; otherwise the
 //      official YouTube search (its search.list pool is 100 calls a day; 3 per user a night).
-//   3. Similar artists for radio from ListenBrainz (CC0), most popular artists first, every 30 days.
+//   3. Library songs the catalog lacks (queued by /api/youtube-videos): music videos YouTube embeds
+//      become youtube-api songs, so step 1 keeps them within the 30 days.
+//   4. Similar artists for radio from ListenBrainz (CC0), most popular artists first, every 30 days.
 import mongoose from "mongoose";
 import CatalogArtist from "../../src/models/CatalogArtist.js";
+import CatalogMiss from "../../src/models/CatalogMiss.js";
 import CatalogSong from "../../src/models/CatalogSong.js";
 import SongRequest from "../../src/models/SongRequest.js";
 import { cleanArtist, cleanTitle } from "../../src/utils/text.js";
@@ -38,6 +41,14 @@ const clip = (value, max) => String(value || "").trim().slice(0, max);
 const log = (...parts) => console.log(new Date().toISOString().slice(11, 19), ...parts);
 // The schema holds 1 second to 24 hours; other lengths (day-long streams, bad data) are left out.
 const duration = (seconds) => (seconds >= 1 && seconds <= 86_400 ? { durationSec: seconds } : {});
+// The artist of a YouTube channel: "Name - Topic" and "NameVEVO" are Name.
+const channelArtist = (channelTitle) => cleanArtist(channelTitle || "").replace(/vevo$/i, "").trim();
+// What a youtube-api song keeps from a videos.list item.
+const youtubeFields = (item) => ({
+  title: clip(cleanTitle(item.snippet?.title || ""), 300) || "Untitled",
+  artists: [{ name: clip(channelArtist(item.snippet?.channelTitle), 200) || "Unknown artist" }],
+  ...duration(isoSeconds(item.contentDetails?.duration)),
+});
 
 async function getJson(url, init = {}) {
   for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -124,7 +135,7 @@ async function fromYouTube(query, user) {
   })}`);
   if (!search) return undefined; // quota, key or network trouble is not an answer
   const best = (search.items || [])
-    .map((item) => ({ id: item.id?.videoId, title: cleanTitle(item.snippet?.title || ""), artist: cleanArtist(item.snippet?.channelTitle || "").replace(/\s*-\s*topic$/i, "") }))
+    .map((item) => ({ id: item.id?.videoId, title: cleanTitle(item.snippet?.title || ""), artist: channelArtist(item.snippet?.channelTitle) }))
     .find((item) => VIDEO_ID.test(item.id || "") && wordMatch(query, `${item.title} ${item.artist}`) >= MATCH);
   if (!best) return null;
   const details = await getJson(`https://www.googleapis.com/youtube/v3/videos?${new URLSearchParams({ part: "contentDetails", id: best.id, key: YOUTUBE_KEY })}`);
@@ -170,7 +181,7 @@ async function save(found) {
 const dbName = process.env.DB_NAME || decodeURIComponent(/^mongodb(?:\+srv)?:\/\/[^/]+\/([^?]*)/.exec(process.env.MONGODB_URL)?.[1] || "");
 if (!dbName) throw new Error("Set the CATALOG_DB_NAME variable (the website's database name) or put it in MONGODB_URL.");
 await mongoose.connect(process.env.MONGODB_URL, { dbName });
-const report = { refreshed: 0, removed: 0, deletedRequests: 0, added: 0, notFound: 0, waiting: 0, errors: 0, similar: 0 };
+const report = { refreshed: 0, removed: 0, deletedRequests: 0, added: 0, notFound: 0, waiting: 0, errors: 0, library: 0, similar: 0 };
 
 // Deletes YouTube-API songs; their requests become not-found.
 async function removeYoutubeSongs(filter) {
@@ -190,12 +201,7 @@ for (let i = 0; i < due.length; i += 50) {
   for (const id of ids) {
     const item = live.get(id);
     if (!item) continue;
-    await CatalogSong.updateOne({ _id: id }, { $set: {
-      title: clip(cleanTitle(item.snippet?.title || ""), 300) || "Untitled",
-      artists: [{ name: clip(cleanArtist(item.snippet?.channelTitle || "").replace(/\s*-\s*topic$/i, ""), 200) || "Unknown artist" }],
-      ...duration(isoSeconds(item.contentDetails?.duration)),
-      fetchedAt: new Date(),
-    } });
+    await CatalogSong.updateOne({ _id: id }, { $set: { ...youtubeFields(item), fetchedAt: new Date() } });
     report.refreshed += 1;
   }
   // Without a key nothing can be refreshed, so these leave at 25 days.
@@ -227,7 +233,35 @@ for (const request of open) {
   if (musicbrainzDown) break; // MusicBrainz unreachable: the rest wait for tomorrow
 }
 
-// 3: similar artists for radio, the most popular first: never filled, or filled over 30 days ago.
+// 3: library songs the catalog lacks, oldest first. Already in the catalog: dropped from the queue.
+// The rest need the YouTube API (1 unit per 50): music videos it embeds are added; non-music, blocked
+// or gone ones leave the queue. If YouTube fails, the rest wait for tomorrow.
+const libraryLimit = setting("CATALOG_LIBRARY_IMPORTS", 5000);
+const misses = libraryLimit // limit(0) would mean all
+  ? (await CatalogMiss.find({}, { _id: 1 }).sort({ firstSeenAt: 1 }).limit(libraryLimit).lean()).map((miss) => miss._id)
+  : [];
+const inCatalog = new Set((await CatalogSong.find({ $or: [{ _id: { $in: misses } }, { alternates: { $in: misses } }] }, { alternates: 1 }).lean())
+  .flatMap((song) => [song._id, ...(song.alternates || [])]));
+await CatalogMiss.deleteMany({ _id: { $in: misses.filter((id) => inCatalog.has(id)) } });
+const queued = YOUTUBE_KEY ? misses.filter((id) => !inCatalog.has(id)) : [];
+for (let i = 0; i < queued.length; i += 50) {
+  const ids = queued.slice(i, i + 50);
+  const data = await getJson(`https://www.googleapis.com/youtube/v3/videos?${new URLSearchParams({ part: "snippet,contentDetails,status", id: ids.join(","), key: YOUTUBE_KEY })}`);
+  if (!data) {
+    log("YouTube videos.list failed: library imports wait for tomorrow");
+    break;
+  }
+  for (const item of data.items || []) {
+    if (item.status?.embeddable === false || item.snippet?.categoryId !== "10") continue; // Music only
+    // Insert only: a song saved meanwhile keeps its data.
+    report.library += (await CatalogSong.updateOne({ _id: item.id }, {
+      $setOnInsert: { ...youtubeFields(item), isVideo: true, popularity: 0, source: "youtube-api", fetchedAt: new Date(), broken: false },
+    }, { upsert: true, runValidators: true })).upsertedCount;
+  }
+  await CatalogMiss.deleteMany({ _id: { $in: ids } });
+}
+
+// 4: similar artists for radio, the most popular first: never filled, or filled over 30 days ago.
 const similarLimit = setting("CATALOG_SIMILAR_ARTISTS", 1500);
 const stale = similarLimit // limit(0) would mean all
   ? await CatalogArtist.find({ $or: [{ similarAt: { $exists: false } }, { similarAt: { $lt: daysAgo(30) } }] }, { _id: 1 })

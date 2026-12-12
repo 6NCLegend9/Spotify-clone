@@ -19,7 +19,7 @@ The data lives in four collections: `catalogSongs`, `catalogArtists`, `catalogLi
 |---|---|---|
 | Catalog coverage | When its files change, or by hand | One-off, read-only count of songs with YouTube links. Not needed here. |
 | Catalog import | Thursday and Sunday, 07:23 UTC | Downloads the open data and fills songs, artists and lists. |
-| Catalog requests | Every day, 03:41 UTC | Refreshes songs found through the YouTube API, answers "Request this song" and fills similar artists. |
+| Catalog requests | Every day, 03:41 UTC | Refreshes songs found through the YouTube API, answers "Request this song", adds library songs the catalog lacks and fills similar artists. |
 
 **Access you need:** owner of the MongoDB Atlas project, admin of the GitHub repo, access to the Vercel project.
 For step 5 you also need Node.js 22 and the repo on your computer.
@@ -218,7 +218,11 @@ Running it again is safe: it then finds 0 to clean.
    Each request ends as **added** or **not-found**. Without `YOUTUBE_API_KEY`, a song MusicBrainz doesn't have is not-found.
    A request stays open, and is tried again after 7 days, when MusicBrainz or YouTube fails, the YouTube quota is used up, or the user's 3 searches are used.
    If the MusicBrainz search fails, the rest wait for the next night.
-3. **Similar artists** for radio, from ListenBrainz: the most popular artists not filled in the last 30 days, at most 1,500 a night (`CATALOG_SIMILAR_ARTISTS`).
+3. **Library songs the catalog lacks:** when someone's saved songs or playlists show a song the catalog doesn't have, the website queues its video ID (nothing else).
+   The job takes up to 5,000 a night, oldest first (`CATALOG_LIBRARY_IMPORTS`). Songs the catalog has meanwhile leave the queue.
+   With `YOUTUBE_API_KEY`, it asks YouTube about the rest (1 quota unit per 50). Embeddable music videos (YouTube's Music category) are added as YouTube API songs, so step 1 refreshes them.
+   Other videos leave the queue. Without a key, or if YouTube fails, they wait.
+4. **Similar artists** for radio, from ListenBrainz: the most popular artists not filled in the last 30 days, at most 1,500 a night (`CATALOG_SIMILAR_ARTISTS`).
 
 ### 5.3 What to watch
 
@@ -226,7 +230,7 @@ Running it again is safe: it then finds 0 to clean.
 - The import **Summary** each Thursday and Sunday: the song count should stay steady, and the "removed" numbers small.
 - The import log line `kept N stale catalogSongs: run has X, database had Y` (or `catalogArtists`). This is the safety guard: the run found over 10% fewer than the database has, so it removed nothing. The old songs stay. If it repeats, see section 6.
 - "Popularity stopped early" in the summary, and `not written: popularity is incomplete` in the log. The run fails and writes **nothing**. The database keeps the last good catalog.
-- The requests log ends with a line like `{"refreshed":0,"removed":0,"deletedRequests":2,"added":3,"notFound":1,"waiting":0,"errors":0,"similar":1500}`. `errors` counts requests that failed on bad data; each is logged and tried again the next night.
+- The requests log ends with a line like `{"refreshed":0,"removed":0,"deletedRequests":2,"added":3,"notFound":1,"waiting":0,"errors":0,"library":40,"similar":1500}`. `errors` counts requests that failed on bad data; each is logged and tried again the next night.
 - Atlas metrics against the Flex limits (2.1).
 
 ## 6. Troubleshooting

@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import mongoose from "mongoose";
 import CatalogArtist from "../src/models/CatalogArtist.js";
+import CatalogMiss from "../src/models/CatalogMiss.js";
 import CatalogSong from "../src/models/CatalogSong.js";
 import SongRequest from "../src/models/SongRequest.js";
 
@@ -100,8 +101,8 @@ const youtubeSearches = {
   "Nobody Knows This Song": [searchResult("nobodyKnows", "Nobody Knows This", "Random Channel")],
   "Day Long Stream": [searchResult("dayLongLive", "Day Long Stream", "Stream Channel")],
 };
-const video = (title, channelTitle, duration, embeddable = true) => ({
-  snippet: { publishedAt: "2024-05-01T00:00:00Z", channelId: "UCfixture000000000000000", title, channelTitle },
+const video = (title, channelTitle, duration, { embeddable = true, categoryId = "10" } = {}) => ({
+  snippet: { publishedAt: "2024-05-01T00:00:00Z", channelId: "UCfixture000000000000000", title, channelTitle, categoryId },
   contentDetails: { duration, dimension: "2d", definition: "hd", caption: "false", licensedContent: true },
   status: { uploadStatus: "processed", privacyStatus: "public", license: "youtube", embeddable, publicStatsViewable: true, madeForKids: false },
 });
@@ -110,8 +111,14 @@ const videos = {
   hiddenTrack: video("Hidden Track &amp; Reprise", "Obscure Band - Topic", "PT3M25S"),
   dayLongLive: video("Day Long Stream", "Stream Channel", "P1DT1H"),
   refreshMe01: video("New Title &amp; More", "Fresh Artist - Topic", "PT4M1S"),
-  notEmbed001: video("Blocked Elsewhere", "Some Label", "PT3M", false),
+  notEmbed001: video("Blocked Elsewhere", "Some Label", "PT3M", { embeddable: false }),
   freshSong01: video("Fresh Song", "Some Label", "PT2M"),
+  // Library songs the catalog lacks (libGone0001 is missing: deleted or private).
+  libMusic001: video("Library Song &amp; Friends", "LibArtistVEVO", "PT3M30S"),
+  libSpeech01: video("My Day Vlog", "Vlogger", "PT10M", { categoryId: "22" }),
+  libNoEmbed1: video("Blocked Music", "Some Label", "PT3M", { embeddable: false }),
+  libKnown001: video("Known Song", "Some Label", "PT3M"),
+  libLater001: video("Later Song", "Some Label", "PT3M"),
 };
 const quotaMessage = "The request cannot be completed because you have exceeded your <a href=\"/youtube/v3/getting-started#quota\">quota</a>.";
 const quotaError = { error: { code: 403, message: quotaMessage, errors: [{ message: quotaMessage, domain: "youtube.quota", reason: "quotaExceeded" }] } };
@@ -190,12 +197,12 @@ if (process.env.CATALOG_REQUESTS_FIXTURES === "1") {
   const YT_VIDEOS = "www.googleapis.com/youtube/v3/videos";
   const route = (url) => url.hostname + url.pathname;
   const state = (request) => [request?.status, request?.songId];
-  const counts = (some) => ({ refreshed: 0, removed: 0, deletedRequests: 0, added: 0, notFound: 0, waiting: 0, errors: 0, similar: 0, ...some });
+  const counts = (some) => ({ refreshed: 0, removed: 0, deletedRequests: 0, added: 0, notFound: 0, waiting: 0, errors: 0, library: 0, similar: 0, ...some });
   const daysAgo = (days) => new Date(Date.now() - days * 86_400_000);
   const recent = (date) => date instanceof Date && Date.now() - date < 60_000;
   const alice = new mongoose.Types.ObjectId();
   const bob = new mongoose.Types.ObjectId();
-  let connection, Songs, Requests, Artists;
+  let connection, Songs, Requests, Artists, Misses;
   let clock = Date.now() - 86_400_000;
 
   // Requests as the route saves them (queryKey lower-cased), each a minute newer than the last, all in the past day.
@@ -206,7 +213,7 @@ if (process.env.CATALOG_REQUESTS_FIXTURES === "1") {
   async function runJob(extra = {}) {
     const env = { ...process.env, MONGODB_URL: uri, DB_NAME: dbName, CATALOG_REQUESTS_FIXTURES: "1", ...extra };
     // Only this test's settings reach the job, and the job must not report to this test runner.
-    for (const key of ["NODE_TEST_CONTEXT", "YOUTUBE_API_KEY", "CATALOG_YOUTUBE_SEARCHES", "CATALOG_SIMILAR_ARTISTS", "FIXTURE_QUOTA_SPENT"]) if (!(key in extra)) delete env[key];
+    for (const key of ["NODE_TEST_CONTEXT", "YOUTUBE_API_KEY", "CATALOG_YOUTUBE_SEARCHES", "CATALOG_SIMILAR_ARTISTS", "CATALOG_LIBRARY_IMPORTS", "FIXTURE_QUOTA_SPENT"]) if (!(key in extra)) delete env[key];
     const { stdout, stderr } = await execFileAsync(process.execPath, ["--import", import.meta.url, JOB], { env, timeout: 60_000 });
     const calls = stderr.split("\n").filter((line) => line.startsWith(TAG)).map((line) => JSON.parse(line.slice(TAG.length)));
     for (const host of ["musicbrainz.org", "labs.api.listenbrainz.org"]) {
@@ -234,11 +241,15 @@ if (process.env.CATALOG_REQUESTS_FIXTURES === "1") {
     Songs = connection.model("CatalogSongRequestsCheck", CatalogSong.schema, "catalogSongs");
     Requests = connection.model("SongRequestRequestsCheck", SongRequest.schema, "songRequests");
     Artists = connection.model("CatalogArtistRequestsCheck", CatalogArtist.schema, "catalogArtists");
-    await Promise.all([Songs.init(), Requests.init(), Artists.init()]);
+    Misses = connection.model("CatalogMissRequestsCheck", CatalogMiss.schema, "catalogMisses");
+    await Promise.all([Songs.init(), Requests.init(), Artists.init(), Misses.init()]);
   });
   beforeEach(async () => {
-    await Promise.all([Songs.deleteMany({}), Requests.deleteMany({}), Artists.deleteMany({})]);
+    await Promise.all([Songs.deleteMany({}), Requests.deleteMany({}), Artists.deleteMany({}), Misses.deleteMany({})]);
   });
+  // Library songs queued by /api/youtube-videos, oldest first.
+  const queueMisses = (ids) => Misses.create(ids.map((_id, i) => ({ _id, firstSeenAt: daysAgo(10 - i), lastSeenAt: daysAgo(1) })));
+  const queued = async () => (await Misses.find().sort({ firstSeenAt: 1 }).lean()).map((miss) => miss._id);
   after(async () => {
     await connection?.db.dropDatabase();
     await connection?.close();
@@ -366,13 +377,15 @@ if (process.env.CATALOG_REQUESTS_FIXTURES === "1") {
     assert.deepEqual(state(await requestFor("Missing Four")), ["open", undefined]);
   });
 
-  test("CATALOG_YOUTUBE_SEARCHES=0 and CATALOG_SIMILAR_ARTISTS=0 mean none", async () => {
+  test("CATALOG_YOUTUBE_SEARCHES=0, CATALOG_LIBRARY_IMPORTS=0 and CATALOG_SIMILAR_ARTISTS=0 mean none", async () => {
     await Artists.create({ _id: ART_TOP, name: "Top Artist", popularity: 100 });
+    await queueMisses(["libMusic001"]);
     await ask("Obscure Band Hidden Track");
-    const { calls, report } = await runJob({ YOUTUBE_API_KEY: YOUTUBE_KEY, CATALOG_YOUTUBE_SEARCHES: "0", CATALOG_SIMILAR_ARTISTS: "0" });
+    const { calls, report } = await runJob({ YOUTUBE_API_KEY: YOUTUBE_KEY, CATALOG_YOUTUBE_SEARCHES: "0", CATALOG_LIBRARY_IMPORTS: "0", CATALOG_SIMILAR_ARTISTS: "0" });
     assert.deepEqual(calls.map(route), [MB_SEARCH]);
     assert.deepEqual(report, counts({ waiting: 1 }));
     assert.deepEqual(state(await requestFor("Obscure Band Hidden Track")), ["open", undefined]);
+    assert.deepEqual(await queued(), ["libMusic001"]);
     assert.equal((await Artists.findById(ART_TOP).lean()).similarAt, undefined);
   });
 
@@ -426,13 +439,16 @@ if (process.env.CATALOG_REQUESTS_FIXTURES === "1") {
     assert.deepEqual((await Songs.findById("echoValley1").lean()).album, { title: "Daybreak (Radio Edit)", mbid: PROMO, year: 2001 });
   });
 
-  test("when YouTube and ListenBrainz fail, YouTube-API songs past 29 days still go, and similar artists stop for the night", async () => {
+  test("when YouTube and ListenBrainz fail, YouTube-API songs past 29 days still go; library imports and similar artists stop for the night", async () => {
     await seedDueSongs();
     const kept = await Songs.find({ _id: { $ne: "goneVideo01" } }).sort({ _id: 1 }).lean();
     await Artists.create([{ _id: ART_FAIL, name: "Fail Artist", popularity: 70 }, { _id: ART_AFTER, name: "After Artist", popularity: 60 }]);
+    await queueMisses(["libMusic001"]);
     const { calls, report } = await runJob({ YOUTUBE_API_KEY: YOUTUBE_KEY, FIXTURE_QUOTA_SPENT: "1" });
-    assert.deepEqual(calls.map(route), [YT_VIDEOS, LB_SIMILAR]);
-    assert.equal(calls[1].searchParams.get("artist_mbids"), ART_FAIL);
+    assert.deepEqual(calls.map(route), [YT_VIDEOS, YT_VIDEOS, LB_SIMILAR], "refresh, library import, similar artists");
+    assert.equal(calls[1].searchParams.get("id"), "libMusic001");
+    assert.equal(calls[2].searchParams.get("artist_mbids"), ART_FAIL);
+    assert.deepEqual(await queued(), ["libMusic001"], "kept for tomorrow");
     assert.deepEqual(report, counts({ removed: 1 }));
     assert.deepEqual(await Songs.find().sort({ _id: 1 }).lean(), kept, "the 40-day song goes; 25-29 days wait for a refresh tomorrow");
     assert.deepEqual(state(await requestFor("Gone Song")), ["not-found", undefined]);
@@ -475,5 +491,32 @@ if (process.env.CATALOG_REQUESTS_FIXTURES === "1") {
     assert.deepEqual(calls.map(route), []);
     assert.deepEqual(report, counts({ deletedRequests: 2 }));
     assert.deepEqual((await Requests.find().sort({ query: 1 }).lean()).map((request) => request.query), ["Old Open", "Recent Added"]);
+  });
+
+  test("library songs the catalog lacks: embeddable music videos become youtube-api songs; the rest leave the queue", async () => {
+    await Songs.create({ _id: "avExisting1", title: "Northern Lights", alternates: ["libKnown001"], source: "musicbrainz", fetchedAt: daysAgo(3) });
+    await queueMisses(["libKnown001", "libMusic001", "libSpeech01", "libNoEmbed1", "libGone0001", "libLater001"]);
+    const { calls, report } = await runJob({ YOUTUBE_API_KEY: YOUTUBE_KEY, CATALOG_LIBRARY_IMPORTS: "5" });
+    assert.deepEqual(calls.map(route), [YT_VIDEOS]);
+    assert.equal(calls[0].searchParams.get("part"), "snippet,contentDetails,status");
+    assert.deepEqual(calls[0].searchParams.get("id").split(","), ["libMusic001", "libSpeech01", "libNoEmbed1", "libGone0001"],
+      "oldest first; the one already in the catalog is not asked for, the 6th is past tonight's limit of 5");
+    assert.deepEqual(report, counts({ library: 1 }));
+    const { _id, title, artists, durationSec, isVideo, popularity, source, broken, alternates, fetchedAt } = await Songs.findById("libMusic001").lean();
+    assert.deepEqual({ _id, title, artists, durationSec, isVideo, popularity, source, broken, alternates }, {
+      _id: "libMusic001", title: "Library Song & Friends", artists: [{ name: "LibArtist" }], durationSec: 210, isVideo: true, popularity: 0, source: "youtube-api", broken: false, alternates: [],
+    });
+    assert.ok(recent(fetchedAt), "so the 25/29-day refresh covers it");
+    assert.deepEqual((await Songs.find().sort({ _id: 1 }).lean()).map((song) => song._id), ["avExisting1", "libMusic001"], "non-music, non-embeddable and gone videos are not added");
+    assert.deepEqual(await queued(), ["libLater001"]);
+  });
+
+  test("without a YouTube key, library songs already in the catalog leave the queue and the rest wait", async () => {
+    await Songs.create({ _id: "avExisting1", title: "Northern Lights", alternates: ["libKnown001"], source: "musicbrainz", fetchedAt: daysAgo(3) });
+    await queueMisses(["libKnown001", "avExisting1", "libMusic001"]);
+    const { calls, report } = await runJob();
+    assert.deepEqual(calls.map(route), []);
+    assert.deepEqual(report, counts());
+    assert.deepEqual(await queued(), ["libMusic001"]);
   });
 }

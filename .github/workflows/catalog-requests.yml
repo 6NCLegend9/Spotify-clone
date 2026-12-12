@@ -2,7 +2,8 @@ name: Catalog requests
 
 # Nightly, in this order: refreshes or removes songs found through the YouTube API before YouTube's
 # 30-day limit and deletes answered requests after 30 days; answers "Request this song" (MusicBrainz
-# first, then at most 80 official YouTube searches); fills similar artists from ListenBrainz.
+# first, then at most 80 official YouTube searches); adds library songs the catalog lacks (YouTube
+# Music-category videos); fills similar artists from ListenBrainz.
 on:
   workflow_dispatch:
   schedule:
