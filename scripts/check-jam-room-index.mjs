@@ -42,7 +42,7 @@ function handler(file, model = Room, overrides = {}) {
     "@/utils/jamAuthorization.mjs": { jamEventRole },
     "@/utils/jamSigning": { jamPublicKey: () => "isolated-index-test", signJamEvent: value => value },
     "@/utils/catalog.mjs": { catalogEnabled: () => false },
-    "@/utils/catalogPlayback.mjs": { trackRef: value => value, withCatalogDetails: async values => values },
+    "@/utils/catalogPlayback.mjs": { trackRef: value => value, withCatalogDetails: async values => values.filter(value => value?.id) },
     ...overrides,
   };
   const realRequire = createRequire(source);

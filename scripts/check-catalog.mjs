@@ -51,6 +51,8 @@ test("catalog songs keep the track shape the pages already use", async () => {
   assert.equal($search.compound.should[0].text.query.length, 100);
   assert.equal($limit, 50);
   assert.deepEqual($search.compound.mustNot, [{ equals: { path: "broken", value: true } }]);
+  assert.ok($search.compound.score?.function, "popularity boost sits on the compound operator");
+  assert.equal($search.score, undefined, "Atlas rejects score on the $search stage");
 });
 
 test("canonical CSV: quotes, commas, lines inside quotes, with or without a header", async () => {

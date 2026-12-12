@@ -264,11 +264,10 @@ test("search in catalog mode: songs, artists and lists with the same contract; p
   assert.deepEqual(catalogCalls, []);
 });
 
-test("radio discovery searches in catalog mode search the seed and keep the radio variety step", async () => {
+test("radio discovery searches in catalog mode play the radio of the best match and keep the variety step", async () => {
   const { body } = await get(searchRoute, "/api/youtube-search?q=Daft%20Punk%20One%20More%20Time%20similar%20songs&type=video&seedArtist=Daft%20Punk&purpose=radio");
-  assert.deepEqual(catalogCalls.map(([name, query]) => [name, query]), [["searchCatalog", "Daft Punk One More Time"]]);
-  // No songs by the seed artist, one per artist.
-  assert.deepEqual(body.results.map((item) => item.channel), ["Justice", "Cassius"]);
+  assert.deepEqual(catalogCalls, [["searchCatalog", "Daft Punk One More Time", { limit: 1 }], ["radio", "ddddddddddd"]]);
+  assert.deepEqual(body.results.map((item) => item.channel), ["Cassius"]);
   assert.equal(body.results[0].seedQuery, "Daft Punk One More Time similar songs");
   assert.deepEqual(youtubeCalls, []);
 });

@@ -320,12 +320,19 @@ if (process.env.MONGODB_URL && popularityError) {
   await mongoose.connect(process.env.MONGODB_URL, { dbName: process.env.DB_NAME || undefined });
   await Promise.all([CatalogSong.createIndexes(), CatalogArtist.createIndexes(), CatalogList.createIndexes()]);
 
-  async function upsertAll(Model, docs, keep = {}) {
+  // clear: optional fields a doc may lack this run; they are removed so stale values (an old album,
+  // a YouTube-API duration) don't outlive the data they came from.
+  async function upsertAll(Model, docs, keep = {}, clear = []) {
     for (let i = 0; i < docs.length; i += 1000) {
       await Model.collection.bulkWrite(
-        docs.slice(i, i + 1000).map(({ _id, ...fields }) => ({
-          updateOne: { filter: { _id }, update: { $set: { ...fields, updatedAt: runStart }, $setOnInsert: { createdAt: runStart, ...keep } }, upsert: true },
-        })),
+        docs.slice(i, i + 1000).map(({ _id, ...fields }) => {
+          const unset = Object.fromEntries(clear.filter((field) => !(field in fields)).map((field) => [field, ""]));
+          return { updateOne: { filter: { _id }, upsert: true, update: {
+            $set: { ...fields, updatedAt: runStart },
+            $setOnInsert: { createdAt: runStart, ...keep },
+            ...(Object.keys(unset).length ? { $unset: unset } : {}),
+          } } };
+        }),
         { ordered: false },
       );
     }
@@ -342,12 +349,15 @@ if (process.env.MONGODB_URL && popularityError) {
   }
 
   // The player's reports set dead and broken; the import leaves dead alone.
-  await upsertAll(CatalogSong, songs, { broken: false });
+  await upsertAll(CatalogSong, songs, { broken: false }, ["album", "durationSec"]);
+  // Labels make videos private for a while: once a month dead marks are forgotten, and the player
+  // reports (and oEmbed confirms) the ones still gone.
+  if (runStart.getUTCDate() <= 7) await CatalogSong.updateMany({ "dead.0": { $exists: true } }, { $set: { dead: [], broken: false } });
   // New links can bring a broken song back: broken only while every one of its videos is dead.
   await CatalogSong.updateMany({ "dead.0": { $exists: true } }, [
     { $set: { broken: { $setIsSubset: [{ $concatArrays: [["$_id"], { $ifNull: ["$alternates", []] }] }, "$dead"] } } },
   ], { updatePipeline: true });
-  await upsertAll(CatalogArtist, [...artistDocs.values()], { similar: [] });
+  await upsertAll(CatalogArtist, [...artistDocs.values()], { similar: [] }, ["youtubeChannelId"]);
   // Songs added for a "Request this song" stay even when they are below the cap.
   const requested = await SongRequest.distinct("songId", { status: "added" });
   report.removedSongs = await removeStale(CatalogSong, { source: "musicbrainz", _id: { $nin: requested } }, songs.length);

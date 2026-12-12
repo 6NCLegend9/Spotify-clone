@@ -1,7 +1,7 @@
 import dbConnect from "@/utils/dbconnect";
 import CatalogSong from "@/models/CatalogSong";
 import { catalogTrack } from "@/utils/catalogShape.mjs";
-import { getSongs } from "@/utils/catalog.mjs";
+import { getSongs, oembedTracks } from "@/utils/catalog.mjs";
 
 /** The other videos of the song a video belongs to, best first: what the player tries when one can't play. */
 export async function songAlternates(id) {
@@ -54,10 +54,16 @@ export function trackRef(track) {
   };
 }
 
-/** Stored references with title, artist and picture read from the catalog (older entries keep what they had). */
-export async function withCatalogDetails(refs) {
+/**
+ * Stored references with title, artist and picture filled in: from the catalog, then from YouTube's
+ * oEmbed for songs the catalog lacks. missingOnly fills only entries stored without a title.
+ */
+export async function withCatalogDetails(refs, { missingOnly = false } = {}) {
   const list = (Array.isArray(refs) ? refs : []).filter((ref) => ref?.id);
-  if (!list.length) return [];
-  const songs = new Map((await getSongs(list.map((ref) => ref.id))).map((track) => [track.id, track]));
+  const wanted = [...new Set(list.filter((ref) => !missingOnly || !ref.title).map((ref) => ref.id))];
+  if (!wanted.length) return list;
+  const songs = new Map((await getSongs(wanted)).map((track) => [track.id, track]));
+  const unknown = wanted.filter((id) => !songs.has(id) && !list.find((ref) => ref.id === id)?.title);
+  for (const track of await oembedTracks(unknown.slice(0, 50))) songs.set(track.id, track);
   return list.map((ref) => ({ ...ref, ...(songs.get(ref.id) || {}) }));
 }

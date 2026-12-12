@@ -15,10 +15,11 @@ export const maxDuration = 15;
 const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 const MAX_HISTORY_ENTRIES = 100;
 const NO_STORE = { "Cache-Control": "private, no-store" };
-// In catalog mode history keeps IDs and dates; titles and pictures are read from the catalog.
+// In catalog mode history keeps IDs and dates; titles and pictures are read when shown. YouTube mode
+// fills only entries stored without a title (a preview in catalog mode shares this database).
 const shown = async (history) => {
   const entries = (Array.isArray(history) ? history : []).slice(0, MAX_HISTORY_ENTRIES);
-  return catalogEnabled() ? withCatalogDetails(entries) : entries;
+  return withCatalogDetails(entries, { missingOnly: !catalogEnabled() });
 };
 
 export async function DELETE(request) {

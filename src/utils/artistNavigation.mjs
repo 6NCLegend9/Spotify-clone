@@ -3,6 +3,7 @@ import { normalizeRadioArtist } from "./radioSeed.mjs";
 
 // An artist is a YouTube channel ID, or a MusicBrainz artist ID (MBID) when the song catalog is on.
 export const ARTIST_ID_PATTERN = /^(?:UC[A-Za-z0-9_-]{20,24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const MBID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const FEATURE_MARKER = /\s*\b(?:feat(?:uring)?|ft)\.?\s+/i;
 const MEDIA_SEGMENT = /^(?:official\s+(?:music\s+)?(?:video|audio)|music\s+video|lyrics?|audio|visuali[sz]er)\b/i;
 
@@ -95,7 +96,9 @@ export function withoutDuplicateArtistChannels(results) {
   const rank = (item) => /[-–—]\s*Topic\s*$/i.test(item?.title || "") ? 1 : /vevo$/i.test(item?.title || "") ? 2 : 3;
   const best = new Map();
   for (const item of Array.isArray(results) ? results : []) {
-    const key = artistIdentity(item?.title || "") || item?.id;
+    // YouTube has one artist under several channels (Topic, VEVO); MusicBrainz ids are already one per
+    // artist, and two artists may share a name.
+    const key = MBID_PATTERN.test(item?.id || "") ? item.id : artistIdentity(item?.title || "") || item?.id;
     const current = best.get(key);
     if (!current || rank(item) > rank(current)) best.set(key, item);
   }

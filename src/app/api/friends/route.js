@@ -58,9 +58,9 @@ export async function GET(request) {
     const friends = users.map((friend) => ({ id: String(friend._id), name: friend.userName, image: friend.imageUrl || "",
       activity: friendActivity(dataById.get(String(friend.userData))) }))
       .sort((first, second) => (Date.parse(second.activity?.playedAt) || 0) - (Date.parse(first.activity?.playedAt) || 0) || first.name.localeCompare(second.name));
-    if (catalogEnabled()) {
-      // History keeps only IDs in catalog mode: the friend's latest song is described from the catalog.
-      const songs = await withCatalogDetails(friends.map((friend) => friend.activity).filter(Boolean));
+    {
+      // History keeps only IDs in catalog mode (and a catalog-mode preview shares this database).
+      const songs = await withCatalogDetails(friends.map((friend) => friend.activity).filter(Boolean), { missingOnly: !catalogEnabled() });
       const byId = new Map(songs.map((song) => [song.id, song]));
       for (const friend of friends) {
         const song = friend.activity && byId.get(friend.activity.id);

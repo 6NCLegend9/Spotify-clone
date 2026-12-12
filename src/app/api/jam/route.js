@@ -19,7 +19,7 @@ import { withCatalogDetails } from "@/utils/catalogPlayback.mjs";
 export const runtime = "nodejs";
 
 // Saved Jam queues keep IDs only in catalog mode; titles and pictures come from the catalog.
-const withDetails = async (tracks) => (catalogEnabled() ? withCatalogDetails(tracks) : tracks.filter(Boolean));
+const withDetails = (tracks) => withCatalogDetails(tracks, { missingOnly: !catalogEnabled() });
 
 function mintCode() {
   return Array.from({ length: JAM_CODE_LENGTH }, () => JAM_CODE_ALPHABET[randomInt(JAM_CODE_ALPHABET.length)]).join("");

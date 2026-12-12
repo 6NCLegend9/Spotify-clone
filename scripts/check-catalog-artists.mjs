@@ -309,3 +309,13 @@ test("followed releases: last year's and this year's songs by followed artists, 
   assert.deepEqual(await loadFollowedReleases(userData, Date.UTC(2028, 0, 1)), []);
   assert.deepEqual(youtubeCalls, []);
 });
+
+test("two catalog artists with the same name stay two search results", async () => {
+  const { withoutDuplicateArtistChannels } = await import("../src/utils/artistNavigation.mjs");
+  const us = { id: "5b11f4ce-a62d-471e-81fc-a69a8278c7da", title: "Nirvana" };
+  const uk = { id: "9282c8b4-ca0b-4c6b-b7e3-4f7762dfc4d6", title: "Nirvana" };
+  assert.deepEqual(withoutDuplicateArtistChannels([us, uk]), [us, uk]);
+  const topic = { id: "UCaaaaaaaaaaaaaaaaaaaaaa", title: "Nirvana - Topic" };
+  const official = { id: "UCbbbbbbbbbbbbbbbbbbbbbb", title: "Nirvana" };
+  assert.deepEqual(withoutDuplicateArtistChannels([topic, official]), [official], "YouTube channels of one artist still merge");
+});

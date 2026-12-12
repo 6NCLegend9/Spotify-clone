@@ -14,13 +14,10 @@ const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1, genres: 1,
 
 export const catalogEnabled = () => (process.env.CATALOG_SOURCE || "").trim() === "database";
 
-/** Songs by video ID, in the order asked. An ID that is now an alternate of a song still resolves. */
-export async function getSongs(ids) {
-  const wanted = [...new Set((ids || []).map(String).filter((id) => VIDEO_ID.test(id)))].slice(0, 200);
-  if (!wanted.length) return [];
-  await dbConnect();
+/** Video ID -> its catalog song, for IDs that are a song's main video or one of its alternates. */
+async function songsByVideoId(ids, filter = {}) {
   const songs = await CatalogSong.find(
-    { $or: [{ _id: { $in: wanted } }, { alternates: { $in: wanted } }] },
+    { $or: [{ _id: { $in: ids } }, { alternates: { $in: ids } }], ...filter },
     SONG_FIELDS,
   ).lean();
   const byId = new Map();
@@ -28,6 +25,15 @@ export async function getSongs(ids) {
     byId.set(song._id, song);
     for (const alternate of song.alternates || []) if (!byId.has(alternate)) byId.set(alternate, song);
   }
+  return byId;
+}
+
+/** Songs by video ID, in the order asked. An ID that is now an alternate of a song still resolves. */
+export async function getSongs(ids) {
+  const wanted = [...new Set((ids || []).map(String).filter((id) => VIDEO_ID.test(id)))].slice(0, 200);
+  if (!wanted.length) return [];
+  await dbConnect();
+  const byId = await songsByVideoId(wanted);
   return wanted.filter((id) => byId.has(id)).map((id) => catalogTrack(byId.get(id), id));
 }
 
@@ -99,19 +105,21 @@ export async function artistPage(id, { limit = 20 } = {}) {
   await dbConnect();
   const artist = await CatalogArtist.findOne(isMbid(key) ? { _id: key } : { youtubeChannelId: key }).lean();
   if (!artist) return null;
+  const similarIds = (artist.similar || []).slice(0, 12);
   const [songs, similar] = await Promise.all([
     topSongs({ "artists.mbid": artist._id }, limit),
-    CatalogArtist.find({ _id: { $in: (artist.similar || []).slice(0, 12) } }, { name: 1 }).lean(),
+    CatalogArtist.find({ _id: { $in: similarIds } }, { name: 1 }).lean(),
   ]);
   const tracks = songs.map((song) => catalogTrack(song));
   return {
     artist: { id: artist._id, name: artist.name, genres: artist.genres || [], thumbnail: tracks[0]?.thumbnail || "" },
     tracks,
-    similar: similar.map((other) => ({ id: other._id, name: other.name })),
+    // $in returns _id order; keep the artist's own most-similar-first order.
+    similar: similar.sort((a, b) => similarIds.indexOf(a._id) - similarIds.indexOf(b._id)).map((other) => ({ id: other._id, name: other.name })),
   };
 }
 
-/** Radio after a song: same artist, then similar artists, then same genre, most popular first, mixed for variety. */
+/** Radio after a song: same artist, then similar artists (most similar first), then same genre, mixed for variety. */
 export async function radio(seedId, { limit = 24, excludeTracks = [] } = {}) {
   if (!VIDEO_ID.test(String(seedId || ""))) return [];
   await dbConnect();
@@ -119,25 +127,32 @@ export async function radio(seedId, { limit = 24, excludeTracks = [] } = {}) {
   if (!seed) return [];
   const artistIds = (seed.artists || []).map((artist) => artist.mbid).filter(Boolean);
   const artists = await CatalogArtist.find({ _id: { $in: artistIds } }, { similar: 1 }).lean();
-  const similarIds = [...new Set(artists.flatMap((artist) => artist.similar || []))].slice(0, 20);
+  const similarIds = [...new Set(artists.flatMap((artist) => artist.similar || []))].slice(0, 12);
+  // The seed artist plays once, so a few of its songs are enough; similar artists get a few each,
+  // so one popular similar artist can't fill the pool.
   const [own, similar, genre] = await Promise.all([
-    artistIds.length ? topSongs({ "artists.mbid": { $in: artistIds } }, 10) : [],
-    similarIds.length ? topSongs({ "artists.mbid": { $in: similarIds } }, 80) : [],
+    artistIds.length ? topSongs({ "artists.mbid": { $in: artistIds } }, 3) : [],
+    Promise.all(similarIds.map((artistId) => topSongs({ "artists.mbid": artistId }, 3))),
     seed.genres?.length ? topSongs({ genres: { $in: seed.genres.slice(0, 3) } }, 40) : [],
   ]);
   const seedTrack = catalogTrack(seed, seedId);
-  return diversifyRadioTracks([...own, ...similar, ...genre].map((song) => catalogTrack(song)), {
-    seedArtist: seedTrack.channel,
+  return diversifyRadioTracks([...own, ...similar.flat(), ...genre].map((song) => catalogTrack(song)), {
+    // The first credited artist, not "A, B": a duet seed still caps its main artist at one song.
+    seedArtist: seed.artists?.[0]?.name || "",
     excludeTracks: [seedTrack, ...excludeTracks],
     limit,
   });
 }
 
-/** A nightly list (top, genre, decade, new) with its songs. */
+/** A nightly list (top, genre, decade, new) with its songs, each once, by the video that plays now. */
 export async function getList(slug) {
   if (!/^[a-z0-9:-]{1,60}$/.test(String(slug || ""))) return null;
   await dbConnect();
   const list = await CatalogList.findById(slug).lean();
   if (!list) return null;
-  return { id: list._id, title: list.title, kind: list.kind, tracks: await getSongs(list.songs) };
+  const ids = list.songs || [];
+  // Songs broken since the nightly rebuild are left out; an ID that became an alternate still finds its song.
+  const byId = ids.length ? await songsByVideoId(ids, { broken: { $ne: true } }) : new Map();
+  const songs = new Map(ids.filter((id) => byId.has(id)).map((id) => [byId.get(id)._id, byId.get(id)]));
+  return { id: list._id, title: list.title, kind: list.kind, tracks: [...songs.values()].map((song) => catalogTrack(song)) };
 }

@@ -9,7 +9,7 @@ import { normalizeYoutubeSearchPurpose, youtubeSearchLimitFor } from "@/utils/yo
 import { readSearchOptions } from "@/utils/searchOptions.mjs";
 import { buildOfficialMusicQuery, filterDiscoveryMusicResults, rankOfficialMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { diversifyRadioTracks } from "@/utils/radioSeed.mjs";
-import { catalogEnabled, searchArtists, searchCatalog, searchLists } from "@/utils/catalog.mjs";
+import { catalogEnabled, radio, searchArtists, searchCatalog, searchLists } from "@/utils/catalog.mjs";
 import { RADIO_QUERY_SUFFIX, catalogSearchResults, stripRadioSuffix } from "@/utils/catalogShape.mjs";
 import {
   apiError,
@@ -83,9 +83,15 @@ async function searchResponse(request) {
 
     if (catalogEnabled()) {
       // The catalog answers in one page, so pageToken is not used.
+      // Queue radio ("<artist> <song> similar songs") plays the radio of the best match, not title lookalikes.
+      const radioFor = async (text) => {
+        const [best] = (await searchCatalog(text, { limit: 1 })).tracks;
+        return best ? radio(best.id) : [];
+      };
       const items = type === "channel" ? await searchArtists(query)
         : type === "playlist" ? await searchLists(query)
-          : (await searchCatalog(radioDiscovery ? stripRadioSuffix(query) : query, radioDiscovery ? {} : { duration, order })).tracks;
+          : radioDiscovery ? await radioFor(stripRadioSuffix(query))
+            : (await searchCatalog(query, { duration, order })).tracks;
       const results = catalogSearchResults(items, type, query);
       return NextResponse.json(
         { results: radioDiscovery ? diversifyRadioTracks(results, radioMix) : results, source: "catalog", nextPageToken: "" },
