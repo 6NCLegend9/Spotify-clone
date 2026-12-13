@@ -1,0 +1,63 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+    id 'org.jetbrains.kotlin.android' version '2.2.20'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.20'
+}
+
+def pc = System.getenv('HEYKASA_MEDIA_ORIGIN') ?: ''
+if (pc && !(pc ==~ /https:\/\/[a-z0-9.-]+\.ts\.net:9445/)) throw new GradleException('Use a private Tailscale media origin.')
+def resourceRoot = file('../../ios/HeyKasa/Resources')
+def bundle = layout.buildDirectory.dir('generated/phone')
+def catalogFile = file(System.getenv('HEYKASA_CATALOG') ?: 'build/phone-index/Catalog.sqlite')
+tasks.register('phoneResources', Sync) {
+    into bundle
+    from(resourceRoot) {
+        include '*.ttf', '*-OFL.txt'
+        into 'assets'
+    }
+    from(catalogFile) { rename { 'Catalog.sqlite' }; into 'assets' }
+    from(new File(resourceRoot,'Assets.xcassets/Mark.imageset/Mark.png')) { rename { 'mark.png' }; into 'res/drawable-nodpi' }
+    from(new File(resourceRoot,'Assets.xcassets/AppIcon.appiconset/AppIcon.png')) { rename { 'app_icon.png' }; into 'res/drawable-nodpi' }
+}
+android {
+    namespace 'app.heykasa.phone'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.heykasa.phone'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        buildConfigField 'String','CATALOG_KEY','"' + (catalogFile.exists() ? catalogFile.lastModified() : 0) + '"'
+        buildConfigField 'String','MEDIA_ORIGIN','"' + pc + '"'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    buildFeatures { compose true; buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir new File(bundle.get().asFile,'assets')
+    sourceSets.main.res.srcDir new File(bundle.get().asFile,'res')
+    buildTypes.debug.applicationIdSuffix '.debug'
+}
+tasks.named('preBuild').configure { dependsOn 'phoneResources' }
+kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 } }
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2024.09.00')
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7'
+    implementation 'io.coil-kt:coil-compose:2.7.0'
+    implementation 'androidx.media3:media3-exoplayer:1.8.0'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.8.0'
+    implementation 'androidx.media3:media3-session:1.8.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation platform('androidx.compose:compose-bom:2024.09.00')
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+}

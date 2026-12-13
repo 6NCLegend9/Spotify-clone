@@ -258,18 +258,18 @@ class Request(BaseHTTPRequestHandler):
             library.limits.release()
 
 
-def launch(state, catalog):
+def launch(state, catalog, device="iOS"):
     ready = state / "ready"
     if ready.exists():
         port = ready.read_text().strip()
         config = json.dumps(ts("serve", "status"))
-        if port.isdigit() and f'"http://127.0.0.1:{port}"' in config and ":9443" in config:
+        if port.isdigit() and f'"http://127.0.0.1:{port}"' in config and f":{PORT}" in config:
             print("HeyKasa private playback is already running.")
             return
         # Windows can restart before the foreground Serve process clears its marker.
         ready.unlink(missing_ok=True)
     catalog = catalog.resolve(strict=True)
-    cmd = [sys.executable, "-u", "-m", "app.iphone", "--catalog", str(catalog), "--state", str(state)]
+    cmd = [sys.executable, "-u", "-m", "app.iphone", "--catalog", str(catalog), "--state", str(state), "--device", device]
     with (state / "media.log").open("w") as out, (state / "media.err").open("w") as err:
         child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                  creationflags=NO_WINDOW)
@@ -280,15 +280,18 @@ def launch(state, catalog):
             print("HeyKasa is ready. Keep this PC awake and Tailscale connected.")
             return
         time.sleep(.3)
-    raise SystemExit(f"Check Tailscale on your PC and iPhone. Details in {state / 'media.err'}")
+    raise SystemExit(f"Check Tailscale on your PC and {device} device. Details in {state / 'media.err'}")
 
 
 def main():
+    global PORT
     parser = argparse.ArgumentParser()
     parser.add_argument("--catalog", type=Path, required=True)
     parser.add_argument("--state", type=Path, required=True)
     parser.add_argument("--action", choices=("start", "stop", "run"), default="run")
+    parser.add_argument("--device", choices=("iOS", "android"), default="iOS")
     args = parser.parse_args()
+    PORT = 9445 if args.device == "android" else 9443
     state = args.state.resolve()
     state.mkdir(parents=True, exist_ok=True)
     if args.action == "stop":
@@ -296,17 +299,17 @@ def main():
         print("Requested a stop for the private player.")
         return
     if args.action == "start":
-        launch(state, args.catalog)
+        launch(state, args.catalog, args.device)
         return
     status = ts("status")
     me = status["Self"]
     host = me["DNSName"].rstrip(".")
     user = me["UserID"]
-    phones = [p for p in status["Peer"].values() if p.get("OS") == "iOS"
+    phones = [p for p in status["Peer"].values() if p.get("OS") == args.device
               and p.get("Online") and p["UserID"] == user]
     if len(phones) != 1 or host not in status.get("CertDomains", []):
-        raise SystemExit("Connect the iPhone on this Tailscale account and enable HTTPS.")
-    if re.search(r'(?::|")9443"', json.dumps(ts("serve", "status"))):
+        raise SystemExit(f"Connect one {args.device} phone on this Tailscale account and enable HTTPS.")
+    if re.search(rf'(?::|"){PORT}"', json.dumps(ts("serve", "status"))):
         raise SystemExit("Private playback port already in use.")
     server = ThreadingHTTPServer(("127.0.0.1", 0), Request)
     server.library = Library(args.catalog)
