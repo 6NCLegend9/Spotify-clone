@@ -219,10 +219,19 @@ function harness(deferPlaylists = false) {
   assert.equal(older, 1);
   p.close();
   const runtime = require(root + "/node_modules/react/jsx-runtime");
-  for (const filter of ["music", "for-you"]) {
+  for (const filter of ["music", "for-you", "all"]) {
+    const effects = [];
+    const previews = [];
+    const exploreTracks = filter === "music" ? [] : [track(20)];
     const moduleMocks = {
-      react: { useState: () => [filter, () => {}] },
+      react: {
+        useState: () => [filter, () => {}],
+        useEffect: (effect) => effects.push(effect),
+      },
       "react/jsx-runtime": runtime,
+      "../Layout/AppShell": {
+        useNav: () => ({ setPreviewTracks: (tracks) => previews.push(tracks) }),
+      },
       "@/hooks/useHomeFeed": {
         __esModule: true,
         default: () => ({
@@ -230,29 +239,19 @@ function harness(deferPlaylists = false) {
           basis: "taste",
           loading: false,
           hasAny: true,
-        }),
-      },
-      "@/hooks/useHomeHighlights": { __esModule: true, default: () => ({}) },
-      "@/utils/homeDiscovery.mjs": {
-        composeHomePage: () => ({
-          quickItems: [{ type: "liked" }],
-          history: [],
-          newReleases: [],
-          anniversary: [],
-          weekly: [],
           forYou: {
             tracks: [],
-            mainTracks: [],
             playlists:
               filter === "music" ? [{ id: "one", title: "Playlist" }] : [],
           },
           explore: {
-            tracks: filter === "for-you" ? [track(20)] : [],
-            mainTracks: filter === "for-you" ? [track(20)] : [],
+            tracks: exploreTracks,
             playlists: [{ id: "two", title: "Playlist 2" }],
           },
         }),
       },
+      "@/hooks/useHomeHighlights": { __esModule: true, default: () => ({}) },
+      "@/utils/homeDiscovery.mjs": discovery,
     };
     const stub = function Stub() {};
     const code = ts.transpileModule(
@@ -284,19 +283,32 @@ function harness(deferPlaylists = false) {
         },
     });
     const tree = module.exports.default();
+    const cleanups = effects.map((effect) => effect());
+    const expectedPreview = filter === "all" ? exploreTracks : null;
+    assert.deepEqual(previews, [expectedPreview], "Dock respects the active filter");
+    for (const cleanup of cleanups) cleanup?.();
+    assert.equal(previews.at(-1), null, "Leaving Home clears the dock preview");
     let emptyStates = 0,
       visibleItems = 0;
+    const featured = [];
     const walk = (n) => {
       if (!n || typeof n !== "object") return;
       if (Array.isArray(n)) return n.forEach(walk);
       if (n.type === Empty) emptyStates++;
+      if (n.props?.tracks) featured.push(n.props.tracks);
       for (const key of ["videos", "mixes", "items"])
         visibleItems += n.props?.[key]?.length || 0;
       walk(n.props?.children);
     };
     walk(tree);
-    assert.equal(emptyStates, 1);
-    assert.equal(visibleItems, 0);
+    if (filter === "all") {
+      assert.equal(emptyStates, 0);
+      assert.deepEqual(featured, [exploreTracks]);
+    } else {
+      assert.equal(emptyStates, 1);
+      assert.equal(visibleItems, 0);
+      assert.equal(featured.length, 0);
+    }
   }
   const reducer = load("src/redux/features/appearanceSlice.js", {
     "@reduxjs/toolkit": require(root + "/node_modules/@reduxjs/toolkit"),

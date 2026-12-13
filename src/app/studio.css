@@ -61,7 +61,7 @@ html:not([data-a11y-contrast="high"]) .app-shell[data-route] {
   gap: 10px;
 }
 .app-shell[data-phone="false"] .app-navbar .search-field:focus-within { border-color: var(--mint); box-shadow: 0 0 0 3px #5de1d81c; }
-.app-shell .app-navbar .search-field-input { font-size: 14px; }
+.app-shell[data-phone="false"] .app-navbar .search-field-input { font-size: 14px; }
 .app-shell .app-navbar .search-field-icon, .app-shell .app-navbar .search-browse svg { width: 19px; height: 19px; }
 .app-shell .app-navbar .search-split { background: #ffffff24; height: 18px; }
 .app-shell .app-navbar .search-suggest { border-radius: 18px; border: 1px solid var(--hairline); background: var(--navy-raised); }
