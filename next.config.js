@@ -72,6 +72,7 @@ function securityHeaders({ allowFraming = false } = {}) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  devIndicators: false, // Keep the development badge off the mobile tabs and player.
   distDir: process.env.NEXT_BUILD_DIR || ".next",
   poweredByHeader: false,
   turbopack: {

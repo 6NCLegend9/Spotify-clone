@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useSession } from "next-auth/react";
 import { accountOwner } from "@/utils/accountCache.mjs";
 import { accountStorageGeneration, canWriteAccountCache, subscribeAccountStorageGeneration } from "@/utils/accountStorage.mjs";
@@ -14,7 +14,9 @@ export default function useAccountScope() {
   const latest = useRef(key);
   const live = useRef(true);
   latest.current = key;
-  useEffect(() => {
+  // Restore the scope before child effects start fetching again on a remount.
+  // Passive effects run child-first, including during Strict Mode's replay.
+  useLayoutEffect(() => {
     live.current = true;
     return () => { live.current = false; };
   }, []);

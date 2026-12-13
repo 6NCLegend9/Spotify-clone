@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Folder, Heart, Pin as BsPinAngleFill } from "lucide-react";
+import { ChevronLeft, Folder, Heart, History, Radio, Pin as BsPinAngleFill } from "lucide-react";
 import ContextMenuTarget from "@/components/ContextMenuTarget";
 import PlaylistItemMenu from "@/components/PlaylistItemMenu";
 import Link from "next/link";
@@ -167,7 +167,7 @@ const AccountPlaylists = ({ scope, compact }) => {
           {[["all", "All"], ["playlists", "Playlists"], ["artists", "Artists"]].map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
         </div>
         {loading && filter !== "artists" ? <p className="px-2 py-3 text-xs text-[var(--muted)]">Loading playlists…</p> : null}
-        {!loading && status === "unauthenticated" ? <div className="my-3 rounded-lg bg-[var(--navy-raised)] p-4"><p className="font-bold">Create your first playlist</p><p className="my-3 text-sm">It’s easy. We’ll help you.</p><Link href="/signup" className="inline-flex min-h-11 items-center rounded-full bg-white px-4 text-sm font-bold text-black">Sign up free</Link></div> : !loading && error ? <div className="px-2 py-2"><UserMessage compact title={error.title} message={error.message} onRetry={error.retryable ? () => setRefreshKey((value) => value + 1) : undefined} href={error.action === "login" ? "/login" : undefined} hrefLabel="Log in" /></div> : null}
+        {!loading && error ? <div className="px-2 py-2"><UserMessage compact title={error.title} message={error.message} onRetry={error.retryable ? () => setRefreshKey((value) => value + 1) : undefined} href={error.action === "login" ? "/login" : undefined} hrefLabel="Log in" /></div> : null}
         {filter !== "playlists" && artistsLoading && <p role="status" className="px-2 py-3 text-xs text-[var(--muted)]">Loading artists…</p>}
         {filter !== "playlists" && artistsError && <div className="px-2 py-2"><UserMessage compact title="Artists unavailable" message="We couldn’t load the artists you follow." onRetry={() => setArtistRefresh((value) => value + 1)} /></div>}
         {filter === "artists" && !artistsLoading && !artistsError && !artists.length && status === "authenticated" && <p role="status" className="px-2 py-4 text-sm text-[var(--muted)]">Artists you follow will appear here. <Link href="/search" onClick={() => setShowNav(false)} className="underline">Find artists</Link></p>}
@@ -201,7 +201,31 @@ const AccountPlaylists = ({ scope, compact }) => {
 };
 const Playlists = ({ compact = false }) => {
   const scope = useAccountScope();
+  if (!compact && scope.status === "unauthenticated") return <GuestLibrary />;
   return <AccountPlaylists key={scope.key} scope={scope} compact={compact} />;
 };
+function GuestLibrary() {
+  const { setShowNav } = useNav();
+  return (
+    <div className="guest-library">
+      <nav aria-label="Library shortcuts">
+        {[
+          ["Liked Songs", "/library/liked", Heart, "likes"],
+          ["Recently played", "/recently-played", History, "recent"],
+          ["Kasa Mix", "/kasa-mix", Radio, "mix"],
+        ].map(([title, href, Icon, tone]) => (
+          <Link key={href} href={href} onClick={() => setShowNav(false)}>
+            <span className={"library-badge badge-" + tone}><Icon aria-hidden="true" size={19} fill={tone === "likes" ? "currentColor" : "none"} /></span>
+            {title}
+          </Link>
+        ))}
+      </nav>
+      <div className="library-invite">
+        <strong>Make it yours</strong>
+        <p>Save your favorites and build your own playlists.</p>
+        <Link href="/signup" onClick={() => setShowNav(false)}>Sign up free</Link>
+      </div>
+    </div>
+  );
+}
 export default Playlists;
-

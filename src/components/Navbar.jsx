@@ -7,7 +7,7 @@ import { useSession } from "next-auth/react";
 import { signOutWithPrivacy as signOut } from "@/utils/signOut";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { House as GoHome, House as GoHomeFill, ChevronLeft as FiChevronLeft, CircleArrowDown, Ellipsis } from "lucide-react";
+import { ChevronLeft as FiChevronLeft, CircleArrowDown, Ellipsis } from "lucide-react";
 
 import BrandMark from "./Layout/BrandMark";
 import { useNav } from "./Layout/AppShell";
@@ -25,7 +25,6 @@ const Navbar = () => {
   const installedApp = useInstalledApp();
   const [imageFailed, setImageFailed] = useState(false);
   const [canBack, setCanBack] = useState(false);
-  const homeActive = pathname === "/";
   const userName = displayName(session?.user?.name, 80, { truncate: true }) || "Account";
   const rawImageUrl = session?.user?.image || session?.user?.imageUrl;
   const imageUrl = typeof rawImageUrl === "string" ? rawImageUrl : "";
@@ -60,9 +59,9 @@ const Navbar = () => {
   };
 
   return (
-    <header inert={navModal ? "" : undefined} className={`app-navbar ${styles.navbar}`}>
+    <header inert={navModal} className={`app-navbar ${styles.navbar}`}>
       <div className="navbar-slot navbar-slot-start">
-        <div className={styles.brand}><BrandMark compact /></div>
+        <div className={styles.brand}><BrandMark /></div>
         <button type="button" onClick={() => setShowNav(true)} className={`phone-only-grid ${styles.mobileAvatar}`} aria-label="Open navigation" aria-expanded={navModal} aria-controls="app-sidebar">
           {status === "authenticated" && imageUrl && !imageFailed ? <img src={imageUrl} alt="" onError={() => setImageFailed(true)} /> : <span aria-hidden="true">{status === "authenticated" ? userName.charAt(0).toUpperCase() : "H"}</span>}
         </button>
@@ -71,9 +70,6 @@ const Navbar = () => {
         </button>
       </div>
       <div className="navbar-search-cluster">
-        <Link href="/" aria-label="Home" title="Home" aria-current={homeActive ? "page" : undefined} className={`nav-home-btn ${homeActive ? "is-active" : ""}`}>
-          {homeActive ? <GoHomeFill size="1em" fill="currentColor" aria-hidden="true" /> : <GoHome size="1em" aria-hidden="true" />}
-        </Link>
         <Searchbar />
       </div>
       <div className="navbar-slot navbar-slot-end">

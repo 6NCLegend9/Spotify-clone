@@ -1,21 +1,15 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useSelector } from "react-redux";
 import { selectEffectiveAppearance } from "@/redux/features/appearanceSlice";
 
-const HomeBackdropRotator = dynamic(
-  () => import("@/components/Homepage/HomeBackdropRotator"),
-  { ssr: false },
-);
-
-export default function AppearanceBackdrop({ isHome = false }) {
+export default function AppearanceBackdrop() {
   const appearance = useSelector(selectEffectiveAppearance);
   const profile = appearance?.activeProfile;
   const background = profile?.background;
   const imageUrl = appearance?.backgroundUrl || "";
 
-  if (!imageUrl) return isHome ? <HomeBackdropRotator /> : null;
+  if (!imageUrl) return null;
 
   return (
     <div className="appearance-backdrop" aria-hidden="true">

@@ -926,7 +926,9 @@ select:-webkit-autofill {
       padding: 32px;
       min-width: 0;
     }
+  }
 
+  @media (min-width: 768px) {
     .search-suggest {
       max-height: min(70vh, 28rem);
       background: var(--navy-raised);

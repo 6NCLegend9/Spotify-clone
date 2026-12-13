@@ -392,7 +392,7 @@ function AccountLibraryView({ session, scope }) {
   }, [folderNames, openFolder]);
 
   return (
-    <main className="page text-white">
+    <main className="page page-library text-white">
       <header className="page-hero">
         <div>
           <p className="eyebrow">Your collection</p>
@@ -499,4 +499,3 @@ function AccountLibraryView({ session, scope }) {
     </main>
   );
 }
-

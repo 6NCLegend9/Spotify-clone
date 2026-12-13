@@ -74,6 +74,7 @@ export default function AppShell({ children }) {
   const router = useRouter();
   const authRoute = isAuthPath(pathname);
   const embedRoute = isEmbedPath(pathname);
+  const [previewTracks, setPreviewTracks] = useState([]);
   const [showNav, setShowNav] = useState(false);
   const isPhoneViewport = useIsPhoneViewport();
   const nativePhone = isPhoneViewport && typeof window !== "undefined" && isNativeAndroidPhone({
@@ -257,7 +258,7 @@ export default function AppShell({ children }) {
   }, [navModal]);
 
   const value = useMemo(
-    () => ({ showNav, setShowNav, navModal, collapsed: effectiveCollapsed, toggleCollapsed, rightPanelCollapsed, toggleRightPanel }),
+    () => ({ showNav, setShowNav, setPreviewTracks, navModal, collapsed: effectiveCollapsed, toggleCollapsed, rightPanelCollapsed, toggleRightPanel }),
     [effectiveCollapsed, navModal, showNav, rightPanelCollapsed],
   );
 
@@ -306,9 +307,9 @@ export default function AppShell({ children }) {
           className={`app-overlay phone-only-block ${showNav ? "is-open" : ""}`}
           onClick={() => setShowNav(false)}
         />
-        <div className="app-stage" inert={navModal ? "" : undefined}>
+        <div className="app-stage" inert={navModal}>
           <AppearanceScene />
-          <AppearanceBackdrop isHome={pathname === "/"} />
+          <AppearanceBackdrop />
           <div className="app-ghost-fibers-shade" aria-hidden="true" />
           <Atmosphere />
           <div className="app-content" id="main-content" tabIndex={-1} data-app-scroll-container>
@@ -343,16 +344,16 @@ export default function AppShell({ children }) {
           onKeyDown={resizeRightPanelWithKeyboard}
         />
         <DesktopNowPlayingPanel collapsed={rightPanelCollapsed} onToggle={toggleRightPanel} />
-        <div className="app-player" id="player" tabIndex={-1}>
+        <div className="app-player" id="player" tabIndex={-1} inert={navModal}>
           <ErrorBoundary
             name="Music player"
             title="The music player stopped"
             message="Reload the player to keep listening. Your queue and library are safe."
           >
-            {hasTrack ? <MusicPlayer /> : <EmptyPlayerDock />}
+            {hasTrack ? <MusicPlayer /> : <EmptyPlayerDock tracks={previewTracks} />}
           </ErrorBoundary>
         </div>
-        <MobileTabBar hidden={fullScreen} />
+        <MobileTabBar hidden={fullScreen} menuOpen={navModal} />
         <CreateHub />
       </div>
       </JamProvider>

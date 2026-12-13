@@ -5,14 +5,13 @@
 .navbar :global(.navbar-slot-start), .navbar :global(.navbar-slot-end), .navbar :global(.navbar-search-cluster) { grid-area: auto; min-width: 0; }
 .navbar :global(.navbar-slot-start) { display: flex; gap: 12px; }
 .navbar :global(.navbar-slot-end) { display: flex; justify-content: flex-end; gap: 12px; }
-.brand { display: flex; width: 44px; flex-shrink: 0; }
+.brand { display: flex; width: auto; flex-shrink: 0; }
 .brand :global(.brand-mark) { color: var(--accent); }
 .mobileAvatar { width: 44px; height: 44px; place-items: center; border-radius: 50%; padding: 6px; }
 .mobileAvatar img, .mobileAvatar span { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .mobileAvatar span { display: grid; place-items: center; background: var(--accent); color: var(--play-ink); font-size: 13px; font-weight: 700; }
 .brand :global(.brand-mark-lockup) { height: 36px; width: 36px; }
 .navbar :global(.navbar-search-cluster) { width: 100%; max-width: none; display: flex; gap: 8px; justify-self: center; }
-.navbar :global(.nav-home-btn) { display: grid; width: 48px; height: 48px; min-width: 48px; background: var(--navy-raised); border: 0; color: #fff; box-shadow: none; }
 .navbar :global(.search-field) { flex: 1; width: 100%; height: 48px; min-height: 48px; border: 2px solid transparent; border-radius: 999px; background: var(--navy-raised); padding: 0 6px 0 12px; gap: 8px; box-shadow: none; }
 .navbar :global(.search-field:hover) { background: var(--navy-panel); border-color: var(--hairline-cyan); }
 .navbar :global(.search-field:focus-within) { background: var(--navy-panel); border-color: #fff; }
@@ -126,7 +125,7 @@
  .navbar { height: 56px; min-height: 56px; padding: 4px 8px; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px; }
  .navbar:has([role="combobox"][aria-expanded="true"]) { grid-template-columns: minmax(0,1fr); }
  .navbar:has([role="combobox"][aria-expanded="true"]) :global(.navbar-slot-start), .navbar:has([role="combobox"][aria-expanded="true"]) :global(.navbar-slot-end) { display: none; }
- .brand, .signup, .install, .navbar :global(.nav-home-btn), .navbar :global(.search-browse), .navbar :global(.search-split), .navbar :global(.navbar-slot-start) > :not(button), .navbar :global(.navbar-slot-start) > button:nth-of-type(2), .navbar :global(.navbar-slot-end) > :not(:last-child) { display: none; }
+ .brand, .signup, .install, .navbar :global(.search-browse), .navbar :global(.search-split), .navbar :global(.navbar-slot-start) > :not(button), .navbar :global(.navbar-slot-start) > button:nth-of-type(2), .navbar :global(.navbar-slot-end) > :not(:last-child) { display: none; }
  .login { min-height: 44px; padding: 0 14px; font-size: 13px; }
  :global(.app-shell):has(.navbar) :global(.app-sidebar) { position: fixed; inset: 0 auto 0 0; z-index: 50; width: min(320px,86vw); height: 100%; transform: translateX(-100%); }
  :global(.app-shell):has(.navbar) :global(.app-sidebar.is-open) { transform: translateX(0); }
@@ -193,7 +192,7 @@
  :global(.app-shell[data-native-phone="true"]) .navbar { height: 56px; min-height: 56px; padding: 4px 8px; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px; }
  :global(.app-shell[data-native-phone="true"]) .navbar:has([role="combobox"][aria-expanded="true"]) { grid-template-columns: minmax(0,1fr); }
  :global(.app-shell[data-native-phone="true"]) .navbar:has([role="combobox"][aria-expanded="true"]) :global(.navbar-slot-start), :global(.app-shell[data-native-phone="true"]) .navbar:has([role="combobox"][aria-expanded="true"]) :global(.navbar-slot-end) { display: none; }
- :global(.app-shell[data-native-phone="true"]) .brand, :global(.app-shell[data-native-phone="true"]) .signup, :global(.app-shell[data-native-phone="true"]) .install, :global(.app-shell[data-native-phone="true"]) .navbar :global(.nav-home-btn), :global(.app-shell[data-native-phone="true"]) .navbar :global(.search-browse), :global(.app-shell[data-native-phone="true"]) .navbar :global(.search-split), :global(.app-shell[data-native-phone="true"]) .navbar :global(.navbar-slot-start) > :not(button), :global(.app-shell[data-native-phone="true"]) .navbar :global(.navbar-slot-start) > button:nth-of-type(2), :global(.app-shell[data-native-phone="true"]) .navbar :global(.navbar-slot-end) > :not(:last-child) { display: none; }
+ :global(.app-shell[data-native-phone="true"]) .brand, :global(.app-shell[data-native-phone="true"]) .signup, :global(.app-shell[data-native-phone="true"]) .install, :global(.app-shell[data-native-phone="true"]) .navbar :global(.search-browse), :global(.app-shell[data-native-phone="true"]) .navbar :global(.search-split), :global(.app-shell[data-native-phone="true"]) .navbar :global(.navbar-slot-start) > :not(button), :global(.app-shell[data-native-phone="true"]) .navbar :global(.navbar-slot-start) > button:nth-of-type(2), :global(.app-shell[data-native-phone="true"]) .navbar :global(.navbar-slot-end) > :not(:last-child) { display: none; }
  :global(.app-shell[data-native-phone="true"]) .login { min-height: 44px; padding: 0 14px; font-size: 13px; }
  :global(.app-shell[data-native-phone="true"]):has(.navbar) :global(.app-sidebar) { position: fixed; inset: 0 auto 0 0; z-index: 50; width: min(320px,86vw); height: 100%; transform: translateX(-100%); }
  :global(.app-shell[data-native-phone="true"]):has(.navbar) :global(.app-sidebar.is-open) { transform: translateX(0); }

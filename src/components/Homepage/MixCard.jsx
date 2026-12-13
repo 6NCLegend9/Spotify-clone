@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useDispatch } from "react-redux";
 import { toast } from "react-hot-toast";
 import Image from "next/image";
-import { Play as BsPlayFill } from "lucide-react";
 import logo from "@/assets/HayKasa-logo-removebg.png";
+import { youtubeThumb } from "@/utils/imageOptimize";
+import { Play as BsPlayFill } from "lucide-react";
 import { requestJson } from "@/services/http";
-import { mixBackground } from "@/utils/homeMixes";
 import { playHomeTracks } from "@/utils/playHome";
 import { discoveryPlaylistHref } from "@/utils/discoveryPlaylist.mjs";
 import { toUserError } from "@/utils/userError";
@@ -25,7 +25,6 @@ function AccountMixCard({ mix }) {
   const { begin, scope } = usePlaybackRequest();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
-  const palette = mix.palette || {};
 
   const playMix = async (event) => {
     event?.preventDefault?.();
@@ -85,28 +84,15 @@ function AccountMixCard({ mix }) {
     <div
       className="home-mix group w-full text-left"
       data-home-playlist={`youtube:${mix.playlistId}`}
-      style={{ background: mixBackground(palette) }}
     >
       <Link
         href={discoveryPlaylistHref(mix)}
         aria-label={`Open playlist ${mix.title}`}
         className="absolute inset-0 z-[3] rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
       />
-      <span className="home-mix-pattern" aria-hidden="true" />
-      {mix.stamp ? (
-        <span className="home-mix-stamp" aria-hidden="true">
-          {String(mix.stamp).split(/\s+/).map((word) => (
-            <span key={word}>{word}</span>
-          ))}
-        </span>
-      ) : null}
-      <span className="absolute left-2.5 top-2.5 z-[2] h-6 w-6 overflow-hidden sm:h-7 sm:w-7">
-        <Image src={logo} alt="" unoptimized className="h-6 w-6 object-contain sm:h-7 sm:w-7" />
-      </span>
-      <span className="home-mix-title !right-16">
-        <span className="home-mix-bar" style={{ background: palette.bar || "#0E7385" }} />
-        <span className="line-clamp-2">{mix.title}</span>
-      </span>
+      {mix.thumbnail && <span aria-hidden="true" className="mix-cover" style={{ backgroundImage: `url(${JSON.stringify(youtubeThumb(mix.thumbnail, "hq"))})` }} />}
+      <span className="mix-signature" aria-hidden="true"><Image src={logo} alt="" unoptimized width={20} height={20} /> HeyKasa</span>
+      <span className="home-mix-title"><span className="line-clamp-2">{mix.title}</span></span>
       <button
         type="button"
         onClick={playMix}

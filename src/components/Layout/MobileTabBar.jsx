@@ -10,7 +10,7 @@ import {
   Search,
 } from "lucide-react";
 
-export default function MobileTabBar({ hidden = false }) {
+export default function MobileTabBar({ hidden = false, menuOpen = false }) {
   const pathname = usePathname();
 
   const homeActive = pathname === "/";
@@ -22,7 +22,7 @@ export default function MobileTabBar({ hidden = false }) {
       className={`app-tabbar phone-only-flex${hidden ? " is-hidden" : ""}`}
       aria-label="Primary"
       hidden={hidden}
-      inert={hidden ? "" : undefined}
+      inert={hidden || menuOpen}
       aria-hidden={hidden || undefined}
     >
       <Link

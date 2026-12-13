@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNav } from "../Layout/AppShell";
+import FeaturedMix from "./FeaturedMix";
 import HomeHeader from "./HomeHeader";
 import QuickAccessGrid from "./QuickAccessGrid";
 import { MixRail, TrackRail } from "./HomeRail";
@@ -21,7 +23,6 @@ function playlistMixes(playlists) {
     id: `ytpl-${playlist.id}`,
     playlistId: playlist.id,
     kind: "playlist",
-    palette: { from: "#0C1C38", via: "#122749", to: "#2FB9CB", bar: "#0E7385" },
   }));
 }
 
@@ -34,6 +35,14 @@ export default function Home() {
   const personalized = basis === "taste" || basis === "activity";
   const songsOnly = filter === "music";
   const madeForYou = filter === "for-you";
+  const { setPreviewTracks } = useNav();
+  const guestPersonal = madeForYou && status === "unauthenticated";
+  const featured = feed.forYou.tracks.length ? feed.forYou.tracks : madeForYou ? null : feed.explore.tracks;
+  const tracks = !loading && !guestPersonal && featured?.length ? featured : null;
+  useEffect(() => {
+    setPreviewTracks(tracks);
+    return () => setPreviewTracks(null);
+  }, [setPreviewTracks, tracks]);
   const quickItems = madeForYou ? [] : songsOnly ? content.quickItems.filter((item) => item.type === "track") : content.quickItems;
   const showPersonal = content.forYou.tracks.length > 0 || (!songsOnly && content.forYou.playlists.length > 0);
   const showExplore = !madeForYou && (content.explore.tracks.length > 0 || (!songsOnly && content.explore.playlists.length > 0));
@@ -42,10 +51,11 @@ export default function Home() {
     <div className="page-home">
       <div className="home-wash" aria-hidden="true" />
       <HomeHeader filter={filter} onFilter={setFilter} onRefresh={retry} refreshing={refreshing || loading} />
-      {filter === "for-you" && status === "unauthenticated" ? (
+      {guestPersonal ? (
         <EmptyState eyebrow="Made for you" title="Your music, your way" message="Sign in to get recommendations based on your listening and the artists you follow." actionLabel="Log in" href="/login" />
       ) : (
         <div className="fx-stack">
+          {tracks && <FeaturedMix tracks={tracks} />}
           <QuickAccessGrid items={quickItems} />
           {loading && <HomeFeedSkeleton />}
           {!loading && error && (
@@ -54,11 +64,10 @@ export default function Home() {
           {!loading && <TrackRail title="New releases for you" videos={content.newReleases} />}
           {!loading && !madeForYou && <TrackRail title="Jump back in" seeAllHref="/recently-played" videos={content.history} />}
           {!loading && showPersonal && (
-            <section aria-labelledby="home-for-you-title" data-home-section="for-you" className="min-w-0">
-              <h2 id="home-for-you-title" className="mb-2 text-2xl font-bold text-white">{personalized ? "Made for you" : "Popular right now"}</h2>
-              <p className="mb-5 max-w-3xl text-sm text-[var(--teal)]">
-                {basis === "taste" ? "Songs and playlists inspired by your genres and favorite artists." : basis === "activity" ? "Inspired by your recent searches and listening." : "Popular songs and playlists to get you started."}
-              </p>
+            <section aria-label={personalized ? "Made for you" : "Popular right now"} data-home-section="for-you" className="min-w-0">
+              {personalized && <p className="home-taste-note">
+                {basis === "taste" ? "Songs and playlists inspired by your genres and favorite artists." : "Inspired by your recent searches and listening."}
+              </p>}
               {status === "authenticated" && (
                 <Link href="/kasa-mix" className="mb-6 flex max-w-xl items-center gap-4 rounded-xl bg-white/[0.06] p-3 pr-5 transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]">
                   <span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-[#071328] text-[#3CC8D8]"><FeatureIcon name="kasa-mix" size={34} /></span>
@@ -69,16 +78,14 @@ export default function Home() {
                 </Link>
               )}
               <ThisDayOnKasa videos={content.anniversary} />
-              <TrackRail title={personalized ? "Songs for your taste" : "Songs to start with"} videos={content.forYou.mainTracks} />
+              <TrackRail title={personalized ? "Songs for your taste" : "Popular right now"} videos={content.forYou.mainTracks} />
               {!songsOnly && <MixRail title={personalized ? "Playlists for your taste" : "Popular playlists"} mixes={playlistMixes(content.forYou.playlists)} />}
             </section>
           )}
           {!loading && showExplore && (
-            <section aria-labelledby="home-explore-title" data-home-section="explore" className="min-w-0">
-              <h2 id="home-explore-title" className="mb-2 text-2xl font-bold text-white">Explore something new</h2>
-              <p className="mb-5 max-w-3xl text-sm text-[var(--teal)]">{personalized ? "Branch out with related styles, different artists, and recent discoveries." : "Find your next sound and start shaping your taste."}</p>
+            <section aria-label="Explore something new" data-home-section="explore" className="min-w-0">
               <WeekOnKasa videos={content.weekly} />
-              <TrackRail title="New to you" videos={content.explore.mainTracks} />
+              <TrackRail title="Explore something new" videos={content.explore.mainTracks} />
               {!songsOnly && <MixRail title="Playlists to explore" mixes={playlistMixes(content.explore.playlists)} />}
             </section>
           )}

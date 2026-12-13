@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import ContextMenuTarget from "@/components/ContextMenuTarget";
 import Link from "next/link";
 import { useDispatch } from "react-redux";
-import { Play as BsPlayFill } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play as BsPlayFill } from "lucide-react";
 import MediaImage from "@/components/MediaImage";
 import AddToQueueButton from "@/components/AddToQueueButton";
 import ArtistNameLink from "@/components/ArtistNameLink";
@@ -17,6 +17,32 @@ import { canonicalSongIdentity } from "@/utils/songIdentity.mjs";
 export function HomeRail({ title, children, seeAllHref }) {
   const railRef = useRef(null);
   useHorizontalRail(railRef);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const update = () => {
+      const start = rail.scrollLeft <= 1;
+      const end = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1;
+      setEdges(prev => prev.start === start && prev.end === end ? prev : { start, end });
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(rail);
+    if (rail.firstElementChild) observer.observe(rail.firstElementChild);
+    rail.addEventListener("scroll", update);
+    return () => {
+      rail.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [children?.length]);
+  const page = direction => {
+    const rail = railRef.current;
+    const gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
+    const stride = rail.firstElementChild.getBoundingClientRect().width + gap;
+    const count = Math.max(1, Math.floor((rail.clientWidth + gap + 1) / stride));
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rail.scrollBy({ left: stride * count * direction, behavior: reduced ? "instant" : "smooth" });
+  };
   if (!children) return null;
   return (
     <section className="home-rail-wrap">
@@ -32,6 +58,10 @@ export function HomeRail({ title, children, seeAllHref }) {
           {seeAllHref ? (
             <Link href={seeAllHref} className="home-rail-all">Show all</Link>
           ) : null}
+          {(!edges.start || !edges.end) && <div className="rail-paging">
+            <button type="button" aria-label={"Previous in " + title} disabled={edges.start} onClick={() => page(-1)}><ChevronLeft size={18} /></button>
+            <button type="button" aria-label={"Next in " + title} disabled={edges.end} onClick={() => page(1)}><ChevronRight size={18} /></button>
+          </div>}
         </div>
       ) : null}
       <div
@@ -85,7 +115,7 @@ export function MixRail({ title, mixes, seeAllHref }) {
   return (
     <HomeRail title={title} seeAllHref={seeAllHref}>
       {mixes.map((mix) => (
-        <div key={mix.id} className="home-rail-card">
+        <div key={mix.id} className="home-rail-card mix-tile">
           <div className="home-shelf-card">
             <MixCard mix={mix} />
           </div>

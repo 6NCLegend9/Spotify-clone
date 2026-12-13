@@ -1,5 +1,6 @@
 import "./globals.css";
 import "./motion.css";
+import "./studio.css";
 import SongsHistory from "@/components/SongsHistory";
 import SettingsSync from "@/components/SettingsSync";
 import AppearanceSync from "@/components/AppearanceSync";
