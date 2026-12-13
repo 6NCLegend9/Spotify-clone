@@ -77,6 +77,15 @@ export function songSearchPipeline(query, limit = 20, { duration = "any", order 
   const text = String(query || "").trim().slice(0, 100);
   const size = Math.max(1, Math.min(50, limit));
   const range = DURATION_RANGES[duration];
+  // A new song has no listener history. Reward complete matches across artist and
+  // title so popular partial matches don't crowd it out. Bound the extra clauses.
+  const terms = [...new Set(text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)))];
+  const completeMatch = terms.length >= 2 && terms.length <= 10 ? [{
+    compound: {
+      must: terms.map((query) => ({ text: { query, path: ["title", "artists.name"], matchCriteria: "all" } })),
+      score: { constant: { value: 450 } },
+    },
+  }] : [];
   return [
     {
       $search: {
@@ -86,6 +95,7 @@ export function songSearchPipeline(query, limit = 20, { duration = "any", order 
             { text: { query: text, path: ["title", "artists.name"], fuzzy: { maxEdits: 1, prefixLength: 1 } } },
             { autocomplete: { query: text, path: "title", score: { boost: { value: 2 } } } },
             { autocomplete: { query: text, path: "artists.name" } },
+            ...completeMatch,
           ],
           minimumShouldMatch: 1,
           ...(range ? { filter: [{ range: { path: "durationSec", ...range } }] } : {}),

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { afterEach, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import * as navigation from "../src/utils/artistNavigation.mjs";
 import * as shape from "../src/utils/catalogShape.mjs";
@@ -131,7 +132,7 @@ function load(file, deps = {}) {
     if (name in deps) return deps[name];
     if (name in shared) return shared[name];
     // Other app modules load as they are; they must not need a database or the network here.
-    const { pathname } = name.startsWith("@/") ? new URL(`../src/${name.slice(2)}`, import.meta.url) : new URL(name, source);
+    const pathname = fileURLToPath(name.startsWith("@/") ? new URL(`../src/${name.slice(2)}`, import.meta.url) : new URL(name, source));
     return nativeRequire(/\.m?js$/.test(pathname) ? pathname : [".js", ".mjs"].map((ext) => pathname + ext).find(existsSync));
   };
   new Function("require", "module", "exports", compiled)(resolve, output, output.exports);

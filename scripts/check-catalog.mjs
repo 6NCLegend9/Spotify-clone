@@ -60,6 +60,36 @@ test("catalog songs keep the track shape the pages already use", async () => {
   assert.equal($search.score, undefined, "Atlas rejects score on the $search stage");
 });
 
+test("song search rewards all words across artist and title without making them mandatory", async () => {
+  const { songSearchPipeline } = await import("../src/utils/catalogShape.mjs");
+  const search = (query) => songSearchPipeline(query)[0].$search.compound;
+  const { should, minimumShouldMatch } = search("Ween - The Fruit Man");
+  const bonus = should.find((clause) => clause.compound).compound;
+  assert.deepEqual(bonus.must.map(({ text }) => text.query), ["Ween", "The", "Fruit", "Man"]);
+  for (const { text } of bonus.must) assert.deepEqual(text.path, ["title", "artists.name"]);
+  assert.ok(bonus.score.constant.value > 0);
+  assert.equal(minimumShouldMatch, 1);
+  for (const q of ["Ween", "a b c d e f g h i j k"]) {
+    assert.equal(search(q).should.some((clause) => clause.compound), false);
+  }
+});
+
+test("a Discogs song can use an existing artist without a MusicBrainz recording ID", async () => {
+  const { default: CatalogSong } = await import("../src/models/CatalogSong.js");
+  const { catalogTrack } = await import("../src/utils/catalogShape.mjs");
+  const song = new CatalogSong({
+    _id: "abcdefghij0", title: "Example song", source: "discogs", discogsMasterId: 1234,
+    artists: [{ name: "Example artist", mbid: "11111111-1111-4111-8111-111111111111" }],
+    fetchedAt: new Date(),
+  });
+  await song.validate();
+  assert.equal(song.discogsMasterId, 1234);
+  assert.equal(song.mbid, undefined);
+  assert.equal(catalogTrack(song).channelId, song.artists[0].mbid);
+  song.discogsMasterId = 1.5;
+  await assert.rejects(song.validate(), /discogsMasterId/);
+});
+
 test("canonical CSV: quotes, commas, lines inside quotes, with or without a header", async () => {
   const { csvObjects, parseCsvRecord, uuidList } = await import("./catalog/catalogBuild.mjs");
   assert.deepEqual(parseCsvRecord('1,"a, ""b""",,x'), ["1", 'a, "b"', "", "x"]);

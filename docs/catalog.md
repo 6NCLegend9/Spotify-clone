@@ -7,6 +7,21 @@ Do the steps in order. Each step says where to click and what to check.
 
 The catalog is HeyKasa's own database of songs and music videos, kept in MongoDB.
 It is built from open data that we may copy and keep forever (all CC0): MusicBrainz (songs, artists, YouTube links, genres), canonical MusicBrainz data (merges duplicate recordings, adds album and year) and ListenBrainz (popularity).
+The live catalog also includes two batches from the [December 2026 Discogs masters export](https://data.discogs.com/?prefix=data%2F2026%2F).
+These songs have `source: "discogs"` and a `discogsMasterId` identifying the source release. They link to MusicBrainz artists and have no recording MBID or listener count from MusicBrainz or ListenBrainz.
+The second batch added 6,500 artist profiles using Wikidata links between [Discogs artist IDs](https://www.wikidata.org/wiki/Property:P1953) and [MusicBrainz artist IDs](https://www.wikidata.org/wiki/Property:P434). These profiles have no `fetchedAt` until the scheduled MusicBrainz import first sees them.
+The scheduled MusicBrainz import builds its lists and artist counts from its own input. Running it on an empty database will not recreate the Discogs rows.
+
+On 13 December 2026, the live catalog reached **500,000 songs** and **84,083 artist profiles**. Atlas Search returned the same totals after indexing.
+
+| Import | Songs added | Catalog total |
+| --- | ---: | ---: |
+| MusicBrainz baseline | 287,909 | 287,909 |
+| First Discogs batch | 100,000 | 387,909 |
+| Second Discogs batch | 112,091 | 500,000 |
+
+Both batches excluded existing main and alternate video IDs. The checks verified each inserted ID in MongoDB. Playback availability was sampled. Offline mobile builds keep their bundled catalog until refreshed.
+
 Playback does not change: each song still plays in YouTube's embedded player, from the video ID stored in the catalog.
 We do this because YouTube's policies forbid scraping and let us keep YouTube API data for at most 30 days.
 

@@ -18,6 +18,7 @@ const schema = new mongoose.Schema(
     // The YouTube video ID: the key libraries, playlists and history already store.
     _id: { type: String, match: VIDEO_ID },
     mbid: { type: String, match: MBID, index: true },
+    discogsMasterId: { type: Number, min: 1, validate: Number.isSafeInteger },
     title: { type: String, required: true, maxlength: 300 },
     artists: { type: [artistSchema], default: [], validate: (values) => values.length <= 20 },
     album: {
@@ -36,7 +37,7 @@ const schema = new mongoose.Schema(
     },
     isVideo: { type: Boolean, default: false },
     // youtube-api rows must be refreshed or deleted within 30 days (YouTube policy III.E.4).
-    source: { type: String, enum: ["musicbrainz", "wikidata", "youtube-api"], required: true },
+    source: { type: String, enum: ["musicbrainz", "wikidata", "discogs", "youtube-api"], required: true },
     fetchedAt: { type: Date, required: true },
     // Video IDs (main or alternate) YouTube confirmed unplayable; broken = none of the song's videos plays.
     dead: { type: [{ type: String, match: VIDEO_ID }], default: [], validate: (values) => values.length <= 11 },

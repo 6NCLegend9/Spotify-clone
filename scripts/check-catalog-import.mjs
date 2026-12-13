@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const N = "\\N";
@@ -90,7 +90,7 @@ function runImport() {
     };\n`);
     const env = { ...process.env };
     delete env.MONGODB_URL;
-    execFileSync(process.execPath, ["--import", stub, path.join(root, "scripts/catalog/import.mjs"), "core", "derived", "canonical"], { cwd: work, env, stdio: "pipe" });
+    execFileSync(process.execPath, ["--import", pathToFileURL(stub).href, path.join(root, "scripts/catalog/import.mjs"), "core", "derived", "canonical"], { cwd: work, env, stdio: "pipe" });
     return JSON.parse(readFileSync(path.join(work, "catalog-import.json"), "utf8"));
   } finally {
     rmSync(work, { recursive: true, force: true });
