@@ -182,6 +182,10 @@ test("albums group by release MBID, most popular first, pictured by their top so
     { id: R2, title: "Second", type: "", year: "2019", thumbnail: thumb("aaaaaaaaaa3") },
     { id: R1, title: "First", type: "", year: "2025", thumbnail: thumb("aaaaaaaaaa1") },
   ]);
+  // A reissue (same title and year, another release MBID) is not listed twice; a different year is.
+  const reissue = { ...db.catalogSongs[0], _id: "aaaaaaaaaa9", album: { ...db.catalogSongs[0].album, mbid: "11111111-2222-4333-8444-555555555555" } };
+  const remaster = { ...reissue, _id: "aaaaaaaaaa8", album: { ...reissue.album, mbid: "11111111-2222-4333-8444-666666666666", title: "First ", year: 2026 } };
+  assert.deepEqual(catalogArtists.groupAlbums([db.catalogSongs[0], reissue, remaster]).map((a) => [a.id, a.year]), [[R1, "2025"], ["11111111-2222-4333-8444-666666666666", "2026"]]);
   const { album, tracks } = catalogArtists.albumFromSongs(R1, [db.catalogSongs[0], db.catalogSongs[1]]);
   assert.deepEqual(album, { id: R1, title: "First", description: "", artists: [{ name: "Artist A", channelId: A }], thumbnail: thumb("aaaaaaaaaa1"), year: "2025", type: "" });
   assert.deepEqual(tracks.map((track) => track.id), ["aaaaaaaaaa1", "aaaaaaaaaa2"]);

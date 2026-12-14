@@ -10,9 +10,13 @@ const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1, bpm: 1, ke
 /** Songs (most popular first) -> one release per album MBID, in the order of each album's most popular song. */
 export function groupAlbums(songs) {
   const albums = new Map();
+  const seen = new Set(); // reissues share a title and year: only the first (most popular) release is listed
   for (const song of songs || []) {
     const { mbid, title, year } = song?.album || {};
     if (!isMbid(mbid) || !title || albums.has(mbid)) continue;
+    const name = `${title.trim().toLowerCase()}|${year || ""}`;
+    if (seen.has(name)) continue;
+    seen.add(name);
     // The catalog has no release type (album, single or EP): an empty type shows no label.
     albums.set(mbid, { id: mbid, title, type: "", year: year ? String(year) : "", thumbnail: videoThumbnail(song._id) });
   }
