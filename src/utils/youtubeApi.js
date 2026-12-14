@@ -11,15 +11,6 @@ import { isYoutubeVideoId } from "./youtubeVideoId.mjs";
 import { normalizeYoutubeMix } from "./youtubeMix.mjs";
 import { videoIdsMentionedInText } from "./commentVideoIds.mjs";
 import { createMusicCatalogReader } from "./artistMusicCatalog.mjs";
-import {
-  captionLinesFromJson3,
-  captionLinesFromTranscript,
-  captionLinesFromVtt,
-  captionTracksFromPlayerResponse,
-  pickCaptionTrack,
-  pickTimedTextTrack,
-  playerResponseFromWatchHtml,
-} from "./youtubeCaptions.mjs";
 
 const YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3";
 const REQUEST_TIMEOUT_MS = 6_000;
@@ -1141,20 +1132,6 @@ function commentText(value) {
   return "";
 }
 
-function captionTrackUrl(track) {
-  return String(track?.base_url || track?.baseUrl || "");
-}
-
-function isSafeCaptionUrl(value) {
-  try {
-    const url = new URL(value.startsWith("//") ? `https:${value}` : value);
-    return url.protocol === "https:"
-      && /(?:^|\.)(?:youtube\.com|youtube-nocookie\.com|googleapis\.com|google\.com)$/i.test(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
 export async function fetchYoutubeTracksByIds(ids, { limit = 12, requireOfficial = false, signal } = {}) {
   const unique = [...new Set((ids || []).filter((id) => isYoutubeVideoId(id)))].slice(0, Math.min(50, limit));
   if (unique.length === 0) return [];
@@ -1271,122 +1248,4 @@ export async function fetchChannelAlsoPlayed(channelId, { name = "", seedIds = [
     if (mentioned.length >= 8) break;
   }
   return filterDiscoveryMusicResults(await fetchYoutubeTracksByIds(mentioned), name);
-}
-
-async function captionLinesFromTrack(track) {
-  const raw = captionTrackUrl(track);
-  if (!isSafeCaptionUrl(raw)) return [];
-  const url = new URL(raw.startsWith("//") ? `https:${raw}` : raw);
-  url.searchParams.set("fmt", "json3");
-  const videoParam = url.searchParams.get("v") || "";
-  const response = await timedFetch(url.toString(), {
-    headers: {
-      ...YOUTUBE_BROWSER_HEADERS,
-      Accept: "*/*",
-      Origin: "https://www.youtube.com",
-      Referer: videoParam ? `https://www.youtube.com/watch?v=${videoParam}` : "https://www.youtube.com/",
-    },
-  });
-  if (!response.ok) return [];
-  const contentType = response.headers.get("content-type") || "";
-  if (contentType.includes("html")) return [];
-  if (contentType.includes("json")) {
-    return captionLinesFromJson3(await response.json().catch(() => null));
-  }
-  const text = await response.text();
-  if (text.trim().startsWith("{")) {
-    try {
-      return captionLinesFromJson3(JSON.parse(text));
-    } catch {
-      return [];
-    }
-  }
-  return captionLinesFromVtt(text);
-}
-
-async function captionLinesFromTimedTextUrl(href) {
-  const response = await timedFetch(href, { headers: YOUTUBE_BROWSER_HEADERS });
-  if (!response.ok) return [];
-  const contentType = response.headers.get("content-type") || "";
-  if (contentType.includes("html")) return [];
-  const text = await response.text();
-  if (text.includes("<title>Sorry...</title>")) return [];
-  if (text.trim().startsWith("{")) {
-    try {
-      return captionLinesFromJson3(JSON.parse(text));
-    } catch {
-      return [];
-    }
-  }
-  return captionLinesFromVtt(text);
-}
-
-async function captionLinesFromWatchPage(videoId) {
-  const response = await timedFetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&hl=en`, {
-    headers: {
-      ...YOUTUBE_BROWSER_HEADERS,
-      Accept: "text/html,application/xhtml+xml",
-    },
-  });
-  if (!response.ok) return { lines: [], hadTracks: false };
-  const tracks = captionTracksFromPlayerResponse(playerResponseFromWatchHtml(await response.text()));
-  const track = pickCaptionTrack(tracks);
-  if (!track) return { lines: [], hadTracks: false };
-  return { lines: await captionLinesFromTrack(track), hadTracks: true };
-}
-
-export async function fetchYouTubeCaptionLines(videoId) {
-  const id = String(videoId || "").trim();
-  if (!isYoutubeVideoId(id)) return [];
-  try {
-    const fromWatch = await captionLinesFromWatchPage(id);
-    if (fromWatch.lines.length > 0 || fromWatch.hadTracks) return fromWatch.lines;
-  } catch {
-    // Unsigned timedtext and Innertube still cover some videos.
-  }
-  const timedTextUrls = [
-    `https://www.youtube.com/api/timedtext?v=${encodeURIComponent(id)}&lang=en&fmt=json3`,
-    `https://www.youtube.com/api/timedtext?v=${encodeURIComponent(id)}&lang=en-US&fmt=json3`,
-    `https://www.youtube.com/api/timedtext?v=${encodeURIComponent(id)}&lang=en&kind=asr&fmt=json3`,
-  ];
-  for (const href of timedTextUrls) {
-    try {
-      const lines = await captionLinesFromTimedTextUrl(href);
-      if (lines.length > 0) return lines;
-    } catch {
-      // Try the track list, then Innertube.
-    }
-  }
-  try {
-    const list = await timedFetch(`https://www.youtube.com/api/timedtext?type=list&v=${encodeURIComponent(id)}`, {
-      headers: YOUTUBE_BROWSER_HEADERS,
-    });
-    if (list.ok) {
-      const track = pickTimedTextTrack(await list.text());
-      if (track) {
-        const url = new URL("https://www.youtube.com/api/timedtext");
-        url.searchParams.set("v", id);
-        url.searchParams.set("lang", track.lang);
-        url.searchParams.set("fmt", "json3");
-        if (track.kind) url.searchParams.set("kind", track.kind);
-        const lines = await captionLinesFromTimedTextUrl(url.toString());
-        if (lines.length > 0) return lines;
-      }
-    }
-  } catch {
-    // Innertube below still covers videos whose list endpoint is empty.
-  }
-  try {
-    const innertube = await getInnertube();
-    const info = await innertube.getInfo(id);
-    const track = pickCaptionTrack(info?.captions?.caption_tracks || []);
-    const fromTrack = track ? await captionLinesFromTrack(track) : [];
-    if (fromTrack.length > 0) return fromTrack;
-    if (typeof info?.getTranscript !== "function") return [];
-    const transcript = await info.getTranscript();
-    const segments = transcript?.transcript?.content?.body?.initial_segments || [];
-    return captionLinesFromTranscript(segments);
-  } catch {
-    return [];
-  }
 }
