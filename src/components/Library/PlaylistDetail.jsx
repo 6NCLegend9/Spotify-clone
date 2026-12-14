@@ -66,6 +66,8 @@ import { PLAYLIST_CATEGORIES } from "@/utils/playlistThemes";
 import { toUserError } from "@/utils/userError";
 import { readNavCache, writeNavCache } from "@/utils/navCache";
 import useAccountScope from "@/hooks/useAccountScope";
+import useOffline from "@/hooks/useOffline";
+import { OFFLINE_PLAY_TOOLTIP } from "@/utils/offlineLibrary.mjs";
 import { PLAYLISTS_CHANGED_EVENT, isCurrentPlaylistEvent, notifyPlaylistChanged } from "@/utils/playlistEvents.mjs";
 import {
   readDiscoveryShufflePreference,
@@ -115,6 +117,7 @@ function AccessGate() {
 export default function PlaylistDetail({ kind, playlistId }) {
   const { data: session } = useSession();
   const scope = useAccountScope();
+  const offline = useOffline();
   return <AccountPlaylistDetail key={`${scope.key}:${kind}:${playlistId || ""}`} kind={kind} playlistId={playlistId} session={session} scope={scope} />;
 }
 
@@ -326,7 +329,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
   };
   playTrackRef.current = playTrack;
   const playCollection = () => {
-    if (!scope.isCurrentView() || (status === "authenticated" && !scope.isCurrent())) return;
+    if (offline || !scope.isCurrentView() || (status === "authenticated" && !scope.isCurrent())) return;
     if (currentInCollection) { dispatch(playPause(!isPlaying)); return; }
     const queue = createQueue();
     if (!queue.length) return;
@@ -497,7 +500,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
             {metadataError && <div className="pt-6"><UserMessage compact title={metadataError.title} message={metadataError.message} onRetry={() => applyCollection(collectionRef.current)} /></div>}
             {metadataLoading && <p role="status" className="pt-4 text-sm text-[var(--muted)]">Loading song details…</p>}
             <section className="flex flex-wrap items-center gap-2 py-6" aria-label="Playlist actions">
-              <button type="button" aria-label={`${currentInCollection && isPlaying ? "Pause" : "Play"} ${title}`} onClick={playCollection} disabled={!currentInCollection && !tracks.some(track => !track.unavailable && track.playable !== false)} className="play-fab play-fab--static mr-2 h-14 w-14 min-h-14 min-w-14 disabled:cursor-not-allowed disabled:opacity-40">{currentInCollection && isPlaying ? <FiPause size="1em" fill="currentColor" /> : <FiPlay size="1em" fill="currentColor" className="ml-1 fill-current" />}</button>
+              <button type="button" aria-label={`${currentInCollection && isPlaying ? "Pause" : "Play"} ${title}`} aria-disabled={offline || undefined} title={offline ? OFFLINE_PLAY_TOOLTIP : undefined} onClick={playCollection} disabled={!currentInCollection && !tracks.some(track => !track.unavailable && track.playable !== false)} className="play-fab play-fab--static mr-2 h-14 w-14 min-h-14 min-w-14 disabled:cursor-not-allowed disabled:opacity-40">{currentInCollection && isPlaying ? <FiPause size="1em" fill="currentColor" /> : <FiPlay size="1em" fill="currentColor" className="ml-1 fill-current" />}</button>
               <button type="button" aria-label="Shuffle" title="Shuffle saved songs" aria-pressed={Boolean(shuffleEnabled)} onClick={() => { if (scope.isCurrentView()) dispatch(setQueueShuffle(!shuffleEnabled)); }} className={`grid h-11 w-11 place-items-center rounded-full text-2xl hover:bg-white/10 ${shuffleEnabled ? "text-[var(--accent)] ring-1 ring-[var(--accent)]" : "text-gray-300"}`}><FiShuffle size="1em" aria-hidden="true" /></button>
               <button type="button" aria-label="Discovery" title="Include recommended songs between saved songs" aria-pressed={discoveryShuffle} disabled={saving} onClick={toggleDiscoveryShuffle} className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold hover:bg-white/10 disabled:opacity-50 ${discoveryShuffle ? "text-[var(--accent)] ring-1 ring-[var(--accent)]" : "text-gray-300"}`}><FiSparkles size="1em" aria-hidden="true" /><span>Discovery</span></button>
               {!isLiked && collection ? <LikePlaylistButton playlist={collection} onChange={next => applyCollection({ ...collectionRef.current, ...next })} /> : null}
