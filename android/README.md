@@ -42,11 +42,13 @@ key from Play and debug QA. Configure Actions secrets
 `HAYKASA_ANDROID_WEBSITE_KEY_PASSWORD`. The CI artifact is private and must
 not be published as the production download. On the test computer, run
 `adb reverse tcp:8766 tcp:8766` and
+`node docs/qa/android/make-qa-tls.mjs` (once per environment; makes a disposable
+TLS pair under the git-ignored `docs/qa/android/tls/local/`), build the
+websiteQaRelease APK after that so it trusts this pair, then
 `ANDROID_HOME=<SDK path> node docs/qa/android/serve-website-qa-update.mjs <higher websiteQaRelease APK>`.
 The test server binds to loopback, serves the website manifest/download paths
-over HTTPS, and uses a test-only certificate trusted only by websiteQaRelease.
-Its certificate and key under `docs/qa/android/tls/` are not production
-credentials. The production `sideloadRelease` variant uses normal platform
+over HTTPS, and uses that disposable certificate, trusted only by websiteQaRelease.
+No TLS key is committed; re-run the generator to rotate. The production `sideloadRelease` variant uses normal platform
 HTTPS trust and the public website origin.
 Remove
 the ADB reverse mapping and stop the server after the test.

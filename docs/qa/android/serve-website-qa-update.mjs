@@ -14,9 +14,10 @@ const aapt = sdk ? `${sdk}/build-tools/36.0.0/aapt${process.platform === 'win32'
 const inspect = spawnSync(aapt, ['dump', 'badging', apkPath], { encoding: 'utf8' });
 if (inspect.status !== 0 || !/^package: name='app\.haykasa\.android' versionCode='\d+'/m.test(inspect.stdout))
   throw new Error('Expected a regular HeyKasa Android APK');
-const directory = dirname(fileURLToPath(import.meta.url));
-const key = await readFile(join(directory, 'tls', 'website-qa.key'));
-const cert = await readFile(join(directory, 'tls', 'website-qa.crt'));
+// Disposable pair from make-qa-tls.mjs; never a committed key.
+const directory = join(dirname(fileURLToPath(import.meta.url)), 'tls', 'local');
+const key = await readFile(join(directory, 'website-qa.key')).catch(() => { throw new Error('Run node docs/qa/android/make-qa-tls.mjs first'); });
+const cert = await readFile(join(directory, 'website-qa.crt'));
 const manifest = JSON.stringify({ available: true, sizeBytes: apk.length,
   sha256: createHash('sha256').update(apk).digest('hex') });
 createServer({ key, cert }, (request, response) => {

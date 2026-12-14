@@ -126,6 +126,19 @@ android {
             if (websiteKeystorePath) signingConfig signingConfigs.website
         }
     }
+    // The QA variant trusts only the disposable loopback certificate made by
+    // docs/qa/android/make-qa-tls.mjs (no key is ever committed); it is copied in at build time.
+    def qaTlsCert = rootProject.file('../docs/qa/android/tls/local/website-qa.crt')
+    def qaTlsRaw = layout.buildDirectory.dir('generated/qaTls/raw')
+    tasks.register('copyWebsiteQaCert', Copy) {
+        doFirst { if (!qaTlsCert.exists()) throw new GradleException('Run: node docs/qa/android/make-qa-tls.mjs (makes the disposable QA TLS pair)') }
+        from(qaTlsCert) { rename { 'website_qa_cert.crt' } }
+        into qaTlsRaw
+    }
+    sourceSets.websiteQaRelease.res.srcDir(layout.buildDirectory.dir('generated/qaTls'))
+    tasks.configureEach { task ->
+        if (task.name.contains('WebsiteQaRelease') && (task.name.startsWith('merge') || task.name.startsWith('generate') || task.name.startsWith('lint') || task.name.startsWith('compile') || task.name.startsWith('package'))) task.dependsOn('copyWebsiteQaCert')
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

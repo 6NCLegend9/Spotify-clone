@@ -112,6 +112,8 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         run: echo "HAYKASA_ANDROID_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Make the disposable QA TLS pair
+        run: node docs/qa/android/make-qa-tls.mjs
       - name: Build release-like website updater APK
         working-directory: android
         env:
