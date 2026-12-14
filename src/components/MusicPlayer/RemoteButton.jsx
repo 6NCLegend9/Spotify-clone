@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSelector, useStore } from "react-redux";
+import { usePathname } from "next/navigation";
 import toast from "react-hot-toast";
 import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import AccessibleDialog from "@/components/AccessibleDialog";
@@ -20,7 +21,7 @@ import {
 import { cleanArtist, cleanTitle, decodeTrackFields } from "@/utils/text";
 import styles from "./remote.module.css";
 
-const useDevices = () => useSyncExternalStore(subscribeRemoteDevices, remoteDevices, () => []);
+export const useDevices = () => useSyncExternalStore(subscribeRemoteDevices, remoteDevices, () => []);
 const HANDOFF_MS = 120_000;
 const START_MS = 15_000;
 // A sender keeps playing until the target reports it plays the handed-over song (or this expires).
@@ -92,7 +93,9 @@ export function RemoteWatcher() {
   const store = useStore();
   const jam = useJam();
   const { begin } = usePlaybackRequest("remote");
+  const pathname = usePathname();
   const devices = useDevices();
+  const [picking, setPicking] = useState(false);
   const trackId = useSelector((state) => state.player.youtubeVideo?.id || "");
   const playing = useSelector((state) => Boolean(state.player.isPlaying && !state.player.localHold && state.player.youtubeVideo?.id));
   const fullScreen = useSelector((state) => state.player.fullScreen === true);
@@ -123,6 +126,9 @@ export function RemoteWatcher() {
     void connectRemote((command) => void receive(command))
       .then((disconnect) => { if (closed) disconnect(); else { stop = disconnect; whenRemoteReady(() => announce(store)); } });
     const timer = setInterval(() => announce(store), 25_000);
+    // A phone coming back from the background shows up on the other devices at once, not at the next tick.
+    const onVisible = () => { if (document.visibilityState === "visible") announce(store); };
+    document.addEventListener("visibilitychange", onVisible);
     // A handed-over song has started once its clock moves. If it hasn't (autoplay blocked, page hidden), pause and ask for a tap.
     const check = setInterval(() => {
       if (!arriving) return;
@@ -134,7 +140,7 @@ export function RemoteWatcher() {
       if (!started) { if (isPlaying) control("pause"); setWaiting(cleanTitle(youtubeVideo.title || "") || "Your music"); }
       announce(store);
     }, 1000);
-    return () => { closed = true; arriving = null; clearInterval(timer); clearInterval(check); stop(); };
+    return () => { closed = true; arriving = null; clearInterval(timer); clearInterval(check); document.removeEventListener("visibilitychange", onVisible); stop(); };
   }, [enabled, scope.key, store]);
 
   // Tell the other devices straight away when the song or play state changes.
@@ -152,7 +158,8 @@ export function RemoteWatcher() {
     toast(`Playing on ${device.name}`);
   }, [devices, store]);
 
-  const elsewhere = enabled && !playing && !fullScreen && !jam?.code ? devices.find((device) => device.playing && device.track) : null;
+  const quiet = enabled && !playing && !fullScreen && !jam?.code && !pathname?.startsWith("/jam");
+  const elsewhere = quiet ? devices.find((device) => device.playing && device.track) : null;
   const now = useNow(Boolean(elsewhere));
   if (!enabled || fullScreen) return null;
   if (waiting) {
@@ -162,7 +169,17 @@ export function RemoteWatcher() {
       <button type="button" className={styles.action} onClick={() => { setWaiting(""); control("play"); }}>Tap to play here</button>
     </div>;
   }
-  if (!elsewhere) return null;
+  if (!elsewhere) {
+    // Nothing plays anywhere, but the account is open elsewhere: say so, so the feature is found within seconds of opening both apps.
+    if (!quiet || !devices.length) return null;
+    const where = devices.length === 1 ? devices[0].name : `${devices.length} other devices`;
+    return <div className={`${styles.bar} ${styles.quiet}`} role="region" aria-label="Also open on another device">
+      <FeatureIcon name="remote" size={18} className={styles.icon} />
+      <p className={styles.text}>Also open on {where}</p>
+      <button type="button" className={styles.action} onClick={() => setPicking(true)} aria-haspopup="dialog">Devices</button>
+      <RemoteDialog open={picking} onClose={() => setPicking(false)} />
+    </div>;
+  }
   const title = cleanTitle(elsewhere.track.title);
   const busy = pulling === elsewhere.deviceId;
   return <div className={styles.bar} role="region" aria-label="Playing on another device">
@@ -177,30 +194,37 @@ export function RemoteWatcher() {
 
 export default function RemoteButton({ className = "" }) {
   const scope = useAccountScope();
+  const [open, setOpen] = useState(false);
+  const devices = useDevices();
+  if (scope.status !== "authenticated" || !remoteAvailable()) return null;
+  return <>
+    <button type="button" onClick={() => setOpen(true)} aria-label={devices.length ? `Remote: ${devices.length} other ${devices.length === 1 ? "device" : "devices"}` : "Remote"}
+      className={`icon-btn h-11 w-11 ${devices.length ? "text-[#3CC8D8]" : ""} ${className}`}><FeatureIcon name="remote" size={19} /></button>
+    <RemoteDialog open={open} onClose={() => setOpen(false)} />
+  </>;
+}
+
+// The device picker: control another device, move this one's music there, or take its music here.
+export function RemoteDialog({ open, onClose }) {
   const store = useStore();
   const jam = useJam();
   const hasTrack = useSelector((state) => Boolean(state.player.youtubeVideo?.id));
-  const [open, setOpen] = useState(false);
   const devices = useDevices();
   const now = useNow(open);
-  if (scope.status !== "authenticated" || !remoteAvailable()) return null;
   const command = (device, action) => void sendRemoteCommand(device.deviceId, action);
   const canMove = !jam?.code;
   const moveTo = (device) => {
     const sent = handOver(store, device.deviceId);
     if (!sent) return;
-    setOpen(false);
+    onClose();
     void sent.then((ok) => (ok ? toast(`Moving to ${device.name}`) : toast.error(`Couldn't reach ${device.name}. Try again.`)));
   };
-  return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label={devices.length ? `Remote: ${devices.length} other ${devices.length === 1 ? "device" : "devices"}` : "Remote"}
-      className={`icon-btn h-11 w-11 ${devices.length ? "text-[#3CC8D8]" : ""} ${className}`}><FeatureIcon name="remote" size={19} /></button>
-    <AccessibleDialog open={open} onClose={() => setOpen(false)} titleId="remote-title" panelClassName="w-full max-w-md rounded-xl bg-[var(--navy-panel)] p-5 text-white shadow-2xl sm:p-6">
+  return <AccessibleDialog open={open} onClose={onClose} titleId="remote-title" panelClassName="w-full max-w-md rounded-xl bg-[var(--navy-panel)] p-5 text-white shadow-2xl sm:p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id="remote-title" className="text-2xl font-bold">Your devices</h2>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="icon-btn h-11 w-11"><X size="1em" /></button>
+        <button type="button" onClick={onClose} aria-label="Close" className="icon-btn h-11 w-11"><X size="1em" /></button>
       </div>
-      {!devices.length && <p role="status" className="text-sm leading-6 text-[var(--muted)]">Open HeyKasa on another phone, computer or browser with the same account. It will show up here so you can control it or move your music to it.</p>}
+      {!devices.length && <p role="status" className="text-sm leading-6 text-[var(--muted)]">Open HeyKasa on another phone, computer or browser with the same account. It will show up here so you can control it or move your music to it. That usually takes a few seconds.</p>}
       <ul className="space-y-3">{devices.map((device) => <li key={device.deviceId} className="rounded-lg bg-[var(--navy-raised)] p-3">
         <p className="text-sm font-semibold">{device.name}</p>
         <p className="mt-1 truncate text-xs text-[var(--muted)]">{device.track ? `${device.playing ? "Playing" : "Paused"}: ${cleanTitle(device.track.title)} · ${cleanArtist(device.track.channel)}` : "Nothing playing"}</p>
@@ -211,11 +235,10 @@ export default function RemoteButton({ className = "" }) {
           <button type="button" onClick={() => command(device, "next")} aria-label={`Next song on ${device.name}`} className="icon-btn h-11 w-11"><SkipForward size="1.1em" /></button>
         </div>}
         {canMove && (hasTrack || (device.playing && device.track)) && <div className="mt-2 flex flex-wrap gap-2">
-          {device.playing && device.track && <button type="button" onClick={() => { setOpen(false); void pull(device); }} className="btn-primary min-h-11 px-4 text-sm"
+          {device.playing && device.track && <button type="button" onClick={() => { onClose(); void pull(device); }} className="btn-primary min-h-11 px-4 text-sm"
             aria-label={`Play here: move ${cleanTitle(device.track.title)} from ${device.name} to this device`}>Play here</button>}
           {hasTrack && <button type="button" onClick={() => moveTo(device)} className="min-h-11 rounded-md bg-white/10 px-4 text-sm font-semibold hover:bg-white/20">Move to {device.name}</button>}
         </div>}
       </li>)}</ul>
-    </AccessibleDialog>
-  </>;
+    </AccessibleDialog>;
 }

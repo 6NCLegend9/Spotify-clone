@@ -274,3 +274,16 @@ test("Discord status is a Listening activity that names the song, and the deskto
   assert.ok(sent.timestamps.end > sent.timestamps.start, "start and end give the progress bar");
   assert.equal(sanitizeActivity({ type: 0, status_display_type: 9 }).status_display_type, undefined);
 });
+
+test("Remote is visible on phones and announces itself before anything plays", () => {
+  const dock = read("src/components/MusicPlayer/PlayerDock.tsx");
+  assert.match(dock, /<div className=\{styles\.mobile\}>[\s\S]*?<RemoteButton className=\{styles\.mobileRemote\} \/>[\s\S]*?<\/div>/, "the phone row has the Remote button");
+  assert.match(read("src/components/MusicPlayer/playerDock.module.css"), /\.mobile \.mobileRemote \{ width: 48px; height: 48px;/, "48px target on phones");
+  const remote = read("src/components/MusicPlayer/RemoteButton.jsx");
+  assert.match(remote, /Also open on \{where\}/, "the band shows the other device even with nothing playing");
+  assert.match(remote, /!pathname\?\.startsWith\("\/jam"\)/, "no band on the Jam page");
+  assert.match(remote, /document\.addEventListener\("visibilitychange", onVisible\)/, "a phone back from the background announces at once");
+  assert.match(remote, /document\.removeEventListener\("visibilitychange", onVisible\)/);
+  assert.match(remote, /That usually takes a few seconds\./);
+  assert.match(read("src/components/MusicPlayer/remote.module.css"), /^\.quiet \{/m);
+});

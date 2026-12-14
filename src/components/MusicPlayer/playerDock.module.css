@@ -20,6 +20,7 @@
 .transport { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .mobileButton { width: 48px; height: 48px; }
 .mobilePrevious { display: none; }
+.mobile .mobileRemote { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
 .mobileProgress { position: absolute; inset: auto 0 0; height: 2px; overflow: hidden; border-radius: 99px; background: var(--navy-panel); pointer-events: none; }
 .mobileProgress span { display: block; height: 100%; background: var(--accent); transition: width 180ms linear; }
 .volume { display: none; }
