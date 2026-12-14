@@ -359,7 +359,7 @@ async function scenario(name, kind, mode, run, viewport = { width: 1440, height:
         assert.equal(await page.evaluate(() => qaEvents.length), 2);
       });
       for (const theme of [
-        { name: 'default', background: [14, 115, 133] },
+        { name: 'default', background: [60, 200, 216] }, // the phone apps' lagoon
         { name: 'dark-custom', accent: '#652e8f', ink: '#ffffff', background: [101, 46, 143] },
         { name: 'light-custom', accent: '#8be9fd', ink: '#030814', background: [139, 233, 253] },
         { name: 'high-contrast', accent: '#096192', ink: '#ffffff', high: true, background: [191, 219, 254] },
