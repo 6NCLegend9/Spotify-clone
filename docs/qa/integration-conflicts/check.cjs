@@ -324,7 +324,8 @@ function harness(deferPlaylists = false) {
   };
   const ratio = (a, b) =>
     (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
-  assert.equal(appearance.accentForeground, "#ffffff");
+  // The default accent is the phone apps' lagoon, which takes a dark foreground; what matters is the contrast.
+  assert.match(appearance.accentForeground, /^#[0-9a-f]{6}$/i);
   assert(ratio(appearance.resolvedAccent, appearance.accentForeground) >= 4.5);
   const artists = load("src/utils/artistNavigation.mjs", {
     "./text.js": load("src/utils/text.js"),

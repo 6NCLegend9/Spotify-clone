@@ -48,6 +48,7 @@ function load(file, dependencies = {}) {
   );
   return result.exports;
 }
+const transitions = load("../src/utils/transitions.mjs");
 const api = load("../src/utils/apiResponse.js", {
   "./apiResponseCore.mjs": apiCore, "./diagnostics.mjs": diagnostics,
 });
@@ -59,7 +60,7 @@ function handlers(model = Playlist) {
     "@/utils/playlistItems.mjs": items, "@/utils/playlistThemes": themes,
     "@/utils/playlistDuration.mjs": durations, "@/utils/documentMutation.mjs": mutation,
     "@/utils/playlistAccess.mjs": access, "@/utils/trustedOrigin": origin,
-    "@/utils/officialMusicSearch.mjs": music,
+    "@/utils/officialMusicSearch.mjs": music, "@/utils/transitions.mjs": transitions,
     "@/utils/sessionAuth": { getSessionUser: async () => actor },
     "@/utils/userAccount": { getAuthenticatedAccount: async () => {
       if (!actor) throw new apiCore.ApiRouteError("UNAUTHORIZED");
