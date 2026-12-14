@@ -106,8 +106,12 @@ function verify(state) {
         });
       }
       const before = await inspect(page); verify(before);
-      const ink = await page.locator('.app-shell').evaluate(node => getComputedStyle(node).getPropertyValue('--appearance-play-ink').trim());
-      assert.equal(ink, '#ffffff', 'Web primary controls keep readable text on the supplied blue');
+      // Primary controls keep readable text on the active accent: dark ink on a light accent (the default lagoon), white on a dark one.
+      const [accent, ink] = await page.locator('.app-shell').evaluate(node => ['--appearance-accent', '--appearance-play-ink'].map(name => getComputedStyle(node).getPropertyValue(name).trim()));
+      const luminance = (hex) => hex.match(/\w\w/g).map(x => parseInt(x, 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+      assert.match(accent, /^#[0-9a-f]{6}$/i, 'an accent is set');
+      assert.ok(contrast(accent, ink) >= 4.5, `Web primary controls keep readable text on the accent (${accent} / ${ink})`);
       if (name === 'taste') {
         const playedId = await page.locator('[data-home-section="for-you"] [data-home-track]').last().getAttribute('data-home-track');
         const played = selectedFeed.sections.forYou.tracks.find(track => track.id === playedId);
