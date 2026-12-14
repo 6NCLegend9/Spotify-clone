@@ -49,6 +49,20 @@ function checkSearch(responses, isAllowedArtworkUrl) {
   return summary;
 }
 
+// The search page's artist (/artist/<id>) and list (/youtube-playlist/<id>) links must carry
+// the kind of id the matching search request answered with.
+function checkLinks(hrefs, modes) {
+  const summary = { artist: 0, playlist: 0 };
+  for (const href of hrefs) {
+    const match = /^\/(artist|youtube-playlist)\/([^/?#]+)/.exec(String(href));
+    if (!match) continue;
+    const type = match[1] === 'artist' ? 'channel' : 'playlist';
+    assert.match(decodeURIComponent(match[2]), SEARCH_IDS[modes[type]][type], `${modes[type]} ${match[1]} link has an unexpected id: ${match[0]}`);
+    summary[match[1] === 'artist' ? 'artist' : 'playlist'] += 1;
+  }
+  return summary;
+}
+
 function selfTest() {
   const allowed = url => new URL(url).hostname === 'i.ytimg.com';
   const song = { id: 'dQw4w9WgXcQ', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' };
@@ -66,7 +80,12 @@ function selfTest() {
   assert.throws(() => run('catalog', mbid, ucId, []), /unexpected id/);
   assert.throws(() => run('official', ucId, ucId, ['genre:rock']), /unexpected id/);
   assert.throws(() => checkSearch({ video: { status: 503, body: {} } }, allowed), /returned 503/);
-  console.log('Search response checks accept YouTube and catalog shapes and reject mixed ids.');
+  const catalogLinks = [`/artist/${mbid}?name=2Pac`, '/youtube-playlist/genre%3Ahip-hop?title=Hip-hop', '/youtube-playlist/decade%3A1990s', '/search/2pac', '/settings'];
+  assert.deepEqual(checkLinks(catalogLinks, { channel: 'catalog', playlist: 'catalog' }), { artist: 1, playlist: 2 });
+  assert.deepEqual(checkLinks([`/artist/${ucId}?name=2Pac`, `/youtube-playlist/PL${'b'.repeat(32)}`], { channel: 'youtube', playlist: 'youtube' }), { artist: 1, playlist: 1 });
+  assert.throws(() => checkLinks([`/artist/${ucId}`], { channel: 'catalog', playlist: 'catalog' }), /artist link has an unexpected id/);
+  assert.throws(() => checkLinks(['/youtube-playlist/genre%3Arock'], { channel: 'youtube', playlist: 'youtube' }), /youtube-playlist link has an unexpected id/);
+  console.log('Search response and link checks accept YouTube and catalog shapes and reject mixed ids.');
 }
 
 async function preflight() {
@@ -184,6 +203,11 @@ async function browserSmoke() {
         // Artists and playlists load after the songs; check before Play starts radio searches.
         for (let waited = 0; waited < 30000 && !(searchApi.video && searchApi.channel && searchApi.playlist); waited += 500) await page.waitForTimeout(500);
         report.search = checkSearch(searchApi, isAllowedArtworkUrl);
+        // Artist cards render after their response; give them a moment before reading the links.
+        if (report.search.channel.count) await page.locator('a[href^="/artist/"]').first().waitFor({ timeout: 10000 }).catch(() => {});
+        const hrefs = await page.evaluate(() => [...document.querySelectorAll('a[href^="/artist/"], a[href^="/youtube-playlist/"]')].map(link => link.getAttribute('href')));
+        report.search.links = checkLinks(hrefs, { channel: report.search.channel.mode, playlist: report.search.playlist.mode });
+        if (report.search.channel.count) assert.ok(report.search.links.artist > 0, '2pac artist results rendered no /artist/ link');
         const play = page.locator('button[aria-label^="Play "]:visible').first();
         if (await play.count()) {
           await play.click({ timeout: 10000 });

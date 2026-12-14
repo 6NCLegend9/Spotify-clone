@@ -4,6 +4,7 @@ import vm from "node:vm";
 import http from "node:http";
 import { test } from "node:test";
 import * as artwork from "../src/artworkPalette.mjs";
+import { videoThumbnail } from "../../src/utils/catalogShape.mjs";
 
 const source = fs.readFileSync(new URL("../src/main.mjs", import.meta.url), "utf8");
 const code = source.slice(source.indexOf("async function accentFromArtwork("), source.indexOf("async function refreshAppearanceAccent("));
@@ -86,6 +87,14 @@ test("buffer growth preserves bytes across differently sized chunks", async () =
     if (index === parts.length) controller.close(); else controller.enqueue(parts[index++]);
   } }), { headers: { "content-type": "image/png" } });
   assert.deepEqual(await artwork.readArtworkBytes(response), Buffer.concat(parts));
+});
+
+test("catalog song artwork stays on i.ytimg.com, the one host the allow-list needs for it", () => {
+  assert.equal(artwork.isAllowedArtworkUrl(videoThumbnail("dQw4w9WgXcQ")), true, videoThumbnail("dQw4w9WgXcQ"));
+  assert.equal(artwork.isAllowedArtworkUrl("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"), true);
+  for (const url of ["https://coverartarchive.org/release/x/front.jpg", "http://i.ytimg.com/vi/x/hqdefault.jpg", "https://i.ytimg.com.example/vi/x/hqdefault.jpg", ""]) {
+    assert.equal(artwork.isAllowedArtworkUrl(url), false, url);
+  }
 });
 
 test("artwork URLs reject credentials and nonstandard ports", () => {

@@ -5,7 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
-import { DiscordIpcClient, decodeIpcFrames, encodeIpcFrame } from "../src/discord/ipcClient.mjs";
+import { DiscordIpcClient, decodeIpcFrames, encodeIpcFrame, sanitizeActivity } from "../src/discord/ipcClient.mjs";
+import { isAllowedArtworkUrl } from "../src/artworkPalette.mjs";
+import { catalogTrack } from "../../src/utils/catalogShape.mjs";
+import { buildDiscordActivity, presenceTrack } from "../../src/utils/discordPresence.mjs";
 
 const result = promise => promise.then(value => ({ value }), error => ({ error }));
 const activities = peer => peer.connections.flatMap(connection => connection.commands)
@@ -254,4 +257,20 @@ test("a connected clear preserves an in-flight join subscription", { timeout: 50
   await until(() => joins.length === 1, "Clearing activity must not cancel connection-owned subscriptions");
   assert.deepEqual(joins, ["QA-AFTER-CLEAR"]);
   assert.equal(client.connected, true);
+});
+
+test("a catalog song reaches Discord as Listening to <title> by <artist> with allow-listed artwork", () => {
+  const video = catalogTrack({ _id: "dQw4w9WgXcQ", title: "California Love", durationSec: 280, bpm: 92, key: "F minor",
+    artists: [{ name: "2Pac", mbid: "382f1005-e9ab-4684-afd4-0bdae4ee37f2" }, { name: "Dr. Dre", mbid: "5f6ab597-f57a-40da-be9e-adad48708203" }] });
+  const track = presenceTrack({ youtubeVideo: video });
+  const activity = sanitizeActivity(buildDiscordActivity({ track, playing: true, startedAt: Date.now(), siteUrl: "https://heykasa.vercel.app" }));
+  assert.equal(activity.type, 2);
+  assert.equal(activity.details, "California Love");
+  assert.equal(activity.state, video.channel);
+  assert.ok(activity.state.startsWith(video.artists[0].name), "artist text starts with the first credited artist");
+  assert.equal(activity.assets.large_image, video.thumbnail);
+  assert.ok(isAllowedArtworkUrl(activity.assets.large_image), "artwork host is one the desktop may fetch");
+  assert.equal(activity.timestamps.end - activity.timestamps.start, 280);
+  // No credited artist: the site name stands in, never an empty state line.
+  assert.equal(sanitizeActivity(buildDiscordActivity({ track: presenceTrack({ youtubeVideo: catalogTrack({ _id: "x", title: "Untitled" }) }) })).state, "HeyKasa");
 });

@@ -3,6 +3,8 @@ import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { EventEmitter } from "node:events";
+import { sanitizePlaybackState } from "../src/playback.mjs";
+import { catalogTrack } from "../../src/utils/catalogShape.mjs";
 
 // Execute the actual Electron lifecycle functions with controlled window events.
 // No display server, network, account data or installed app is required.
@@ -186,4 +188,16 @@ for (const crash of [false, true]) {
   assert.deepEqual(sent, ["play-pause", "skip", "prev"]);
   vm.runInContext("playbackState.hasTrack = false; syncMediaKeys()", context); assert.equal(keys.size, 0);
 }
-console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure and renderer crash");
+{
+  // A catalog song (MusicBrainz artist ids, artists[], bpm, key) reaches the mini player, tray and
+  // title as the same title/artist/artwork state a YouTube song does; the extra fields never pass through.
+  const track = catalogTrack({ _id: "dQw4w9WgXcQ", title: "California Love", durationSec: 280, bpm: 92, key: "F minor",
+    artists: [{ name: "2Pac", mbid: "382f1005-e9ab-4684-afd4-0bdae4ee37f2" }, { name: "Dr. Dre", mbid: "5f6ab597-f57a-40da-be9e-adad48708203" }] });
+  // The same report useDesktopPlaybackBridge sends for state.player.youtubeVideo.
+  const state = sanitizePlaybackState({ hasTrack: true, playing: true, canPlay: true, canSkip: true, canPrev: true,
+    title: track.title, artist: track.channel, artwork: track.thumbnail, ...track });
+  assert.deepEqual(state, { hasTrack: true, playing: true, canPlay: true, canSkip: true, canPrev: true,
+    title: "California Love", artist: "2Pac, Dr. Dre", artwork: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg" });
+  assert.equal(sanitizePlaybackState({ hasTrack: true, title: "Untitled", artist: catalogTrack({ _id: "x", title: "Untitled" }).channel }).artist, "");
+}
+console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure, renderer crash and catalog song state");
