@@ -18,15 +18,6 @@ struct Track: Identifiable, Hashable, Codable {
         }
     }
 
-    func streamURL(origin: String?) -> URL? {
-        guard source == .youtube, Self.validVideoID(id),
-              let origin, let base = URLComponents(string: origin),
-              base.scheme == "https", base.host?.hasSuffix(".ts.net") == true, base.port == 9443,
-              base.user == nil, base.password == nil, base.query == nil, base.fragment == nil,
-              base.path.isEmpty || base.path == "/", let url = base.url else { return nil }
-        return url.appendingPathComponent("play").appendingPathComponent(id).appendingPathComponent("index.m3u8")
-    }
-
     var mediaURL: URL? {
         guard source == .imported, let file, file == (file as NSString).lastPathComponent else { return nil }
         return Disk.music.appendingPathComponent(file)

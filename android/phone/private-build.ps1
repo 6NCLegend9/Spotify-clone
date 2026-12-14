@@ -10,13 +10,9 @@ $key = Join-Path $root 'phone.p12'
 $protected = Join-Path $root 'phone.dpapi'
 $identity = 'heykasa-phone'
 $release = Join-Path $PSScriptRoot 'build\outputs\apk\release\HeyKasaPhone-release-unsigned.apk'
-$target = Join-Path $root 'HeyKasa-Phone-1.apk'
-$prior = $env:HEYKASA_MEDIA_ORIGIN
+$target = Join-Path $root 'HeyKasa-Phone-2.apk'
 try {
     if (!$SignOnly) {
-        $info = tailscale status --json | ConvertFrom-Json
-        if ($info.BackendState -ne 'Running' -or !$info.Self.DNSName) { throw 'Tailscale unavailable.' }
-        $env:HEYKASA_MEDIA_ORIGIN = 'https://' + $info.Self.DNSName.TrimEnd('.') + ':9445'
         python (Join-Path $PSScriptRoot 'prepare_catalog.py')
         if ($LASTEXITCODE) { throw 'Indexing failed.' }
         & (Join-Path $PSScriptRoot '..\gradlew.bat') -p $PSScriptRoot assembleRelease
@@ -45,5 +41,4 @@ try {
     Get-FileHash -LiteralPath $target -Algorithm SHA256
 } finally {
     $env:HEYKASA_PHONE_SIGN=$null
-    $env:HEYKASA_MEDIA_ORIGIN=$prior
 }

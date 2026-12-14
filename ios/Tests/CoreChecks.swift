@@ -10,17 +10,8 @@ enum CoreChecks {
         precondition(songs.allSatisfy { $0.source == .youtube && $0.mediaURL == nil && $0.matches("ARTIST") })
         precondition(clockText(65.9) == "1:05" && clockText(-5) == "0:00" && clockText(.nan) == "0:00")
         precondition(Track.validVideoID("ABcd-ef_123"))
-        let server = "https://music.example.ts.net:9443"
-        precondition(songs[0].streamURL(origin: server)?.absoluteString == server + "/play/ABcd-ef_123/index.m3u8")
-        precondition(songs[0].streamURL(origin: nil) == nil)
-        for bad in ["http://music.example.ts.net:9443", "https://host.invalid:9443", server + "/admin",
-                    "https://user@music.example.ts.net:9443", server + "?query=1", "https://example.ts.net:443"] {
-            precondition(songs[0].streamURL(origin: bad) == nil)
-        }
-        precondition(Track(id: songs[0].id, title: "", artist: "", source: .imported).streamURL(origin: server) == nil)
         for invalid in ["", "1234567890", "123456789012", "1234567890'", "1234567890/", "kasa:0"] {
             precondition(!Track.validVideoID(invalid))
-            precondition(Track(id: invalid, title: "", artist: "").streamURL(origin: server) == nil)
         }
         precondition(Track(id: "file:1", title: "", artist: "", source: .imported, file: "../song").mediaURL == nil)
         precondition(RemoteItem.safeImage("https://i.ytimg.com/vi/abc/default.jpg") != nil)

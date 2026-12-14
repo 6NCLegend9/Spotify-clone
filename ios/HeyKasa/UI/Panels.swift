@@ -101,8 +101,8 @@ private struct AccountSettings: View {
         }
         if player.song != nil {
             if let source = player.delivery, player.failure == nil {
-                Label(source == .hosted ? "Streaming from HeyKasa" : "Streaming from your PC",
-                      systemImage: source == .hosted ? "cloud" : "desktopcomputer")
+                Label(source == .hosted ? "Streaming from HeyKasa" : "Playing on YouTube",
+                      systemImage: source == .hosted ? "cloud" : "play.rectangle")
                     .font(.kasa(14)).foregroundStyle(Color.lagoon)
             }
             Button { store.panel = .queue } label: { Label("Play queue", systemImage: "list.bullet").panelTarget() }

@@ -243,7 +243,7 @@ private fun openWeb(ctx:Context,path:String,p:Phone) {
     }
     Txt(if(p.serverPrivate)"Private session is enabled in your HeyKasa account." else "Private listening keeps new plays and searches out of your history.",14,Muted,lines=4)
     p.deck.route?.let {
-        Txt(when(it){Route.Hosted->"Streaming from HeyKasa";Route.PC->"Streaming from your PC";Route.Local->"Playing on this phone"},c=Lagoon)
+        Txt(when(it){Route.Hosted->"Streaming from HeyKasa";Route.YouTube->"Playing on YouTube";Route.Local->"Playing on this phone"},c=Lagoon)
     }
     Action("Play queue",I.QueueMusic){p.show("queue")}
     Action("Sleep timer",I.Bedtime){p.show("sleep")}

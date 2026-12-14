@@ -20,7 +20,7 @@ class Kasa: Application() {
 }
 
 data class Entry(val song:Item,val key:String=UUID.randomUUID().toString())
-enum class Route { Hosted, PC, Local }
+enum class Route { Hosted, YouTube, Local }
 
 class Deck(private val phone:Phone) : Player.Listener {
     private val scope=phone.scope
@@ -41,6 +41,8 @@ class Deck(private val phone:Phone) : Player.Listener {
     var position by mutableLongStateOf(0)
     var duration by mutableLongStateOf(0)
     var route by mutableStateOf<Route?>(null)
+    var embed by mutableStateOf<YouTubeSession?>(null)
+        private set
     var repeat by mutableIntStateOf(0)
     var shuffle by mutableStateOf(false)
     var sleepAt by mutableLongStateOf(0)
@@ -119,6 +121,7 @@ class Deck(private val phone:Phone) : Player.Listener {
         releaseJob()
         resolvePending=false
         wantsPlay=false
+        embed=null
         engine.stop()
         engine.clearMediaItems()
         route=null
@@ -160,7 +163,6 @@ class Deck(private val phone:Phone) : Player.Listener {
         val meta=MediaMetadata.Builder().setTitle(song.title).setArtist(song.artist)
             .setArtworkUri(song.image.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }).build()
         val item=MediaItem.Builder().setUri(uri).setMediaId(song.id).setMediaMetadata(meta)
-        if(source==Route.PC) item.setMimeType(MimeTypes.APPLICATION_M3U8)
         if(source==Route.Hosted) item.setMimeType(MimeTypes.VIDEO_MP4)
         engine.setMediaItem(item.build(),from)
         engine.prepare()
@@ -170,11 +172,44 @@ class Deck(private val phone:Phone) : Player.Listener {
         val id=current?.id ?:return
         stall?.cancel()
         releaseJob()
-        if(BuildConfig.MEDIA_ORIGIN.isBlank() || !videoId.matches(id)) { failed();return }
-        load(Route.PC,Uri.parse(BuildConfig.MEDIA_ORIGIN+"/play/"+id+"/index.m3u8"),from)
+        if(!videoId.matches(id)) { failed();return }
+        route=Route.YouTube
+        ticker?.cancel()
+        engine.stop()
+        engine.clearMediaItems()
+        playing=false
+        loading=wantsPlay
+        embed=YouTubeSession(id,from,wantsPlay)
+    }
+    fun embedFailed() {
+        if(route!=Route.YouTube) return
+        embed=null
+        failed()
+    }
+    fun embedChanged(state:Int,changed:Boolean,ms:Long,length:Long) {
+        if(embed==null || failure) return
+        if(length>0) duration=length
+        if(state==1 || state==2) position=ms.coerceAtLeast(0)
+        if(!changed) return
+        when(state) {
+            0 -> when {
+                repeat==2 -> pick(index)
+                canNext -> next()
+                else -> { position=duration; pause() }
+            }
+            1 -> {
+                wantsPlay=true
+                playing=true
+                loading=false
+                if(!started) { started=true; current?.let { phone.played(it) } }
+            }
+            2,5 -> { wantsPlay=false; playing=false; loading=false }
+            3 -> { playing=false; loading=wantsPlay }
+        }
     }
     private fun failed() { releaseJob(); failure=true; loading=false;playing=false; wantsPlay=false;stall?.cancel() }
     override fun onPlayerError(error: PlaybackException) {
+        if(route==Route.YouTube) return
         val from=position
         if(route==Route.Hosted) {
             val version=revision
@@ -182,6 +217,7 @@ class Deck(private val phone:Phone) : Player.Listener {
         } else failed()
     }
     override fun onIsPlayingChanged(isPlaying:Boolean) {
+        if(route==Route.YouTube) return
         playing=isPlaying
         ticker?.cancel()
         if(!isPlaying)return
@@ -195,10 +231,12 @@ class Deck(private val phone:Phone) : Player.Listener {
         }
     }
     override fun onPlayWhenReadyChanged(ready:Boolean, reason:Int) {
+        if(route==Route.YouTube) return
         if(!resolvePending) wantsPlay=ready
         if(!ready) loading=false
     }
     override fun onPlaybackStateChanged(state:Int) {
+        if(route==Route.YouTube) return
         stall?.cancel()
         loading=state==Player.STATE_BUFFERING && wantsPlay
         when(state) {
@@ -217,12 +255,17 @@ class Deck(private val phone:Phone) : Player.Listener {
             }
         }
     }
-    fun pause() { wantsPlay=false;loading=false;engine.pause() }
+    fun pause() { wantsPlay=false;loading=false;playing=false;embed?.play(false);engine.pause() }
     fun toggle() {
         when {
             failure -> pick(index,position)
             loading || playing || wantsPlay -> pause()
             resolvePending -> { wantsPlay=true;loading=true }
+            embed!=null -> {
+                if(duration>0 && position>=duration-150) seek(0)
+                wantsPlay=true;loading=true
+                embed?.play(true)
+            }
             else -> {
                 if(engine.playbackState==Player.STATE_ENDED) seek(0)
                 wantsPlay=true
@@ -233,6 +276,7 @@ class Deck(private val phone:Phone) : Player.Listener {
     fun seek(ms:Long) {
         if(resolvePending)return
         position=ms.coerceIn(0,duration.coerceAtLeast(0))
+        embed?.let { it.seek(position);return }
         engine.seekTo(position)
     }
     fun previous() { if(position>3000 || index<=0) seek(0) else pick(index-1) }
@@ -242,6 +286,7 @@ class Deck(private val phone:Phone) : Player.Listener {
 class PlayerService: MediaSessionService() {
     private var session:MediaSession?=null
     private val binder=Binder()
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val deck=(application as Kasa).model.deck

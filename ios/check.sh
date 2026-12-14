@@ -19,6 +19,7 @@ xcodebuild -project HeyKasa.xcodeproj -scheme HeyKasa -configuration Debug \
     -derivedDataPath "$PWD/build/DerivedData" CODE_SIGNING_ALLOWED=NO build
 app="$PWD/build/DerivedData/Build/Products/Debug-iphonesimulator/HeyKasa.app"
 if [[ -s "$catalog" ]]; then cmp "$catalog" "$app/Catalog/Catalog.sqlite"; fi
+cmp HeyKasa/Resources/YouTubePlayer.html "$app/YouTubePlayer.html"
 for file in ShipporiMinchoB1-Bold.ttf ZenKakuGothicNew-{Regular,Medium,Bold}.ttf Assets.car PrivacyInfo.xcprivacy; do
     test -s "$app/$file"
 done

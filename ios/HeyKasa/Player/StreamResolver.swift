@@ -1,7 +1,7 @@
 import Foundation
 
 /// Only the existing authenticated API session handles job requests and receipts.
-/// AVPlayer receives a short-lived delivery URL or a separate private HLS URL.
+/// The embed has no access to media job credentials.
 @MainActor
 protocol MediaAPI: AnyObject {
     func mediaRequest(_ body: [String: Any]?, timeout: TimeInterval) async throws -> MediaReply
@@ -35,36 +35,28 @@ struct MediaReply: Decodable {
     }
 }
 
-/// One instance per song attempt. A working PC stream stays in place until the
-/// next selection, when a fresh resolver checks the deployment again.
+/// Every track checks native delivery first, then can use its public YouTube embed once.
 @MainActor
 final class StreamResolver {
     enum Source: Equatable {
         case hosted(URL)
-        case pc(URL)
-
-        var url: URL {
-            switch self {
-            case .hosted(let url), .pc(let url): return url
-            }
-        }
+        case youtube
     }
 
     enum Failure: Error { case unavailable, invalidTrack }
 
     private let api: MediaAPI
     private let track: Track
-    private var pcURL: URL?
+    private var offeredEmbed = false
     private var receipt: String?
     private var cancelled = false
     private let pollInterval: Duration
     private let budget: Duration
 
-    init(api: MediaAPI, track: Track, pcOrigin: String?,
+    init(api: MediaAPI, track: Track,
          pollInterval: Duration = .milliseconds(1500), budget: Duration = .seconds(30)) {
         self.api = api
         self.track = track
-        pcURL = track.streamURL(origin: pcOrigin)
         self.pollInterval = pollInterval
         self.budget = budget
     }
@@ -115,9 +107,9 @@ final class StreamResolver {
     /// Used both for an unreachable API and a failed or stalled hosted AVPlayerItem.
     func fallback() -> Source? {
         releaseJob()
-        guard !cancelled, let url = pcURL else { return nil }
-        pcURL = nil
-        return .pc(url)
+        guard !cancelled, !offeredEmbed, track.source == .youtube, Track.validVideoID(track.id) else { return nil }
+        offeredEmbed = true
+        return .youtube
     }
 
     func cancel() {

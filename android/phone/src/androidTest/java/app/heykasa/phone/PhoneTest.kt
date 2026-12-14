@@ -84,8 +84,16 @@ class PhoneTest {
         ui.onNodeWithContentDescription("Music video").assertIsDisplayed()
         val id=ui.runOnIdle { p.deck.current!!.id }
         icon("Minimize")
-        ui.onNodeWithTag("mini").assertIsDisplayed().assertHeightIsEqualTo(androidx.compose.ui.unit.Dp(58f))
-        ui.onNodeWithContentDescription("Mini video",useUnmergedTree=true).assertWidthIsEqualTo(androidx.compose.ui.unit.Dp(68f))
+        ui.onNodeWithTag("mini").assertIsDisplayed()
+        val embedded=ui.runOnIdle { p.deck.embed!=null }
+        val slot=ui.onNodeWithContentDescription("Mini video",useUnmergedTree=true)
+        if(embedded) {
+            slot.assertWidthIsAtLeast(androidx.compose.ui.unit.Dp(200f))
+                .assertHeightIsAtLeast(androidx.compose.ui.unit.Dp(200f))
+        } else {
+            ui.onNodeWithTag("mini").assertHeightIsEqualTo(androidx.compose.ui.unit.Dp(58f))
+            slot.assertWidthIsEqualTo(androidx.compose.ui.unit.Dp(68f))
+        }
         ui.runOnIdle { assertEquals(id,p.deck.current!!.id); assertFalse(p.deck.expanded) }
         ui.onNodeWithTag("mini.expand").performTouchInput {click()}
         ui.runOnIdle {assertTrue(p.deck.expanded)}

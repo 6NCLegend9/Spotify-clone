@@ -47,6 +47,17 @@ struct RootView: View {
                     .transition(.opacity).allowsHitTesting(false)
             }
         }
+        .overlayPreferenceValue(VideoSlot.self) { slot in
+            GeometryReader { proxy in
+                if let session = player.embed, let slot {
+                    let rect = proxy[slot]
+                    YouTubeSurface(session: session)
+                        .id(ObjectIdentifier(session))
+                        .frame(width: rect.width, height: rect.height)
+                        .position(x: rect.midX, y: rect.midY)
+                }
+            }
+        }
         .animation(reduce ? nil : .snappy(duration: 0.32), value: player.expanded)
         .sensoryFeedback(.selection, trigger: store.tab)
         .animation(reduce ? nil : .easeInOut(duration: 0.2), value: store.notice)
@@ -60,7 +71,10 @@ struct RootView: View {
         .onChange(of: phase) { _, value in
             player.scene(active: value == .active)
             if value == .active { Task { await store.refreshIfStale() } }
-            if value == .background { store.checkpoint() }
+            if value == .background {
+                if player.embed != nil { player.pause() }
+                store.checkpoint()
+            }
         }
         .sheet(item: $store.panel, onDismiss: {
             if store.importAfterDismiss {

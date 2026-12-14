@@ -61,6 +61,33 @@ import org.json.JSONObject
     val p=LocalPhone.current
     val d=p.deck
     val s=d.current ?: return
+    val session=d.embed
+    if(session!=null) {
+        Row(Modifier.widthIn(max=800.dp).fillMaxWidth().padding(horizontal=10.dp).height(200.dp)
+            .testTag("mini").background(Raised,round(13)),verticalAlignment=Alignment.CenterVertically) {
+            VideoSlot(session,Modifier.size(200.dp),"Mini video")
+            Column(Modifier.weight(1f).padding(horizontal=4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().testTag("mini.expand").clickable { d.expanded=true }.padding(6.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally) {
+                    Icon(I.KeyboardArrowUp,"Expand",tint=Paper)
+                    Txt(s.title,14,b=true,lines=2)
+                    Txt(s.artist,12,Muted)
+                }
+                BoxWithConstraints {
+                    val showPrevious=maxWidth>=132.dp
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        if(showPrevious) Btn(I.SkipPrevious,"Previous track",size=21){d.previous()}
+                        PlayButton(d,true)
+                        Btn(I.SkipNext,"Next track",size=21,enabled=d.canNext){d.next()}
+                    }
+                }
+                Box(Modifier.fillMaxWidth().padding(horizontal=6.dp).height(2.dp).background(Line)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth((d.position.toFloat()/d.duration.coerceAtLeast(1)).coerceIn(0f,1f)).background(Lagoon))
+                }
+            }
+        }
+        return
+    }
     BoxWithConstraints(Modifier.widthIn(max=800.dp).fillMaxWidth().padding(horizontal=10.dp).height(58.dp)
         .testTag("mini").clip(round(13)).background(Raised).border(1.dp,Line,round(13)).pointerInput(d) {
             var drag=Offset.Zero
@@ -99,6 +126,13 @@ import org.json.JSONObject
     Btn(if(liked)I.Favorite else I.FavoriteBorder,if(liked)"Unlike" else "Like",if(liked)Lagoon else Paper,21){p.like(s)}
 }
 @Composable private fun ScreenVideo(d:Deck,mini:Boolean=false) {
+    val session=d.embed
+    if(session!=null) {
+        BoxWithConstraints(Modifier.padding(horizontal=16.dp).widthIn(max=620.dp).fillMaxWidth()) {
+            VideoSlot(session,Modifier.fillMaxWidth().height((maxWidth*9/16).coerceAtLeast(200.dp)),"Music video")
+        }
+        return
+    }
     val bounds=if(mini) Modifier.size(68.dp,40.dp) else
         Modifier.padding(horizontal=22.dp).widthIn(max=620.dp).fillMaxWidth().aspectRatio(16f/9f)
     Box(bounds.clip(round(if(mini)7 else 14)).background(Color.Black)
@@ -148,10 +182,10 @@ import org.json.JSONObject
                 Text("NOW PLAYING",Modifier.weight(1f),color=Paper,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold,fontSize=11.sp,letterSpacing=1.7.sp)
                 Btn(I.MoreHoriz,"Song options"){p.show("actions",s)}
             }
-            if(!s.local && !landscape) ScreenVideo(d)
+            if(!s.local && (!landscape || d.embed!=null)) ScreenVideo(d)
             Column(Modifier.widthIn(max=650.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=22.dp).padding(top=15.dp,bottom=32.dp),
                 verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                if(!s.local && landscape) ScreenVideo(d)
+                if(!s.local && landscape && d.embed==null) ScreenVideo(d)
                 if(s.local)Art(s,0,16,Modifier.widthIn(max=370.dp).fillMaxWidth().aspectRatio(1f).align(Alignment.CenterHorizontally))
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -164,9 +198,14 @@ import org.json.JSONObject
                 }
                 if(d.failure) {
                     Row(Modifier.fillMaxWidth().background(Line,round(12)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
-                        Txt(if(s.local)"Couldn’t open this file." else "Can’t stream this song. Check Tailscale and the PC.",14,m=Modifier.weight(1f),lines=4)
+                        Txt(if(s.local)"Couldn’t open this file." else "YouTube couldn’t play this video. Try another version.",14,m=Modifier.weight(1f),lines=4)
                         TextButton({d.toggle()}){Txt("Retry",c=Lagoon)}
                         if(d.canNext)TextButton({d.next()}){Txt("Skip")}
+                    }
+                    if(!s.local && videoId.matches(s.id)) TextButton({
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/watch?v="+s.id))) }
+                    }) {
+                        Txt("Open on YouTube",c=Lagoon)
                     }
                 }
                 Timeline(d)

@@ -4,15 +4,13 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose' version '2.2.20'
 }
 
-def pc = System.getenv('HEYKASA_MEDIA_ORIGIN') ?: ''
-if (pc && !(pc ==~ /https:\/\/[a-z0-9.-]+\.ts\.net:9445/)) throw new GradleException('Use a private Tailscale media origin.')
 def resourceRoot = file('../../ios/HeyKasa/Resources')
 def bundle = layout.buildDirectory.dir('generated/phone')
 def catalogFile = file(System.getenv('HEYKASA_CATALOG') ?: 'build/phone-index/Catalog.sqlite')
 tasks.register('phoneResources', Sync) {
     into bundle
     from(resourceRoot) {
-        include '*.ttf', '*-OFL.txt'
+        include '*.ttf', '*-OFL.txt', 'YouTubePlayer.html'
         into 'assets'
     }
     from(catalogFile) { rename { 'Catalog.sqlite' }; into 'assets' }
@@ -26,10 +24,9 @@ android {
         applicationId 'app.heykasa.phone'
         minSdk 26
         targetSdk 36
-        versionCode 1
+        versionCode 2
         versionName '1.0.0'
         buildConfigField 'String','CATALOG_KEY','"' + (catalogFile.exists() ? catalogFile.lastModified() : 0) + '"'
-        buildConfigField 'String','MEDIA_ORIGIN','"' + pc + '"'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     buildFeatures { compose true; buildConfig true }
@@ -52,7 +49,6 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7'
     implementation 'io.coil-kt:coil-compose:2.7.0'
     implementation 'androidx.media3:media3-exoplayer:1.8.0'
-    implementation 'androidx.media3:media3-exoplayer-hls:1.8.0'
     implementation 'androidx.media3:media3-session:1.8.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     testImplementation 'junit:junit:4.13.2'

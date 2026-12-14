@@ -16,7 +16,8 @@ final class Playback: ObservableObject {
     @Published private(set) var duration: Double = 0
     @Published private(set) var failure: String?
     @Published private(set) var sleepUntil: Date?
-    enum Delivery { case hosted, pc }
+    enum Delivery { case hosted, youtube }
+    @Published private(set) var embed: YouTubeSession?
     @Published private(set) var delivery: Delivery?
     private let api: MediaAPI
     private var resolver: StreamResolver?
@@ -177,6 +178,8 @@ final class Playback: ObservableObject {
         resolution = nil
         resolver?.cancel()
         resolver = nil
+        embed?.stop()
+        embed = nil
         delivery = nil
         detachItem()
         failure = nil
@@ -211,8 +214,7 @@ final class Playback: ObservableObject {
             return
         }
 
-        let origin = Bundle.main.object(forInfoDictionaryKey: "HeyKasaMediaOrigin") as? String
-        let route = StreamResolver(api: api, track: track, pcOrigin: origin)
+        let route = StreamResolver(api: api, track: track)
         resolver = route
         resolution = Task { [weak self] in
             do {
@@ -230,10 +232,51 @@ final class Playback: ObservableObject {
 
     private func attachStream(_ source: StreamResolver.Source) {
         switch source {
-        case .hosted: delivery = .hosted
-        case .pc: delivery = .pc
+        case .hosted(let url):
+            delivery = .hosted
+            attach(url)
+        case .youtube:
+            delivery = .youtube
+            guard let id = song?.id,
+                  let session = YouTubeSession(id: id, owner: self, start: position, autoplay: wantsPlay)
+            else { fail(playbackError); return }
+            embed = session
         }
-        attach(source.url)
+    }
+
+    func embedChanged(_ state: Int, changed: Bool, time: Double?, duration length: Double?) {
+        guard embed != nil, failure == nil else { return }
+        if let length, length.isFinite, length > 0 { duration = length }
+        if let time, time.isFinite, time >= 0, state == 1 || state == 2 { position = time }
+        guard changed else { return }
+        switch state {
+        case 0:
+            next(ended: true)
+            return
+        case 1:
+            wantsPlay = true
+            playing = true
+            loading = false
+            started()
+        case 2, 5:
+            wantsPlay = false
+            playing = false
+            loading = false
+        case 3:
+            playing = false
+            loading = wantsPlay
+        default: break
+        }
+        nowPlaying()
+    }
+
+    func embedFailed(_ code: Int) {
+        embed?.stop()
+        embed = nil
+        let message = [100, 101, 150].contains(code)
+            ? "This video is unavailable in the player. Try another version or open YouTube."
+            : "YouTube couldn’t load. Check your connection and try again."
+        fail(message)
     }
 
     private func attach(_ url: URL) {
@@ -292,6 +335,7 @@ final class Playback: ObservableObject {
         if failure != nil || ended { prepare(from: ended ? 0 : position); return }
         wantsPlay = true
         loading = true
+        if let embed { embed.play(true); return }
         if resolution == nil { startEngine() }
     }
 
@@ -311,6 +355,7 @@ final class Playback: ObservableObject {
         startup = nil
         shouldResume = false
         wantsPlay = false
+        embed?.play(false)
         engine.pause()
         playing = false
         loading = false
@@ -320,6 +365,7 @@ final class Playback: ObservableObject {
     func seek(_ value: Double) {
         guard value.isFinite else { return }
         position = min(max(0, value), max(0, duration))
+        embed?.seek(position)
         // When resolving, attach() applies the latest seek to the eventual item.
         if engine.currentItem != nil {
             let id = UUID()
@@ -371,13 +417,13 @@ final class Playback: ObservableObject {
 
     private var playbackError: String {
         song?.source == .youtube
-            ? "Couldn’t play this song. Check your HeyKasa sign-in or connect your PC and iPhone to Tailscale."
+            ? "Couldn’t load this video. Check your connection and try again."
             : "This audio file couldn’t be played."
     }
 
     private func armTimeout() {
         guard startup == nil else { return }
-        let seconds = delivery == .hosted ? 12 : 55
+        let seconds = 12
         let token = itemToken
         startup = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(seconds)) } catch { return }

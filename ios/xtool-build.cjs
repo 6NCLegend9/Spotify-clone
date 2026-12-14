@@ -53,17 +53,7 @@ async function prepare(stage) {
   if (updated.includes(fileID) || updated.includes(buildID)) throw Error("Incomplete asset conversion");
   fs.writeFileSync(project, updated);
   const plist = path.join(stage, "HeyKasa", "Info.plist");
-  let mediaOrigin = "";
-  if (process.env.HEYKASA_MEDIA_ORIGIN) {
-    const u = new URL(process.env.HEYKASA_MEDIA_ORIGIN);
-    if (u.protocol !== "https:" || !/^[a-z0-9.-]+\.ts\.net$/.test(u.hostname) ||
-        u.port !== "9443" || u.username || u.password || u.pathname !== "/" || u.search || u.hash) {
-      throw Error("Expected a private Tailscale HTTPS origin on port 9443");
-    }
-    mediaOrigin = u.origin;
-  }
   const info = fs.readFileSync(plist, "utf8")
-    .replace("$(HEYKASA_MEDIA_ORIGIN)", mediaOrigin)
     .replace(/\s*<key>UIColorName<\/key>\s*<string>LaunchNavy<\/string>/, "")
     .replace("<key>UILaunchScreen</key>", [
       "<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict>",

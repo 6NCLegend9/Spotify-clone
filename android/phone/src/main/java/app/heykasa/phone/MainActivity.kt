@@ -76,6 +76,7 @@ class MainActivity:ComponentActivity() {
         p.refreshIfStale()
     }
     override fun onStop() {
+        if(!isChangingConfigurations && p.deck.embed!=null) p.deck.pause()
         p.checkpoint()
         super.onStop()
     }
@@ -213,6 +214,7 @@ fun songCount(n:Int)=if(n==1)"1 song" else n.toString()+" songs"
             }
         }
         if(d.expanded && d.current!=null) NowPlaying()
+        d.embed?.let { YouTubeSurface(d,it) }
         p.panel?.let { key(it) { Sheet(it) } }
         p.error?.let { message -> AlertDialog(onDismissRequest={p.error=null},
             title={Title("HeyKasa")},text={Txt(message,lines=8)},confirmButton={TextButton({p.error=null}){Txt("OK",c=Lagoon)}}) }

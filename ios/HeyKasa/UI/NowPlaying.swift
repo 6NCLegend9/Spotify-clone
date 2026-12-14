@@ -18,58 +18,85 @@ struct MiniPlayer: View {
     var body: some View {
         if let song = player.song {
             let liked = store.library.likes.contains(song.id)
-            HStack(spacing: 0) {
-                Button {
-                    if player.failure != nil { player.play() }
-                    player.expanded = true
-                } label: {
-                    HStack(spacing: 9) {
-                        if song.source == .youtube {
-                            VideoSurface(player: player.engine)
-                                .frame(width: 68, height: 40)
-                                .clipShape(RoundedRectangle(cornerRadius: 7))
-                                .allowsHitTesting(false)
-                        } else {
-                            Art(track: song, size: 42, radius: 7)
+            if player.embed != nil {
+                HStack(spacing: 6) {
+                    Color.black.frame(width: 200, height: 200)
+                        .anchorPreference(key: VideoSlot.self, value: .bounds) { $0 }
+                    VStack(spacing: 7) {
+                        Button { player.expanded = true } label: {
+                            VStack(spacing: 4) {
+                                Image(systemName: "chevron.up")
+                                Text(song.title).font(.kasa(14, bold: true)).lineLimit(2)
+                                Text(song.artist).font(.kasa(12)).lineLimit(1).foregroundStyle(Color.muted)
+                            }.frame(maxWidth: .infinity, minHeight: 70).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityIdentifier("mini.expand")
+                        ViewThatFits(in: .horizontal) {
+                            transport
+                            HStack(spacing: 0) {
+                                SymbolButton(player.playing || player.loading ? "pause.fill" : "play.fill",
+                                             player.playing || player.loading ? "Pause" : "Play", size: 17) { player.toggle() }
+                                SymbolButton("forward.fill", "Next track", size: 16) { player.next() }
+                                    .disabled(!player.canAdvance)
+                            }
                         }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(song.title).font(.kasa(14, bold: true)).lineLimit(1)
-                            Text(player.failure == nil ? song.artist : "Tap to retry")
-                                .font(.kasa(12)).lineLimit(1).foregroundStyle(Color.muted)
-                        }
-                        Spacer(minLength: 0)
-                    }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityIdentifier("mini.expand")
-                    .accessibilityLabel(player.failure == nil ? "Now playing, \(song.title), \(song.artist)" : "Retry \(song.title)")
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) {
-                        SymbolButton(liked ? "heart.fill" : "heart", liked ? "Unlike" : "Like",
-                                     size: 17, tint: liked ? .lagoon : .paper) {
-                            Task { await store.toggleLike(song) }
+                        ProgressView(value: min(1, player.position / max(1, player.duration)))
+                            .padding(.horizontal, 10)
+                    }.frame(maxWidth: .infinity)
+                }.frame(height: 200).background(Color.raised, in: RoundedRectangle(cornerRadius: 13))
+            } else {
+                HStack(spacing: 0) {
+                    Button {
+                        if player.failure != nil { player.play() }
+                        player.expanded = true
+                    } label: {
+                        HStack(spacing: 9) {
+                            if song.source == .youtube {
+                                VideoSurface(player: player.engine)
+                                    .frame(width: 68, height: 40)
+                                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                                    .allowsHitTesting(false)
+                            } else {
+                                Art(track: song, size: 42, radius: 7)
+                            }
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(song.title).font(.kasa(14, bold: true)).lineLimit(1)
+                                Text(player.failure == nil ? song.artist : "Tap to retry")
+                                    .font(.kasa(12)).lineLimit(1).foregroundStyle(Color.muted)
+                            }
+                            Spacer(minLength: 0)
+                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("mini.expand")
+                        .accessibilityLabel(player.failure == nil ? "Now playing, \(song.title), \(song.artist)" : "Retry \(song.title)")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 0) {
+                            SymbolButton(liked ? "heart.fill" : "heart", liked ? "Unlike" : "Like",
+                                         size: 17, tint: liked ? .lagoon : .paper) {
+                                Task { await store.toggleLike(song) }
+                            }
+                            transport
                         }
                         transport
-                    }
-                    transport
-                }.frame(maxWidth: 176)
+                    }.frame(maxWidth: 176)
+                }
+                .padding(.leading, 8).padding(.trailing, 3)
+                .frame(height: 58)
+                .background(Color.raised, in: RoundedRectangle(cornerRadius: 13))
+                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.line).allowsHitTesting(false))
+                .overlay(alignment: .bottom) {
+                    GeometryReader { proxy in
+                        Capsule().fill(.white.opacity(0.16)).overlay(alignment: .leading) {
+                            Capsule().fill(Color.lagoon)
+                                .frame(width: proxy.size.width * CGFloat(min(1, max(0, player.position / max(1, player.duration)))))
+                        }
+                    }.frame(height: 2).padding(.horizontal, 11).allowsHitTesting(false)
+                }
+                .gesture(DragGesture(minimumDistance: 24).onEnded { value in
+                    if value.translation.height < -28 { player.expanded = true }
+                    else if value.translation.width < -58 && player.canAdvance { player.next() }
+                    else if value.translation.width > 58 { player.previous() }
+                })
             }
-            .padding(.leading, 8).padding(.trailing, 3)
-            .frame(height: 58)
-            .background(Color.raised, in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(Color.line).allowsHitTesting(false))
-            .overlay(alignment: .bottom) {
-                GeometryReader { proxy in
-                    Capsule().fill(.white.opacity(0.16)).overlay(alignment: .leading) {
-                        Capsule().fill(Color.lagoon)
-                            .frame(width: proxy.size.width * CGFloat(min(1, max(0, player.position / max(1, player.duration)))))
-                    }
-                }.frame(height: 2).padding(.horizontal, 11).allowsHitTesting(false)
-            }
-            .gesture(DragGesture(minimumDistance: 24).onEnded { value in
-                if value.translation.height < -28 { player.expanded = true }
-                else if value.translation.width < -58 && player.canAdvance { player.next() }
-                else if value.translation.width > 58 { player.previous() }
-            })
         }
     }
 
@@ -115,7 +142,12 @@ struct NowPlaying: View {
                         .ignoresSafeArea()
                     VStack(spacing: 7) {
                         header(song)
-                        if song.source == .youtube {
+                        if player.embed != nil {
+                            Color.black
+                                .frame(width: min(620, max(200, proxy.size.width - 32)),
+                                       height: max(200, min(620, proxy.size.width - 32) * 9 / 16))
+                                .anchorPreference(key: VideoSlot.self, value: .bounds) { $0 }
+                        } else if song.source == .youtube {
                             VideoSurface(player: player.engine)
                                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                                 .frame(maxWidth: 620)
@@ -222,6 +254,10 @@ struct NowPlaying: View {
             Text(text).font(.kasa(15, bold: true))
             HStack(spacing: 20) {
                 Button { player.play() } label: { Text("Retry").frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) }
+                if let song = player.song, song.source == .youtube, Track.validVideoID(song.id),
+                   let url = URL(string: "https://www.youtube.com/watch?v=" + song.id) {
+                    Link("YouTube", destination: url).frame(minHeight: 44)
+                }
                 if player.canAdvance {
                     Button { player.next() } label: { Text("Skip").frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) }
                 }

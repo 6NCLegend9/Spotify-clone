@@ -31,6 +31,7 @@
 		AAAAAAAAAAAAAAAAAAAAAA36 /* ZenKakuGothicNew-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA35 /* ZenKakuGothicNew-Bold.ttf */; };
 		AAAAAAAAAAAAAAAAAAAAAA38 /* ZenKakuGothicNew-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA37 /* ZenKakuGothicNew-OFL.txt */; };
 		AAAAAAAAAAAAAAAAAAAAAA41 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA40 /* PrivacyInfo.xcprivacy */; };
+		AAAAAAAAAAAAAAAAAAAAAA72 /* YouTubePlayer.html in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA71 /* YouTubePlayer.html */; };
 		C00000000000000000000002 /* TapChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000001; };
 /* End PBXBuildFile section */
 
@@ -61,6 +62,7 @@
 		AAAAAAAAAAAAAAAAAAAAAA37 /* ZenKakuGothicNew-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ZenKakuGothicNew-OFL.txt"; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAAA3F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAAA40 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA71 /* YouTubePlayer.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "YouTubePlayer.html"; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAAAA3 /* HeyKasa.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HeyKasa.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C00000000000000000000001 /* TapChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/TapChecks.swift; sourceTree = "<group>"; };
 		C00000000000000000000003 /* HeyKasaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HeyKasaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -95,6 +97,7 @@
 			); path = UI; sourceTree = "<group>"; };
 		AAAAAAAAAAAAAAAAAAAAAA2A /* Resources */ = {isa = PBXGroup; children = (
 				AAAAAAAAAAAAAAAAAAAAAA2B /* Assets.xcassets */,
+				AAAAAAAAAAAAAAAAAAAAAA71 /* YouTubePlayer.html */,
 				B00000000000000000000003 /* Catalog */,
 				AAAAAAAAAAAAAAAAAAAAAA2D /* ShipporiMinchoB1-Bold.ttf */,
 				AAAAAAAAAAAAAAAAAAAAAA2F /* ShipporiMinchoB1-OFL.txt */,
@@ -147,6 +150,7 @@
 				AAAAAAAAAAAAAAAAAAAAAA36 /* ZenKakuGothicNew-Bold.ttf in Resources */,
 				AAAAAAAAAAAAAAAAAAAAAA38 /* ZenKakuGothicNew-OFL.txt in Resources */,
 				AAAAAAAAAAAAAAAAAAAAAA41 /* PrivacyInfo.xcprivacy in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA72 /* YouTubePlayer.html in Resources */,
 			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
@@ -217,7 +221,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HeyKasa/Info.plist;
@@ -234,7 +238,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = HeyKasa/Info.plist;

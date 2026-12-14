@@ -26,20 +26,9 @@ To serve current database results, the hosted HeyKasa deployment needs its exist
 
 For each new catalog song or retry, the iPhone checks `/api/media/resolve` with the existing HeyKasa session. Hosted playback requires sign-in and an enabled media service. A live catalog alone does not indicate that streaming is online. The app requests H.264/AAC video and polls pending jobs for a signed MP4 URL. Imported audio always stays local.
 
-If the service is disabled, requires sign-in, fails the four-second availability check or cannot prepare a playable asset within 30 seconds, the app tries the configured PC. If a hosted stream fails or buffers for 12 seconds, the player tries the PC once at the current position. Playback can briefly pause while the replacement loads. The next song or manual retry checks HeyKasa again without interrupting a working PC stream. Open Settings while a song plays to check its source. Job receipts are sent only to the deployment.
+When the service is unavailable, requires sign-in or stalls, the app switches to YouTube's official embedded player at the current position. Only the video uses WebKit. It receives the public video ID and an app-specific HTTPS base URL. The next track checks HeyKasa again. Streaming works without a PC or Tailscale.
 
-## Optional PC fallback on Windows
-
-For fallback playback, keep the PC awake with Tailscale connected on both devices. Start with one iPhone online on the same account. Double-click `media-service/Start-HeyKasaPlayer.cmd` after a Windows restart. For a manual stop, run `.\media-service\Start-HeyKasaPlayer.cmd stop` in PowerShell from the repository root. The temporary app installation page is independent of this service.
-
-The launcher uses the existing media-service virtual environment with yt-dlp and httpx 0.28.1, Node on PATH, the exported SQLite catalog, and Tailscale Serve with HTTPS enabled. It runs `app.iphone` on loopback and serves HTTPS privately on port 9443. It checks the owner and device address for the selected iPhone and PC. The phone requests a catalog ID. The PC requests the corresponding public stream and relays H.264/AAC HLS through memory. The provider can see the PC's requests. Unavailable, restricted, encrypted, live and over-30-minute sources are unsupported. Only tracks in the PC catalog can use this fallback. Only use sources you have permission to stream.
-
-For a private build, set the following in PowerShell before running the Windows build. With Xcode, set the equivalent `HEYKASA_MEDIA_ORIGIN` user-defined build setting. The private origin goes in the installed app’s property list. Keep the actual hostname out of version control. Without this setting, signed-in hosted playback and imported files work with no PC fallback.
-
-```powershell
-$network = tailscale status --json | ConvertFrom-Json
-$env:HEYKASA_MEDIA_ORIGIN = 'https://' + $network.Self.DNSName.TrimEnd('.') + ':9443'
-```
+The embedded player stays mounted when minimized. Its dock reserves a [200 by 200 point viewport](https://developers.google.com/youtube/terms/required-minimum-functionality). Playback pauses when the app enters the background. Tap the video if autoplay is blocked. For restricted videos, use **YouTube** to open the original page or skip the track.
 
 ## Build on Windows with xtool
 
@@ -66,7 +55,7 @@ The test package is intended for local device installation. Use the original Xco
 ## What runs where
 
 - **SwiftUI** renders Home, Search, Library, Create, sign-in, playlists, the mini player, Now Playing, lyrics and the queue. The interface uses the HeyKasa music mark, navy and teal palette, wave motif, Shippori Mincho B1 and Zen Kaku Gothic New.
-- **AVPlayer** plays local imports and catalog streams. A single player owns the current item, queue, seek position and audio session. Both layouts use AVPlayerLayer for video. Collapsing keeps the item running and moves the picture into a 58-point row with progress and transport controls. Native controls sit outside the video. Text or logos in the video frames stay visible.
+- **AVPlayer** plays local imports and hosted MP4 streams. A single player owns the current item, queue, seek position and audio session. Both native layouts use AVPlayerLayer for hosted video. Collapsing keeps the item running and moves the picture into a 58-point row with progress and transport controls. Native controls sit outside the video. Text or logos in the video frames stay visible.
 - **Browser links** open Jam rooms, signup, password reset, Friends, Your Year, account settings and policy pages. A browser session may require a separate sign-in. The app does not copy session cookies into the browser or video player.
 
 ## Library and accounts
@@ -100,7 +89,7 @@ Before distribution, verify the following on Apple hardware and against your dep
 - Play, scrub, pause, skip, shuffle and repeat. Move duplicate entries, test the sleep timer, lock the phone, disconnect headphones, interrupt playback and check AirPlay.
 - Import audio with and without embedded artwork, force-quit, reopen, and remove the imported copy. Test the smallest supported iPhone size, larger text, Reduce Motion and VoiceOver.
 - Log in with a test account. Verify synchronized likes, history, private sessions, playlist edits and sign-out isolation against another client.
-- Search songs, artists and playlists. Play a catalog video, collapse it, switch tabs, open the queue and expand it again. Check that the position advances without a restart. Test pause, previous, next and expanding a paused song. Test lyrics, an unavailable video, a disconnected PC and retry after reconnection.
+- Search songs, artists and playlists. Play a catalog video, collapse it, switch tabs, open the queue and expand it again. Check that the position advances without a restart. Test pause, previous, next and expanding a paused song. Test lyrics, restricted videos, offline retry and recovery when the hosted service comes back.
 - Confirm signing, bundle ID, privacy manifest, server data practices, third-party playback behavior, rights and store disclosures for the release configuration.
 
 The font licenses are bundled in `HeyKasa/Resources`. The app icon uses the repository’s existing brand artwork.
