@@ -113,7 +113,7 @@ let miniRendered = false;
 let miniReadyTimer = null;
 let playbackState = sanitizePlaybackState(null);
 let lastNativeUpdateNotificationVersion = "";
-let resolvedAccent = "#0E7385";
+let resolvedAccent = "#3CC8D8";
 let appearanceGeneration = 0;
 const artworkAccentCache = new Map();
 const artworkAccentPending = new Map();
@@ -287,7 +287,7 @@ async function accentFromArtwork(url) {
 async function refreshAppearanceAccent() {
   const generation = ++appearanceGeneration;
   const profile = appearanceStore?.activeProfile();
-  const fallback = profile?.accent?.fixedColor || "#0E7385";
+  const fallback = profile?.accent?.fixedColor || "#3CC8D8";
   if (profile?.accent?.mode !== "album" || !playbackState.artwork) {
     resolvedAccent = fallback;
     broadcastAppearance();
@@ -1353,7 +1353,7 @@ if (registerSingleInstance()) {
     });
     if (effectiveChannel !== store.get("updateChannel")) store.set("updateChannel", effectiveChannel);
     appearanceStore = new AppearanceStore(userDataDir);
-    resolvedAccent = appearanceStore.activeProfile()?.accent?.fixedColor || "#0E7385";
+    resolvedAccent = appearanceStore.activeProfile()?.accent?.fixedColor || "#3CC8D8";
     logger = new NativeLogger(userDataDir);
     const startState = store.recordStart();
     safeMode = startState.safeMode;
