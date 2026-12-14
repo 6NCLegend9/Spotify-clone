@@ -1,4 +1,5 @@
 import { EQ_PRESET_BANDS, migrateEqBands } from "./eqPresets.js";
+import { isEqualizerSetting, normalizeEqualizer } from "./equalizer.mjs";
 import { migrateLegacySettings, SUPPORTED_USER_SETTING_KEYS } from "./settingsMigration.mjs";
 import { TRANSITION_STYLES } from "./transitions.mjs";
 
@@ -48,6 +49,12 @@ export function validatedSettings(value, invalidSetting) {
         invalidSetting("eqBands must contain five or six numbers between -12 and 12.");
       }
       settings[key] = migrateEqBands(setting);
+      continue;
+    } else if (key === "equalizer") {
+      if (!isEqualizerSetting(setting)) {
+        invalidSetting("equalizer must be on or off, use a known preset and have six bands between -12 and 12.");
+      }
+      settings[key] = normalizeEqualizer(setting);
       continue;
     } else if (
       key === "masterVolume"

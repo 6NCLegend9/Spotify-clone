@@ -138,6 +138,11 @@ const fileSchema = new mongoose.Schema(
         settings: {
             eqPreset: { type: String, default: "Flat / Neutral" },
             eqBands: { type: [Number], default: [0, 0, 0, 0, 0, 0], validate: (bands) => bands.length === 6 },
+            equalizer: {
+                enabled: { type: Boolean, default: false },
+                preset: { type: String, default: "Flat" },
+                bands: { type: [Number], default: [0, 0, 0, 0, 0, 0], validate: (bands) => bands.length === 6 },
+            },
             dataSaver: { type: Boolean, default: false },
             audioOnly: { type: Boolean, default: false },
             wifiOnlyDownloads: { type: Boolean, default: false },

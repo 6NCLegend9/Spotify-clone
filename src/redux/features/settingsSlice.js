@@ -1,6 +1,7 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { EQ_PRESET_BANDS, migrateEqBands } from "@/utils/eqPresets";
 import { migrateLegacySettings } from "@/utils/settingsMigration.mjs";
+import { normalizeEqualizer } from "@/utils/equalizer.mjs";
 
 export const EQ_PRESETS = [
   "Flat / Neutral", "Acoustic", "Bass Boost", "Bass Reducer", "Treble Boost", "Treble Reducer",
@@ -12,6 +13,8 @@ export const EQ_PRESETS = [
 const initialState = {
   eqPreset: "Flat / Neutral",
   eqBands: [0, 0, 0, 0, 0, 0],
+  // HeyKasa's own equalizer for "Your files" only (off, Flat). Never applied to YouTube audio.
+  equalizer: normalizeEqualizer(),
   dataSaver: false,
   audioOnly: false,
   wifiOnlyDownloads: false,
