@@ -155,6 +155,17 @@ test("list IDs: catalog slugs (also encoded once more) are lists; YouTube playli
   ]) assert.equal(lists.catalogListId(id), "", String(id));
 });
 
+test("an old YouTube playlist link in catalog mode goes to search for its title; list IDs and junk stay on their page", async () => {
+  const { youtubePlaylistFallback, YOUTUBE_PLAYLIST_GONE, listTitle } = await import("../src/utils/catalogListNames.mjs");
+  assert.deepEqual(youtubePlaylistFallback("PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf", "Summer Hits"), { href: "/search/Summer%20Hits", message: YOUTUBE_PLAYLIST_GONE });
+  assert.equal(youtubePlaylistFallback("RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs").href, "/search", "no title: the search page");
+  assert.equal(youtubePlaylistFallback("OLAK5uy_kZ8mPa1Xl", "Playlist").href, "/search", "the page's default title is not a query");
+  for (const id of ["top", "genre:rock", "genre%3Arock", "decade:1990s", "new", "", null, "junk", "PL", "<script>"]) assert.equal(youtubePlaylistFallback(id, "x"), null, String(id));
+  assert.match(YOUTUBE_PLAYLIST_GONE, /Search for its songs/);
+  // Browse tiles show the title the nightly build stores for the list.
+  assert.deepEqual(["top songs", "new releases", "hip hop", "r&b", "k-pop", "1990s", "electronic"].map(listTitle), ["Top songs", "New releases", "Hip Hop", "R&B", "K-Pop", "1990s", "Electronic"]);
+});
+
 test("a catalog list maps to the /api/youtube-playlist response contract", () => {
   const tracks = [{ id: vid("a1"), title: "Morning Light" }];
   assert.deepEqual(lists.playlistResponse({ id: "genre:rock", title: "rock", kind: "genre", tracks }), {

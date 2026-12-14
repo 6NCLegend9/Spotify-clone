@@ -8,6 +8,8 @@ import ContextMenuTarget from "@/components/ContextMenuTarget";
 import MediaImage from "@/components/MediaImage";
 import ArtistNameLink from "@/components/ArtistNameLink";
 import { cleanTitle } from "@/utils/text";
+import useOffline from "@/hooks/useOffline";
+import { OFFLINE_PLAY_TOOLTIP } from "@/utils/offlineLibrary.mjs";
 
 function formatAddedDate(value) {
   if (!value) return "-";
@@ -37,6 +39,10 @@ function PlaylistTrackRow({
 }) {
   const unavailable = track.unavailable === true || track.playable === false;
   const title = cleanTitle(track.title);
+  const offline = useOffline();
+  // Offline: the row stays readable and its play buttons stay visible, but inert.
+  const playProps = offline ? { "aria-disabled": true, title: OFFLINE_PLAY_TOOLTIP } : {};
+  const play = () => { if (!offline) onPlay(track); };
   return (
     <ContextMenuTarget
       data-unavailable={unavailable}
@@ -68,14 +74,14 @@ function PlaylistTrackRow({
         type="button"
         disabled={unavailable}
         aria-label={unavailable ? `${title} unavailable` : `${active && isPlaying ? "Pause" : "Play"} ${title}`}
-        onClick={() => onPlay(track)}
+        {...playProps} onClick={play}
         className={`grid h-11 w-11 place-items-center rounded-full text-sm ${active ? "text-[var(--accent)]" : "text-gray-400 group-hover:text-white"}`}
       >
         <span className="group-hover:hidden">{index + 1}</span>
         {active && isPlaying ? <FiPause size="1em" fill="currentColor" className="hidden fill-current group-hover:block" /> : <FiPlay size="1em" fill="currentColor" className="hidden fill-current group-hover:block" />}
       </button>
       <div className="flex min-w-0 items-center gap-3 text-left">
-        <button type="button" disabled={unavailable} aria-label={`${active && isPlaying ? "Pause" : "Play"} artwork for ${title}`} onClick={() => onPlay(track)} className="shrink-0">
+        <button type="button" disabled={unavailable} aria-label={`${active && isPlaying ? "Pause" : "Play"} artwork for ${title}`} {...playProps} onClick={play} className="shrink-0">
         <MediaImage
           src={track.thumbnail}
           size="mq"
@@ -85,7 +91,7 @@ function PlaylistTrackRow({
         />
         </button>
         <div className="min-w-0 flex-1">
-          <button type="button" disabled={unavailable} onClick={() => onPlay(track)} className={`block w-full truncate text-left text-sm font-semibold ${active ? "text-[var(--accent)]" : "text-white"}`}>{title}</button>
+          <button type="button" disabled={unavailable} {...playProps} onClick={play} className={`block w-full truncate text-left text-sm font-semibold ${active ? "text-[var(--accent)]" : "text-white"}`}>{title}</button>
           <ArtistNameLink track={track} className="mt-1 text-xs text-gray-400" />
           {unavailable && cleanTitle(track.unavailableReason) && <span className="mt-1 block truncate text-xs text-gray-400">{cleanTitle(track.unavailableReason)}</span>}
         </div>

@@ -23,6 +23,15 @@ export function groupAlbums(songs) {
   return [...albums.values()];
 }
 
+// The catalog stores no release type, so it is guessed from the songs we have: 1 song is a single, 2-6 songs under 30 minutes an EP, else an album.
+export function releaseType(songs) {
+  const count = songs?.length || 0;
+  if (!count) return "";
+  if (count === 1) return "single";
+  const seconds = songs.reduce((total, song) => total + (Number(song.durationSec) || 0), 0);
+  return count <= 6 && seconds < 30 * 60 ? "ep" : "album";
+}
+
 /** A release's songs -> the /api/youtube-album response; album artists are those on every song (none for compilations). */
 export function albumFromSongs(id, songs) {
   if (!songs?.length) return null;
@@ -30,7 +39,7 @@ export function albumFromSongs(id, songs) {
   const artists = tracks[0].artists.filter((artist) => tracks.every((track) => track.artists.some((other) => other.channelId === artist.channelId)));
   const { title, year } = songs[0].album;
   return {
-    album: { id, title, description: "", artists, thumbnail: tracks[0].thumbnail, year: year ? String(year) : "", type: "" },
+    album: { id, title, description: "", artists, thumbnail: tracks[0].thumbnail, year: year ? String(year) : "", type: releaseType(songs) },
     tracks,
   };
 }
@@ -45,13 +54,29 @@ export function catalogFollows(meta, mbidOf) {
   }));
 }
 
-/** Songs -> /api/followedArtists/releases rows: from minYear on, by a followed artist, most popular first. */
-export function followedReleaseRows(songs, followIdOf, minYear) {
+export const NEW_RELEASE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+export const NEW_RELEASES_PER_ARTIST = 2;
+export const NEW_RELEASES_PER_DAY = 10;
+
+/**
+ * Songs -> /api/followedArtists/releases rows, most popular first. A song is a new release only if its album is
+ * from minYear on AND it entered HeyKasa within the last 14 days (the first catalog fill would otherwise mark
+ * every old song new). At most 2 per artist and 10 per day of entry, so a fill never floods the bell.
+ */
+export function followedReleaseRows(songs, followIdOf, minYear, now = Date.now()) {
   const rows = [];
   const seen = new Set();
+  const perArtist = new Map();
+  const perDay = new Map();
   for (const song of [...(songs || [])].sort((left, right) => (right.popularity || 0) - (left.popularity || 0))) {
     const credit = (song.artists || []).find((artist) => followIdOf.has(artist.mbid));
     if (!credit || !(Number(song.album?.year) >= minYear) || seen.has(song._id)) continue;
+    const entered = song.createdAt ? new Date(song.createdAt).getTime() : NaN;
+    if (!(entered > now - NEW_RELEASE_WINDOW_MS && entered <= now)) continue;
+    const day = new Date(entered).toISOString().slice(0, 10);
+    if ((perArtist.get(credit.mbid) || 0) >= NEW_RELEASES_PER_ARTIST || (perDay.get(day) || 0) >= NEW_RELEASES_PER_DAY) continue;
+    perArtist.set(credit.mbid, (perArtist.get(credit.mbid) || 0) + 1);
+    perDay.set(day, (perDay.get(day) || 0) + 1);
     seen.add(song._id);
     const track = catalogTrack(song);
     rows.push({
@@ -179,10 +204,11 @@ export async function catalogFollowedArtists(meta) {
   return follows.map((item) => ({ ...item, thumbnail: thumbnails.get(item.channelId) || "" }));
 }
 
-/** New releases by followed artists: up to two songs each from minYear on (name-only follows have no ID and are skipped). */
-export async function catalogFollowedReleases(artists, minYear) {
+/** New releases by followed artists: up to two songs each from minYear on that entered in the last 14 days (name-only follows have no ID and are skipped). */
+export async function catalogFollowedReleases(artists, minYear, now = Date.now()) {
   const mbidOf = await catalogArtistIds((artists || []).map((artist) => artist?.channelId));
   const followIdOf = new Map([...mbidOf].map(([followId, mbid]) => [mbid, followId]));
-  const top = await topSongsByArtist([...followIdOf.keys()], 2, { ...SONG_FIELDS, popularity: 1, createdAt: 1 }, { "album.year": { $gte: minYear } });
-  return followedReleaseRows([...top.values()].flat(), followIdOf, minYear);
+  const top = await topSongsByArtist([...followIdOf.keys()], NEW_RELEASES_PER_ARTIST, { ...SONG_FIELDS, popularity: 1, createdAt: 1 },
+    { "album.year": { $gte: minYear }, createdAt: { $gte: new Date(now - NEW_RELEASE_WINDOW_MS) } });
+  return followedReleaseRows([...top.values()].flat(), followIdOf, minYear, now);
 }

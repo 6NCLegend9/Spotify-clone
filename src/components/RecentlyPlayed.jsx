@@ -7,6 +7,8 @@ import { requestJson } from "@/services/http";
 import { accountOwner, readAccountCache, writeAccountCache } from "@/utils/accountCache.mjs";
 import { HISTORY_CACHE, HISTORY_CHANGED, recentTracks, prependHistory } from "@/utils/recentActivity.mjs";
 import { playHomeTracks } from "@/utils/playHome";
+import useOffline from "@/hooks/useOffline";
+import { OFFLINE_PLAY_TOOLTIP } from "@/utils/offlineLibrary.mjs";
 import ContextMenuTarget from "./ContextMenuTarget";
 import AddToQueueButton from "./AddToQueueButton";
 import MediaImage from "./MediaImage";
@@ -19,6 +21,7 @@ export default function RecentlyPlayed() {
 
 function AccountHistory({ owner, status }) {
   const dispatch = useDispatch();
+  const offline = useOffline();
   const [tracks, setTracks] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState(""), [retry, setRetry] = useState(0);
   useEffect(() => {
     if (status !== "authenticated") { setLoading(false); return; }
@@ -63,7 +66,7 @@ function AccountHistory({ owner, status }) {
     {status === "authenticated" && !loading && !error && tracks.length === 0 && <p className="py-8 text-gray-400">No listening history yet. Play a song to start your history.</p>}
     <ol className="mt-6 space-y-1" aria-label="Recently played songs">
       {tracks.map((track, index) => <ContextMenuTarget as="li" key={track.id} className="flex min-w-0 items-center gap-2 rounded-lg p-2 hover:bg-white/5">
-        <button type="button" onClick={() => playHomeTracks(dispatch, tracks, index)} aria-label={`Play ${track.title || track.name}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <button type="button" aria-disabled={offline || undefined} title={offline ? OFFLINE_PLAY_TOOLTIP : undefined} onClick={() => { if (!offline) playHomeTracks(dispatch, tracks, index); }} aria-label={`Play ${track.title || track.name}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <MediaImage src={track.thumbnail || track.image?.[0]?.url} size="mq" alt="" className="h-12 w-12 shrink-0 rounded object-cover" />
           <span className="min-w-0"><span className="block break-words text-sm font-semibold">{track.title || track.name}</span><span className="block text-xs text-gray-400">{track.channel || track.primaryArtists || ""}</span></span>
         </button>

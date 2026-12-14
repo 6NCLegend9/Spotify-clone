@@ -229,6 +229,10 @@ test("every Browse tile opens a list the nightly build makes, by a list name cat
   const titles = buildLists(songs, { year: 2026, genreLists: 0 }).map((list) => list.title);
   // The same match searchLists makes: the title contains the query, any case.
   for (const query of queries) assert.ok(titles.some((title) => new RegExp(escapeRegex(query), "i").test(title)), `${query} matches one of ${titles}`);
+  // Tiles are titled by the list's stored title, never a hard-coded YouTube-era name.
+  const { listTitle } = await import("../src/utils/catalogListNames.mjs");
+  assert.equal(/\btitle: "/.test(source), false, "no hard-coded tile titles");
+  for (const query of queries) assert.ok(titles.includes(listTitle(query)), `${listTitle(query)} is a stored list title`);
 });
 
 test("song requests: word matching, MusicBrainz links and YouTube durations", async () => {

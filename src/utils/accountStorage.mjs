@@ -34,6 +34,9 @@ export function clearLocalAccountCaches({ notify = true, broadcast = false } = {
     for (const name of ["localStorage", "sessionStorage"]) {
       try { clearAccountStorage(window[name]); } catch { /* Storage may be disabled. */ }
     }
+    // The offline library cache (LIBRARY_API_CACHE in offlineLibrary.mjs; no import, QA harnesses load this file bare)
+    // holds this account's liked songs, playlists and history.
+    try { window.caches?.delete("library-api").catch(() => {}); } catch { /* Cache Storage may be disabled. */ }
     if (notify) window.dispatchEvent(new Event(ACCOUNT_DATA_CLEARED));
     if (broadcast) {
       try { window.localStorage.setItem(ACCOUNT_LOGOUT_KEY, `${Date.now()}:${Math.random()}`); } catch { /* Optional cross-tab cleanup. */ }

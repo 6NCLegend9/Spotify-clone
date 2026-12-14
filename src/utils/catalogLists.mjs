@@ -6,9 +6,11 @@ import CatalogList from "@/models/CatalogList";
 import { diversifyRadioTracks } from "@/utils/radioSeed.mjs";
 import { artistSearchPipeline, catalogTrack, videoThumbnail } from "@/utils/catalogShape.mjs";
 import { SITE_BRAND } from "@/utils/siteConfig";
+import { catalogListId } from "@/utils/catalogListNames.mjs";
+
+export { catalogListId };
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
-const LIST_ID = /^(?:top|new|genre:[a-z0-9-]{1,50}|decade:\d{4}s)$/;
 const SONG_FIELDS = { title: 1, artists: 1, album: 1, durationSec: 1, bpm: 1, key: 1, genres: 1, alternates: 1, dead: 1 };
 
 // MusicBrainz genres for each playlist theme: the catalog version of PLAYLIST_SEED_QUERIES.
@@ -23,17 +25,6 @@ export const THEME_GENRES = {
   Pop: ["pop", "dance-pop", "electropop"],
   Rock: ["rock", "alternative rock", "hard rock"],
 };
-
-/** The catalog list ID ("top", "genre:rock", "decade:1990s", "new") in a playlist ID, or "" (old YouTube IDs, junk). */
-export function catalogListId(value) {
-  try {
-    // Page links can reach the API encoded one extra time ("genre%3Arock").
-    const id = decodeURIComponent(String(value || ""));
-    return LIST_ID.test(id) ? id : "";
-  } catch {
-    return "";
-  }
-}
 
 // Same rule as listSlug in scripts/catalog/catalogBuild.mjs, which names the genre lists.
 const listSlug = (name) =>
