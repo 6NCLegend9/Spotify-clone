@@ -176,7 +176,7 @@ test("an exported follow keeps a MusicBrainz artist ID", () => {
   assert.deepEqual(plan.followedArtistsMeta.map((artist) => artist.channelId), [A]);
 });
 
-test("albums group by release MBID, most popular first, pictured by their top song; no made-up release type", () => {
+test("albums group by release MBID, most popular first, pictured by their top song; the type is guessed from the songs", () => {
   const songs = [db.catalogSongs[2], db.catalogSongs[0], db.catalogSongs[1], db.catalogSongs[3], { _id: "x", album: { title: "No id" } }];
   assert.deepEqual(catalogArtists.groupAlbums(songs), [
     { id: R2, title: "Second", type: "", year: "2019", thumbnail: thumb("aaaaaaaaaa3") },
@@ -187,20 +187,59 @@ test("albums group by release MBID, most popular first, pictured by their top so
   const remaster = { ...reissue, _id: "aaaaaaaaaa8", album: { ...reissue.album, mbid: "11111111-2222-4333-8444-666666666666", title: "First ", year: 2026 } };
   assert.deepEqual(catalogArtists.groupAlbums([db.catalogSongs[0], reissue, remaster]).map((a) => [a.id, a.year]), [[R1, "2025"], ["11111111-2222-4333-8444-666666666666", "2026"]]);
   const { album, tracks } = catalogArtists.albumFromSongs(R1, [db.catalogSongs[0], db.catalogSongs[1]]);
-  assert.deepEqual(album, { id: R1, title: "First", description: "", artists: [{ name: "Artist A", channelId: A }], thumbnail: thumb("aaaaaaaaaa1"), year: "2025", type: "" });
+  assert.deepEqual(album, { id: R1, title: "First", description: "", artists: [{ name: "Artist A", channelId: A }], thumbnail: thumb("aaaaaaaaaa1"), year: "2025", type: "ep" });
   assert.deepEqual(tracks.map((track) => track.id), ["aaaaaaaaaa1", "aaaaaaaaaa2"]);
   assert.equal(catalogArtists.albumFromSongs(R1, []), null);
+  // No stored type: 1 song is a single, 2-6 songs under 30 minutes an EP, anything else an album; the page shows "Release" for "".
+  const { releaseType } = catalogArtists;
+  const long = (count, durationSec) => Array.from({ length: count }, (_, index) => ({ _id: `s${index}`, durationSec }));
+  assert.equal(releaseType([]), "");
+  assert.equal(releaseType(long(1, 3000)), "single");
+  assert.equal(releaseType(long(6, 299)), "ep");
+  assert.equal(releaseType(long(6, 300)), "album", "six songs at 30 minutes");
+  assert.equal(releaseType(long(7, 60)), "album", "seven short songs");
+  assert.equal(releaseType(long(2, undefined)), "ep", "unknown durations count as 0");
+  assert.equal(catalogArtists.albumFromSongs(R2, [db.catalogSongs[2]]).album.type, "single");
 });
 
-test("release rows: recent songs by followed artists, most popular first, credited to the stored follow ID, dated when they entered HeyKasa", () => {
-  const rows = catalogArtists.followedReleaseRows([...db.catalogSongs, db.catalogSongs[0]], new Map([[A, UC_A], [B, B]]), 2025);
-  assert.deepEqual(rows.map((row) => [row.id, row.channelId]), [
-    ["aaaaaaaaaa5", UC_A], ["bbbbbbbbbb1", B], ["aaaaaaaaaa1", UC_A], ["aaaaaaaaaa2", UC_A],
-  ]);
-  assert.deepEqual(Object.keys(rows[1]), ["id", "title", "channel", "channelId", "publishedAt", "thumbnail", "artistThumbnail", "seedQuery", "genre"]);
+test("release rows: songs by followed artists that entered HeyKasa in the last 14 days, most popular first, credited to the stored follow ID", () => {
+  const now = Date.UTC(2026, 11, 12);
+  const rows = catalogArtists.followedReleaseRows([...db.catalogSongs, db.catalogSongs[0]], new Map([[A, UC_A], [B, B]]), 2025, now);
+  // June's song and the undated ones are not new; the broken one has no date either.
+  assert.deepEqual(rows.map((row) => [row.id, row.channelId]), [["bbbbbbbbbb1", B]]);
+  assert.deepEqual(Object.keys(rows[0]), ["id", "title", "channel", "channelId", "publishedAt", "thumbnail", "artistThumbnail", "seedQuery", "genre"]);
   // createdAt, not the album year ("2026" would read as 1 January).
-  assert.equal(rows[1].publishedAt, "2026-12-10T08:00:00.000Z");
-  assert.equal(rows[3].publishedAt, "", "no createdAt: no made-up date");
+  assert.equal(rows[0].publishedAt, "2026-12-10T08:00:00.000Z");
+  assert.deepEqual(catalogArtists.followedReleaseRows(db.catalogSongs, new Map([[A, UC_A], [B, B]]), 2025, Date.UTC(2026, 11, 25)), [], "15 days later it is old news");
+});
+
+test("release rows: a catalog fill is not a burst of new releases (album year, 14-day window, 2 per artist, 10 per day)", () => {
+  const now = Date.UTC(2026, 11, 12);
+  const day = (offset, hour = 9) => new Date(Date.UTC(2026, 11, 12 - offset, hour));
+  const mbid = (index) => `${String(index).padStart(8, "0")}-0000-4000-8000-000000000000`;
+  const filled = (artist, index, year, createdAt, popularity) => song(`fill${artist}${index}`.padEnd(11, "x").slice(0, 11), [[`Artist ${artist}`, mbid(artist)]], popularity, { title: `Album ${artist}`, mbid: R1, year }, { createdAt });
+  const songs = [
+    // Artist 1: four songs from this year entered in the fill two days ago; only the two most popular are new.
+    filled(1, 1, 2026, day(2), 10), filled(1, 2, 2026, day(2), 40), filled(1, 3, 2026, day(2), 30), filled(1, 4, 2026, day(2), 20),
+    // Old albums that entered in the fill are not new releases, however popular.
+    filled(2, 1, 2010, day(2), 999), filled(2, 2, 1999, day(1), 999),
+    // Last year's album counts; one entered 15 days ago does not; one dated in the future does not.
+    filled(3, 1, 2025, day(2), 50), filled(3, 2, 2025, day(15), 60), filled(3, 3, 2026, day(-1), 70),
+    // Artists 4-9 push the fill day past 10 new releases; artist 10's song entered yesterday still gets through.
+    ...[4, 5, 6, 7, 8, 9].flatMap((artist) => [filled(artist, 1, 2026, day(2), 5), filled(artist, 2, 2026, day(2), 4)]),
+    filled(10, 1, 2026, day(1), 1),
+  ];
+  const follows = new Map(Array.from({ length: 10 }, (_, index) => [mbid(index + 1), `follow-${index + 1}`]));
+  const rows = catalogArtists.followedReleaseRows(songs, follows, 2025, now);
+  const byArtist = new Map();
+  for (const row of rows) byArtist.set(row.channelId, [...(byArtist.get(row.channelId) || []), row.id]);
+  assert.deepEqual(byArtist.get("follow-1"), ["fill12xxxxx", "fill13xxxxx"], "two most popular per artist");
+  assert.equal(byArtist.has("follow-2"), false, "old albums never become new releases");
+  assert.deepEqual(byArtist.get("follow-3"), ["fill31xxxxx"], "window: 15 days ago and the future are out");
+  assert.equal(rows.filter((row) => row.publishedAt.startsWith("2026-12-10")).length, 10, "ten per day of entry");
+  assert.deepEqual(byArtist.get("follow-10"), ["fill101xxxx"], "another day is not capped by the fill day");
+  assert.equal(rows.length, 11);
+  assert.equal(catalogArtists.NEW_RELEASE_WINDOW_MS, 14 * 24 * 60 * 60 * 1000);
 });
 
 test("stored follows keep only the artist ID and name", () => {
@@ -257,7 +296,7 @@ test("artist songs, also played and releases come from the catalog", async () =>
 
   const album = await get("../src/app/api/youtube-album/route.js", `/api/youtube-album?id=${R1}`);
   assert.equal(album.body.album.title, "First");
-  assert.deepEqual([album.body.album.type, album.body.album.year], ["", "2025"]);
+  assert.deepEqual([album.body.album.type, album.body.album.year], ["ep", "2025"]);
   assert.deepEqual(album.body.tracks.map((track) => track.id), ["aaaaaaaaaa1", "aaaaaaaaaa2"]);
   assert.equal((await get("../src/app/api/youtube-album/route.js", "/api/youtube-album?id=MPREb_abcdef")).status, 400);
   assert.equal((await get("../src/app/api/youtube-album/route.js", `/api/youtube-album?id=${A}`)).status, 404);
@@ -318,7 +357,7 @@ test("following: old UC follows match MBID pages, store IDs and names only, and 
   assert.deepEqual(youtubeCalls, []);
 });
 
-test("followed releases: last year's and this year's songs by followed artists, two per artist", async () => {
+test("followed releases: last year's and this year's songs by followed artists that entered in the last 14 days, two per artist", async () => {
   catalogMode();
   const { loadFollowedReleases } = load("../src/utils/followedReleases.mjs");
   const userData = {
@@ -327,16 +366,15 @@ test("followed releases: last year's and this year's songs by followed artists, 
   };
   const now = Date.UTC(2026, 11, 12);
   const releases = await loadFollowedReleases(userData, now);
+  // June's song and the undated ones are not new: the query itself asks only for the last 14 days.
   assert.deepEqual(releases.map((release) => [release.id, release.channelId, release.publishedAt]), [
-    ["bbbbbbbbbb1", B, "2026-12-10T08:00:00.000Z"], ["aaaaaaaaaa1", UC_A, "2026-06-01T00:00:00.000Z"], ["aaaaaaaaaa2", UC_A, ""],
+    ["bbbbbbbbbb1", B, "2026-12-10T08:00:00.000Z"],
   ]);
   assert.deepEqual(await loadFollowedReleases(userData, Date.UTC(2028, 0, 1)), []);
-  // The bell: a song added two days ago is new, one added in June is not, one without a date is left out.
+  // The bell: the song added two days ago is new.
   const { buildNotificationItems } = await import("../src/utils/accountNotifications.mjs");
   const bell = buildNotificationItems({ authenticated: true, releases, followedCount: 3, now }).items.filter((item) => item.type === "release");
-  assert.deepEqual(bell.map((item) => [item.id, item.unread, item.createdAt]), [
-    ["release:bbbbbbbbbb1", true, "2026-12-10T08:00:00.000Z"], ["release:aaaaaaaaaa1", false, "2026-06-01T00:00:00.000Z"],
-  ]);
+  assert.deepEqual(bell.map((item) => [item.id, item.unread, item.createdAt]), [["release:bbbbbbbbbb1", true, "2026-12-10T08:00:00.000Z"]]);
   assert.deepEqual(youtubeCalls, []);
 });
 
