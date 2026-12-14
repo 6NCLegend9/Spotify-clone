@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { BAR_CHOICES, TRANSITION_STYLES } from "../utils/transitions.mjs";
+import { MAX_SAVED_TRANSITIONS, VIDEO_ID } from "../utils/transitionStore.mjs";
 
 const fileSchema = new mongoose.Schema(
     {
@@ -116,6 +118,19 @@ const fileSchema = new mongoose.Schema(
             default: []
         },
         snoozedUntil: { type: Map, of: Date, default: {} },
+        // Song-to-song transitions the user saved in the editor; oldest dropped past the cap.
+        transitions: {
+            type: [{
+                _id: false,
+                from: { type: String, required: true, match: VIDEO_ID },
+                to: { type: String, required: true, match: VIDEO_ID },
+                style: { type: String, required: true, enum: TRANSITION_STYLES },
+                bars: { type: Number, required: true, enum: BAR_CHOICES },
+                updatedAt: { type: Date, default: Date.now },
+            }],
+            default: [],
+            validate: (values) => values.length <= MAX_SAVED_TRANSITIONS,
+        },
         explicitContent: {
             type: Boolean,
             default: false

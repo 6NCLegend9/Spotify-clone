@@ -8,6 +8,7 @@ import { PlayerIconButton } from "./PlayerDock";
 import ArtistNameLink from "@/components/ArtistNameLink";
 import ContextMenuTarget from "@/components/ContextMenuTarget";
 import TrackQueueMenu from "@/components/TrackQueueMenu";
+import { TransitionButton } from "./TransitionEditor";
 
 type DragState = { pointerId: number; index: number };
 type Point = { x: number; y: number };
@@ -236,6 +237,7 @@ export default function QueueEditor(props: Pick<PlayerDockProps, "queue" | "trac
         >
           {showBefore && <span aria-hidden="true" className="pointer-events-none absolute -top-[5px] left-0 right-0 z-10 h-0.5 rounded-full bg-[var(--accent)] shadow-[0_0_10px_var(--accent)]" />}
           {showAfter && <span aria-hidden="true" className="pointer-events-none absolute -bottom-[5px] left-0 right-0 z-10 h-0.5 rounded-full bg-[var(--accent)] shadow-[0_0_10px_var(--accent)]" />}
+          {index >= boundary && <TransitionButton from={index === boundary ? props.track : props.queue[index - 1]} to={track} />}
           <div className="flex min-w-0 items-center gap-1">
             {movable ? <button
               type="button"
