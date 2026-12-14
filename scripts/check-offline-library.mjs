@@ -62,7 +62,6 @@ test("the worker uses the shared rules, keeps its old rules and clears the libra
   assert.match(worker, /statuses: \[200\]/, "a 401 or error body is never cached as library data");
   assert.match(worker, /LIBRARY_PAGES\.map/, "page shells are warmed on activate");
   const storage = readFileSync(new URL("../src/utils/accountStorage.mjs", import.meta.url), "utf8");
-  assert.match(storage, /caches\?\.delete\(LIBRARY_API_CACHE\)/);
-  assert.equal(LIBRARY_API_CACHE, "library-api");
+  assert.ok(storage.includes(`caches?.delete("${LIBRARY_API_CACHE}")`), "sign-out clears the same cache the worker fills");
   assert.match(OFFLINE_BANNER, /^You’re offline\./);
 });
