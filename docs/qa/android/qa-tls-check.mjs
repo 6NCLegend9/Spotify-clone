@@ -3,8 +3,8 @@
 // Run: node docs/qa/android/qa-tls-check.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { X509Certificate } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createPrivateKey, X509Certificate } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,16 +16,21 @@ assert.ok(!tracked.includes('android/app/src/websiteQaRelease/res/raw/website_qa
 for (const file of tracked.filter((f) => /\.crt$/.test(f))) assert.fail(`committed certificate: ${file}`);
 
 execFileSync(process.execPath, [join(here, 'make-qa-tls.mjs')], { stdio: 'ignore' });
-const certPath = join(here, 'tls', 'local', 'website-qa.crt');
+const local = join(here, 'tls', 'local');
+const raw = join(local, 'res', 'raw');
+assert.deepEqual(readdirSync(join(local, 'res')), ['raw']);
+assert.deepEqual(readdirSync(raw), ['website_qa_cert.crt'], 'only the public QA certificate is a resource');
+const certPath = join(raw, 'website_qa_cert.crt');
 const cert = new X509Certificate(readFileSync(certPath));
 assert.ok(cert.checkIP('127.0.0.1'), 'certificate is for loopback');
-assert.ok(cert.subject.includes('CN=127.0.0.1') && existsSync(join(here, 'tls', 'local', 'website-qa.key')));
+assert.ok(cert.subject.includes('CN=127.0.0.1'));
+assert.ok(cert.checkPrivateKey(createPrivateKey(readFileSync(join(local, 'website-qa.key')))), 'QA server key matches the Android certificate');
 assert.ok(Date.parse(cert.validTo) - Date.now() < 31 * 86400e3, 'disposable: valid at most 30 days');
 
 const gradle = readFileSync(join(root, 'android/app/build.gradle'), 'utf8');
-assert.ok(gradle.includes("tls/local/website-qa.crt") && gradle.includes("sourceSets.websiteQaRelease.res.srcDir"), 'QA build copies the fresh certificate');
+assert.ok(gradle.includes("sourceSets.websiteQaRelease.res.srcDir(rootProject.file('../docs/qa/android/tls/local/res'))"), 'QA reads the prepared resource directory');
 const ignore = readFileSync(join(here, '.gitignore'), 'utf8');
 assert.ok(/^tls\/local\/$/m.test(ignore), 'the generated pair is git-ignored');
 const server = readFileSync(join(here, 'serve-website-qa-update.mjs'), 'utf8');
-assert.ok(server.includes("'tls', 'local'") && !server.includes("'tls', 'website-qa.key'"), 'server reads only the disposable pair');
+assert.ok(server.includes("'tls', 'local'") && server.includes("join(directory, 'res', 'raw', 'website_qa_cert.crt')"), 'server uses the same disposable certificate');
 console.log('PASS: QA TLS key is disposable, loopback-only and never committed');

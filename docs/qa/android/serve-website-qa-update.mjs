@@ -17,7 +17,7 @@ if (inspect.status !== 0 || !/^package: name='app\.haykasa\.android' versionCode
 // Disposable pair from make-qa-tls.mjs; never a committed key.
 const directory = join(dirname(fileURLToPath(import.meta.url)), 'tls', 'local');
 const key = await readFile(join(directory, 'website-qa.key')).catch(() => { throw new Error('Run node docs/qa/android/make-qa-tls.mjs first'); });
-const cert = await readFile(join(directory, 'website-qa.crt'));
+const cert = await readFile(join(directory, 'res', 'raw', 'website_qa_cert.crt'));
 const manifest = JSON.stringify({ available: true, sizeBytes: apk.length,
   sha256: createHash('sha256').update(apk).digest('hex') });
 createServer({ key, cert }, (request, response) => {
