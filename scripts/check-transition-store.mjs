@@ -193,3 +193,14 @@ test("a late failure does not undo a newer change or reach another account", asy
   await assert.rejects(lost);
   assert.deepEqual(getState().transitions.byPair, {}, "the old account's pair stays out of the new account");
 });
+
+test("the editor is a dialog, hidden for signed-out users, reachable from both queue views", () => {
+  const editor = read("src/components/MusicPlayer/TransitionEditor.jsx");
+  assert.match(editor, /<BottomSheet open=\{open\} onClose=\{onClose\} titleId=\{titleId\}/, "BottomSheet gives role=dialog, focus trap and Escape");
+  assert.match(editor, /if \(!loaded\) return null;/, "no button until a signed-in account's transitions have loaded");
+  assert.match(editor, /canOverlapPlayback\(\{ \.\.\.pointer, dataSaver \}\)/, "phones are told the songs will not overlap");
+  for (const style of transitions.TRANSITION_STYLES) assert.ok(editor.includes(`${style}:`), `copy for ${style}`);
+  assert.match(read("src/components/MusicPlayer/MediaPresentation.tsx"), /<TransitionButton from=\{props\.track\} to=\{upcoming\[0\]\} \/>/);
+  assert.match(read("src/components/MusicPlayer/QueueEditor.tsx"), /\{index >= boundary && <TransitionButton from=\{index === boundary \? props\.track : props\.queue\[index - 1\]\} to=\{track\} \/>\}/);
+  assert.match(read("src/components/SettingsSync.jsx"), /dispatch\(syncTransitions\(owner, controller\.signal\)\)/);
+});

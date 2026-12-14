@@ -14,6 +14,7 @@ import { PlayerIconButton, Transport } from "./PlayerDock";
 import SleepTimerButton from "./SleepTimerButton";
 import RemoteButton from "./RemoteButton";
 import PlayerTimeline from "./PlayerTimeline";
+import { TransitionButton } from "./TransitionEditor";
 import styles from "./mediaPresentation.module.css";
 import { resolveInitialMediaVideoMode, resolveMediaVideoModeAfterCapabilityChange, shouldExposeLiveVideoViewport, shouldRenderMobileVideoPoster } from "./mediaPresentationState.mjs";
 import { setFullScreen } from "@/redux/features/playerSlice";
@@ -597,6 +598,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
             </Link>)}
           </section>}
           <section className={styles.queue} aria-label="Next in queue"><header><h3>{mobile ? "Up next" : "Next in queue"}</h3><button type="button" onClick={openQueue}>Show all</button></header>
+            {upcoming.length > 0 && <TransitionButton from={props.track} to={upcoming[0]} />}
             {upcoming.length ? upcoming.map((track, index) => <div key={track.queueEntryId || `${track.id}-${index}`} className={styles.queueRow}>
               <button type="button" disabled={props.disabled} onClick={() => props.onSelect(track)} className={styles.queueArt} aria-label={`Play ${track.title}`}>
                 <img src={track.thumbnail || "/icon-192x192.png"} alt="" width={44} height={44} />
