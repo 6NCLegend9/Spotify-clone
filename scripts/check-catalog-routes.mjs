@@ -5,6 +5,7 @@ import { beforeEach, test } from "node:test";
 import ts from "typescript";
 import * as shape from "../src/utils/catalogShape.mjs";
 import * as radioSeed from "../src/utils/radioSeed.mjs";
+import * as transitions from "../src/utils/transitions.mjs";
 import * as searchOptions from "../src/utils/searchOptions.mjs";
 import * as searchPurpose from "../src/utils/youtubeSearchPurpose.mjs";
 import * as officialMusicSearch from "../src/utils/officialMusicSearch.mjs";
@@ -84,6 +85,7 @@ test("catalog reads: oEmbed fallback, artist pictures and list search", async (t
       return { limit: (count) => ({ lean: async () => { seen.limit = count; return lists; } }) };
     } } },
     "@/utils/radioSeed.mjs": radioSeed,
+    "@/utils/transitions.mjs": transitions,
     "@/utils/text": text,
     "@/utils/catalogShape.mjs": shape,
   });
@@ -184,6 +186,7 @@ const common = {
   "@/utils/youtubeApi": youtubeApi,
   "@/utils/text": text,
   "@/utils/radioSeed.mjs": radioSeed,
+    "@/utils/transitions.mjs": transitions,
   "@/utils/officialMusicSearch.mjs": officialMusicSearch,
   "@/utils/rateLimit": { getClientKey: () => "qa", isRateLimited: async () => (limited ? { limited: true, retryAfter: 30 } : { limited: false }) },
   "@/utils/apiResponse": {
@@ -385,6 +388,7 @@ test("list search shows the exact genre list before longer titles that contain i
     "@/models/CatalogArtist": { __esModule: true, default: {} },
     "@/models/CatalogList": { __esModule: true, default: { find: () => ({ limit: () => ({ lean: async () => lists.map((list) => ({ ...list })) }) }) } },
     "@/utils/radioSeed.mjs": radioSeed,
+    "@/utils/transitions.mjs": transitions,
     "@/utils/text": text,
     "@/utils/catalogShape.mjs": shape,
   });
