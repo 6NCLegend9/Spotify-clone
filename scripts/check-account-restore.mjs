@@ -61,13 +61,23 @@ test("playlists drop ids, owners and collaborators and keep their content", () =
   ]));
   assert.equal(plan.playlists.length, 2);
   const [first, second] = plan.playlists;
-  assert.deepEqual(Object.keys(first).sort(), ["category", "coverImage", "description", "folder", "name", "pinned", "smartShuffle", "songAddedAt", "songs", "subgenre", "visibility"]);
+  assert.deepEqual(Object.keys(first).sort(), ["category", "coverImage", "description", "folder", "mix", "name", "pinned", "smartShuffle", "songAddedAt", "songs", "subgenre", "visibility"]);
   assert.equal(first.name, "Road trip");
   assert.deepEqual(first.songs, ["dQw4w9WgXcQ", "dQw4w9WgXcQ"]);
   assert.equal(first.category, "Hip-Hop");
   assert.equal(first.coverImage, "");
   assert.equal(first.pinned, false);
+  assert.deepEqual(first.mix, { style: "off", bars: 2 }, "a playlist without a mix restores with Mix off");
   assert.equal(second.name.length, 80);
+});
+
+test("a playlist's mix survives export and import; a bad one restores as off", () => {
+  const plan = planAccountRestore(exportFile({}, [
+    { name: "Mixed", songs: [], mix: { style: "rise", bars: 4, extra: 1 } },
+    { name: "Broken", songs: [], mix: { style: "loud", bars: 3 } },
+  ]));
+  assert.deepEqual(plan.playlists[0].mix, { style: "rise", bars: 4 });
+  assert.deepEqual(plan.playlists[1].mix, { style: "off", bars: 2 });
 });
 
 test("liked playlists accept only object ids; account fields are ignored", () => {

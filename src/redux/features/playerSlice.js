@@ -1,6 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { decodeTrackFields } from '../../utils/text.js';
 import { normalizePlaybackSnapshot } from '../../utils/playbackSnapshot.mjs';
+import { parsePlaylistMix } from '../../utils/transitions.mjs';
 import {
   editUpcomingQueue,
   queueOccurrenceMatches,
@@ -57,7 +58,9 @@ function normalizeContext(value) {
   const id = typeof value.id === 'string' ? value.id.slice(0, 160) : '';
   const name = typeof value.name === 'string' ? value.name.slice(0, 160) : '';
   if (!type && !id && !name) return null;
-  return { type: type || 'unknown', ...(id ? { id } : {}), ...(name ? { name } : {}) };
+  // A playlist's mix rides with its context, so the player knows how its songs should change over.
+  const mix = parsePlaylistMix(value.mix);
+  return { type: type || 'unknown', ...(id ? { id } : {}), ...(name ? { name } : {}), ...(mix ? { mix } : {}) };
 }
 
 function decodePlayableYoutubeTrack(rawTrack) {
@@ -263,6 +266,14 @@ const playerSlice = createSlice({
 
     setLocalHold: (state, action) => {
       state.localHold = action.payload === true;
+    },
+
+    // The owner changed a playlist's mix while its queue plays: the next song change uses it.
+    setPlaybackContextMix: (state, action) => {
+      const context = state.playbackContext;
+      const mix = parsePlaylistMix(action.payload?.mix);
+      if (!context || context.type !== 'playlist' || context.id !== action.payload?.id || !mix) return;
+      context.mix = mix;
     },
 
     setPlaybackPosition: (state, action) => {
@@ -715,6 +726,7 @@ export const {
   prevSong,
   playPause,
   setLocalHold,
+  setPlaybackContextMix,
   setYoutubeVideo,
   replaceCurrentYoutubeTrack,
   playPreviousFromHistory,

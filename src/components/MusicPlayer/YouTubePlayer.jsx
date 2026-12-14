@@ -78,7 +78,7 @@ import { publishMediaMetadata, publishMediaPlaybackState } from "@/utils/mediaSe
 import { shouldHoldPlaybackWakeLock } from "@/utils/wakeLockPolicy.mjs";
 import { hiddenYoutubeViewportStyle, HIDDEN_YOUTUBE_VIEWPORT } from "@/utils/youtubePresentationPolicy.mjs";
 import { canOverlapPlayback, effectiveCrossfadeSeconds } from "@/utils/crossfade.mjs";
-import { resolveTransition, transitionKey } from "@/utils/transitions.mjs";
+import { activeTransition, resolveTransition, transitionKey } from "@/utils/transitions.mjs";
 import { sleepTimerState, takeEndOfTrackSleepTimer } from "@/utils/sleepTimer.mjs";
 import { createDeckCrossfade } from "./deckCrossfade";
 const ClockedCaptionKaraoke = dynamic(() => import("./ClockedCaptionKaraoke"), { ssr: false });
@@ -534,10 +534,9 @@ function YouTubePlayer() {
     const state = store.getState();
     // Per-pair overrides ({ style, bars }) come from a slice that may not be installed.
     const pair = state.transitions?.byPair?.[transitionKey(current.id, next.id)];
+    const context = state.player.playbackContext;
     return resolveTransition({
-      style: pair?.style ?? state.settings?.transitionStyle,
-      bars: pair?.bars,
-      override: Boolean(pair), // plays even when the global crossfade is off
+      ...activeTransition({ pair, playlistMix: context?.type === "playlist" ? context.mix : null, settings: state.settings }),
       from: current, // tracks may carry optional bpm and Camelot key
       to: next,
       fallbackSeconds: crossfadeSeconds,

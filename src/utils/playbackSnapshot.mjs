@@ -1,5 +1,6 @@
 import { canWriteAccountCache } from "./accountStorage.mjs";
 import { normalizeArtistCredits } from "./artistNavigation.mjs";
+import { parsePlaylistMix } from "./transitions.mjs";
 
 const PREFIX = "heykasa:playback:v1:";
 const CURRENT_VERSION = 3;
@@ -18,7 +19,8 @@ function normalizeContext(value) {
   const id = optionalText(value.id, 160);
   const name = optionalText(value.name, 160);
   if (!type && !id && !name) return null;
-  return { type: type || "unknown", ...(id ? { id } : {}), ...(name ? { name } : {}) };
+  const mix = parsePlaylistMix(value.mix);
+  return { type: type || "unknown", ...(id ? { id } : {}), ...(name ? { name } : {}), ...(mix ? { mix } : {}) };
 }
 
 function normalizeTrack(track, fallbackEntryId) {

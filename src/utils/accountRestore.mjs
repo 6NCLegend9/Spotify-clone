@@ -3,6 +3,7 @@ import { displayName } from "./inputText.mjs";
 import { allowlistedMediaUrl } from "./mediaUrl.mjs";
 import { normalizePlaylistCategory } from "./playlistThemes.js";
 import { MAX_SAVED_TRANSITIONS, parseTransition } from "./transitionStore.mjs";
+import { DEFAULT_MIX, parsePlaylistMix } from "./transitions.mjs";
 import { validatedSettings } from "./userSettingsValidation.mjs";
 
 // Turns a HeyKasa export file into data that is safe to merge into the
@@ -128,6 +129,7 @@ export function planAccountRestore(file) {
       pinned: playlist.pinned === true,
       folder: displayName(playlist.folder, 40, { truncate: true }) || "",
       smartShuffle: playlist.smartShuffle === true,
+      mix: parsePlaylistMix(playlist.mix) || { ...DEFAULT_MIX },
       coverImage: typeof playlist.coverImage === "string" && COVER_DATA_URL.test(playlist.coverImage) ? playlist.coverImage : "",
     }];
   });
