@@ -383,12 +383,15 @@ export default function AppShell({ children }) {
             role: "status",
             "aria-live": "polite",
           },
+          // Phone notice: paper capsule, deep bold text.
           style: {
-            background: "rgba(12,28,56, 0.86)",
-            color: "#fff",
-            border: "1px solid rgba(14,115,133, 0.18)",
-            backdropFilter: "blur(18px)",
-            boxShadow: "0 16px 48px rgba(7,19,40, 0.45)",
+            background: "#F2EEE6",
+            color: "#040A18",
+            border: 0,
+            borderRadius: 999,
+            padding: "12px 18px",
+            fontWeight: 700,
+            boxShadow: "0 16px 48px rgba(4,10,24, 0.45)",
           },
         }}
       />

@@ -597,7 +597,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
               <span><strong>{artist.name}</strong><small>Visit artist</small></span>
             </Link>)}
           </section>}
-          <section className={styles.queue} aria-label="Next in queue"><header><h3>{mobile ? "Up next" : "Next in queue"}</h3><button type="button" onClick={openQueue}>Show all</button></header>
+          <section className={styles.queue} aria-label="Next in queue"><header><h3>Up next</h3><button type="button" onClick={openQueue}>Show all</button></header>
             {upcoming.length > 0 && <TransitionButton from={props.track} to={upcoming[0]} />}
             {upcoming.length ? upcoming.map((track, index) => <div key={track.queueEntryId || `${track.id}-${index}`} className={styles.queueRow}>
               <button type="button" disabled={props.disabled} onClick={() => props.onSelect(track)} className={styles.queueArt} aria-label={`Play ${track.title}`}>
@@ -607,7 +607,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
                 <button type="button" disabled={props.disabled} onClick={() => props.onSelect(track)} className={styles.queueTitle}>{track.title}</button>
                 <ArtistNameLink track={track} onNavigate={dismiss} className={styles.queueArtist} />
               </div>
-            </div>) : <p className={styles.empty}>Your queue is empty.</p>}
+            </div>) : <p className={styles.empty}>Your queue is empty. Use a song’s menu to add it.</p>}
           </section>
           {mobile && props.track.channel && <section className={styles.detailCard} aria-label="Explore artist">
             <div><h3>Explore {props.track.channel}</h3><Music2 size={20} /></div>

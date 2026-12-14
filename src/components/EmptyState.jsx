@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { Music } from "lucide-react";
 
+/* The phones' NoMusic view: a lagoon symbol, a print title and one primary action. */
 export default function EmptyState({
   eyebrow,
+  icon = <Music size={31} aria-hidden="true" />,
   title,
   message,
   actionLabel,
@@ -11,10 +14,11 @@ export default function EmptyState({
   secondaryLabel = "Back to Home",
 }) {
   return (
-    <div className="glass-panel rounded-2xl px-5 py-10 text-center text-white sm:px-8">
-      {eyebrow ? <p className="eyebrow mb-3">{eyebrow}</p> : null}
-      <h2 className="text-xl font-bold sm:text-2xl">{title}</h2>
-      {message ? <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#9aa8b5]">{message}</p> : null}
+    <div className="glass-panel no-music rounded-2xl px-5 py-10 text-center text-white sm:px-8">
+      {eyebrow ? <p className="sr-only">{eyebrow}</p> : null}
+      {icon ? <span className="no-music-icon" aria-hidden="true">{icon}</span> : null}
+      <h2 className="no-music-title">{title}</h2>
+      {message ? <p className="mx-auto mt-2 max-w-lg text-[15px] leading-6 text-[var(--muted)]">{message}</p> : null}
       {(onAction || href || secondaryHref) ? (
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {onAction ? (

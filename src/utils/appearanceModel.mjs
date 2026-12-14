@@ -1,4 +1,4 @@
-export const DEFAULT_APPEARANCE_ACCENT = "#0E7385";
+export const DEFAULT_APPEARANCE_ACCENT = "#3CC8D8";
 
 export function foregroundForAccent(hex) {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ""));

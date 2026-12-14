@@ -414,9 +414,7 @@ function AccountLibraryView({ session, scope }) {
     <main className="page page-library text-white">
       <header className="page-hero">
         <div>
-          <p className="eyebrow">Your collection</p>
-          <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Your Library</h1>
-          <p className="mt-2 text-sm text-[#9aa8b5]">Saved music and playlists, organized your way.</p>
+          <h1 className="text-3xl font-bold sm:text-4xl">Your Library</h1>
         </div>
         {status === "authenticated" && (
           <button type="button" onClick={() => setShowCreate(true)} className="btn-primary h-10 px-4 text-sm">
@@ -445,7 +443,7 @@ function AccountLibraryView({ session, scope }) {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex min-h-11 items-center gap-2 rounded bg-[var(--navy-raised)] px-3 text-[var(--muted)]"><FiSearch size="1em" aria-hidden="true" /><span className="sr-only">Search your library</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search your library" className="w-40 min-w-0 bg-transparent text-sm text-white outline-none" /></label>
+              <label className="flex min-h-11 items-center gap-2 rounded bg-[var(--navy-raised)] px-3 text-[var(--muted)]"><FiSearch size="1em" aria-hidden="true" /><span className="sr-only">Find in your library</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find in your library" className="w-40 min-w-0 bg-transparent text-sm text-white outline-none" /></label>
               <label className="relative flex items-center">
                 <span className="sr-only">Filter by playlist type</span>
                 <select

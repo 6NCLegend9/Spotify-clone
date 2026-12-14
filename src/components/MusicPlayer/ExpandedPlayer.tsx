@@ -52,7 +52,7 @@ export default function ExpandedPlayer(props: PlayerDockProps & { onClose: () =>
         onPointerDown={(event) => event.stopPropagation()}
       >
         <header className="flex shrink-0 items-center justify-between border-b border-[var(--hairline-cyan)] px-4 py-2">
-          <h2 className="text-base font-semibold">Queue</h2>
+          <h2 className="font-[var(--font-righteous)] text-[23px] font-bold">Up next</h2>
           <PlayerIconButton
             label="Close queue"
             onClick={(event) => {

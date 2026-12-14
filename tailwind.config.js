@@ -16,7 +16,7 @@ module.exports = {
     },
     extend: {
       colors: {
-        accent: "#0E7385",
+        accent: "#3CC8D8",
         "brand-deep": "#3CC8D8",
         secondary: "#0e8c7f",
         muted: "#A9B8CC",

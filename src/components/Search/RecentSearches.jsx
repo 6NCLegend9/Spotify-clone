@@ -51,11 +51,12 @@ function AccountRecentSearches() {
     finally { if (!controller.signal.aborted) setRemoving(""); }
   };
   if (!queries.length && !error) return null;
+  // Capsule row, as on the phones. Each capsule keeps its own remove control.
   return <section aria-label="Recent searches">
     <header className={styles.sectionHead}><h2>Recent searches</h2></header>
     {error && <UserMessage compact title="Recent searches unavailable" message="Your recent search change couldn’t be loaded or saved. Please try again." onRetry={() => setRetry(value => value + 1)} />}
     <div className={styles.recentGrid}>{queries.map(query => <article key={query} className={styles.recentCard}>
-      <Link href={`/search/${encodeURIComponent(query)}`}><span className={styles.recentIcon} aria-hidden="true"><FiClock size="1em" /></span><strong title={query}>{query}</strong><small>Recent search</small></Link>
+      <Link href={`/search/${encodeURIComponent(query)}`}><span className={styles.recentIcon} aria-hidden="true"><FiClock size="1em" /></span><strong title={query}>{query}</strong><small className="sr-only">Recent search</small></Link>
       <button type="button" aria-label={`Remove recent search ${query}`} disabled={Boolean(removing)} onClick={() => void remove(query)}><FiX size="1em" aria-hidden="true" /></button>
     </article>)}</div>
   </section>;
