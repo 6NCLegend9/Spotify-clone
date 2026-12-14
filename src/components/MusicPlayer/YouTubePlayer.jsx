@@ -1822,7 +1822,11 @@ function YouTubePlayer() {
       destroyDeck("B");
       activeDeckRef.current = "A";
       setActiveDeck("A");
-      userPausedRef.current = true;
+      // A reload restores paused. A Remote transfer sets restorePosition too and may ask to play
+      // (store.isPlaying); onDeckReady then resumes, and a blocked autoplay ends as the usual autoplay error.
+      const resume = store.getState().player.isPlaying === true;
+      userPausedRef.current = !resume;
+      if (resume) { markExpectPlaying(); resetActiveRecovery(video); }
       syncPlaybackClock(restorePosition, 0);
       setPlayerError(null);
       mountDeck("A", video.id, {

@@ -9,7 +9,7 @@ import { useNav } from "@/components/Layout/AppShell";
 import type { PlayerDockProps } from "./player.types";
 import PlayerTimeline from "./PlayerTimeline";
 import SleepTimerButton, { SleepTimerWatcher } from "./SleepTimerButton";
-import RemoteButton, { RemoteWatcher } from "./RemoteButton";
+import RemoteButton, { RemoteClock } from "./RemoteButton";
 import MediaPresentation from "./MediaPresentation";
 import type { MediaPresentationHandle } from "./MediaPresentation";
 import styles from "./playerDock.module.css";
@@ -95,7 +95,7 @@ export default function PlayerDock(props: PlayerDockProps) {
       </div>
     </div>
     <SleepTimerWatcher playing={props.playing} onPause={props.onPlayPause} />
-    <RemoteWatcher playing={props.playing} track={props.track} onPlayPause={props.onPlayPause} onNext={props.onNext} onPrevious={props.onPrevious} />
+    <RemoteClock id={props.track.id} position={props.position} duration={props.duration} />
     <MediaPresentation ref={presentationRef} {...props} onQueue={openQueue} />
     {queueOpen && <ExpandedPlayer {...props} onClose={closeQueue} />}
   </>;

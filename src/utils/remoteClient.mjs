@@ -38,7 +38,7 @@ async function send(event, payload) {
   return current === connection && (await current.raw.send({ type: "broadcast", event, payload: envelope })) === "ok";
 }
 
-// Connects this tab; `onCommand(action)` runs when another device controls this one.
+// Connects this tab; `onCommand(command)` runs with the verified command when another device controls this one.
 export async function connectRemote(onCommand) {
   if (!isSupabaseConfigured()) return () => {};
   const attempt = {};
@@ -56,7 +56,7 @@ export async function connectRemote(onCommand) {
     notify();
   }).on("broadcast", { event: "command" }, async ({ payload }) => {
     const data = await verify(payload, "command");
-    if (connection === attempt && data?.payload?.target === selfDeviceId()) onCommand(data.payload.action);
+    if (connection === attempt && data?.payload?.target === selfDeviceId()) onCommand(data.payload);
   }).subscribe((state) => { attempt.ready = state === "SUBSCRIBED"; if (attempt.ready) attempt.onReady?.(); });
   // Drop devices that went quiet.
   const sweep = setInterval(() => { if (snapshot.length !== liveDevices(devices, selfDeviceId()).length) notify(); }, 15_000);
@@ -69,11 +69,17 @@ export async function connectRemote(onCommand) {
 
 export function whenRemoteReady(callback) { if (connection) connection.onReady = callback; }
 
-export function publishPresence({ playing, track }) {
-  return send("presence", { deviceId: selfDeviceId(), name: deviceName(navigator.userAgent), playing: Boolean(playing),
-    track: track ? { title: track.title, channel: track.channel || track.artist || "", thumbnail: track.thumbnail || "" } : null }).catch(() => false);
+export function publishPresence({ playing, track, position = 0, duration = 0 }) {
+  return send("presence", { deviceId: selfDeviceId(), name: deviceName(navigator.userAgent), playing: Boolean(playing), position, duration,
+    track: track ? { id: track.id, title: track.title, channel: track.channel || track.artist || "", thumbnail: track.thumbnail || "" } : null }).catch(() => false);
 }
 
-export function sendRemoteCommand(target, action) {
-  return send("command", { deviceId: selfDeviceId(), target, action }).catch(() => false);
+// `state` only for "transfer": { queue, index, position, playing }.
+export function sendRemoteCommand(target, action, state) {
+  return send("command", { deviceId: selfDeviceId(), target, action, ...(state ? { state } : {}) }).catch(() => false);
 }
+
+// The player dock's live clock, so a handover starts where this device is now.
+let clock = null;
+export function setRemoteClock(value) { clock = value; }
+export function remoteClock() { return clock; }

@@ -41,6 +41,12 @@ const JamController = dynamic(
   { ssr: false },
 );
 
+// Remote (your other devices) runs on every page, with or without a song, so any device can take over playback.
+const RemoteWatcher = dynamic(
+  () => import("@/components/MusicPlayer/RemoteButton").then((module) => module.RemoteWatcher),
+  { ssr: false },
+);
+
 function AppearanceScene() {
   const resolvedAccent = useSelector(selectResolvedAccent);
   const accentForeground = useSelector(selectAccentForeground);
@@ -352,6 +358,7 @@ export default function AppShell({ children }) {
           >
             {hasTrack ? <MusicPlayer /> : <EmptyPlayerDock tracks={previewTracks} />}
           </ErrorBoundary>
+          <RemoteWatcher />
         </div>
         <MobileTabBar hidden={fullScreen} menuOpen={navModal} />
         <CreateHub />

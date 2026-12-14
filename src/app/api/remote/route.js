@@ -33,7 +33,8 @@ export async function POST(request) {
     if (!user) return apiError("UNAUTHORIZED");
     const limited = await isRateLimited(`remote:${user._id}`, { windowMs: 60_000, max: 120 });
     if (limited.limited) return apiError("RATE_LIMITED", { retryAfter: limited.retryAfter });
-    const body = await readRequestJson(request);
+    // A transfer of 100 songs is under 2 KB; nothing a device sends needs more.
+    const body = await readRequestJson(request, { maxBytes: 8_192 });
     const payload = body.event === "presence" ? remotePresence(body.payload) : body.event === "command" ? remoteCommand(body.payload) : null;
     if (!payload) return apiError("VALIDATION_ERROR", { message: "That remote message isn't valid." });
     const userId = String(user._id);

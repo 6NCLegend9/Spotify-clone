@@ -508,6 +508,10 @@ const playerSlice = createSlice({
       let rawTrack = decodePlayableYoutubeTrack(action.payload?.track);
       if (!rawTrack?.id) return;
       if (queueMode === 'radio') rawTrack = trackScopedRadioSeed(rawTrack);
+      // Remote transfer: start once at startAt seconds and keep the sender's play/pause state.
+      // YouTubePlayer loads the song there through its restorePosition path.
+      const startAt = Number.isFinite(action.payload?.startAt) && action.payload.startAt >= 0
+        ? Math.min(86400, action.payload.startAt) : null;
 
       // Search/home radio callers pass only the selected track. Keeping the
       // reducer's queue contract intact is important for explicit contexts and
@@ -557,9 +561,9 @@ const playerSlice = createSlice({
       state.currentSongs = [];
       state.currentIndex = Math.max(0, queue.findIndex((item) => sameOccurrence(item, track)));
       state.isActive = false;
-      state.isPlaying = true;
-      state.position = 0;
-      state.restorePosition = null;
+      state.isPlaying = action.payload?.playing !== false;
+      state.position = startAt || 0;
+      state.restorePosition = startAt;
       state.history = [];
       syncUserQueue(state);
       },

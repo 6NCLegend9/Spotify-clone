@@ -119,14 +119,20 @@ test("account deletion removes song requests in the same transaction, as the pri
   assert.match(privacy, /searches, song requests, preferences/, "the deletion section lists song requests");
 });
 
-const { REMOTE_STALE_MS, deviceName, liveDevices, remoteCommand, remotePresence } = await import("../src/utils/remote.mjs");
+const {
+  REMOTE_MAX_QUEUE, REMOTE_STALE_MS, deviceName, liveDevices, playbackTransfer, receivedQueue, remoteCommand, remotePosition, remotePresence,
+} = await import("../src/utils/remote.mjs");
 
 test("Remote only passes clean, small messages", () => {
   const device = "11111111-2222-3333-4444-555555555555";
   assert.deepEqual(remotePresence({ deviceId: device, name: " Kitchen ", playing: true, track: { title: "Song", channel: "Nova", thumbnail: "https://evil.example/x.png", extra: 1 }, email: "x" }),
-    { deviceId: device, name: "Kitchen", playing: true, track: { title: "Song", channel: "Nova", thumbnail: "" } });
+    { deviceId: device, name: "Kitchen", playing: true, track: { id: "", title: "Song", channel: "Nova", thumbnail: "" }, position: 0, duration: 0 });
   assert.equal(remotePresence({ deviceId: "bad id!" }), null);
   assert.equal(remotePresence({ deviceId: device, track: { title: "" } }).track, null);
+  const timed = remotePresence({ deviceId: device, track: { id: "dQw4w9WgXcQ", title: "Song" }, position: 61.7, duration: 1e9 });
+  assert.deepEqual([timed.track.id, timed.position, timed.duration], ["dQw4w9WgXcQ", 62, 86_400], "whole seconds, at most a day");
+  const odd = remotePresence({ deviceId: device, track: { id: "<script>xx", title: "Song" }, position: -5, duration: "200" });
+  assert.deepEqual([odd.track.id, odd.position, odd.duration], ["", 0, 0]);
   assert.deepEqual(remoteCommand({ deviceId: device, target: "abcdefgh-1234", action: "next", url: "x" }), { deviceId: device, target: "abcdefgh-1234", action: "next" });
   for (const bad of [{ deviceId: device, target: device, action: "play" }, { deviceId: device, target: "abcdefgh-1234", action: "seek" }, { target: "abcdefgh-1234", action: "play" }]) {
     assert.equal(remoteCommand(bad), null, JSON.stringify(bad));
@@ -137,6 +143,82 @@ test("Remote only passes clean, small messages", () => {
   assert.equal(deviceName("Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile HayKasaAndroid/1.2.0"), "Android app");
   assert.equal(deviceName("Mozilla/5.0 (Windows NT 10.0) HayKasa/1.1.0 Chrome/138 Electron/44.12.1"), "Windows app");
   assert.equal(deviceName("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605"), "Browser on Mac");
+});
+
+test("Remote transfer and pull pass only clean, small messages", () => {
+  const me = "11111111-2222-3333-4444-555555555555", other = "abcdefgh-1234";
+  const ids = ["dQw4w9WgXcQ", "aaaaaaaaaaa", "b_b-b_b-b_b"];
+  const transfer = (state) => remoteCommand({ deviceId: me, target: other, action: "transfer", state });
+  assert.deepEqual(transfer({ queue: ids, index: 1, position: 42.5, playing: true, title: "x", url: "https://evil.example" }),
+    { deviceId: me, target: other, action: "transfer", state: { queue: ids, index: 1, position: 42.5, playing: true } });
+  assert.deepEqual(transfer({ queue: [ids[0]], index: 0, position: 0, playing: false }).state, { queue: [ids[0]], index: 0, position: 0, playing: false });
+  assert.equal(transfer({ queue: Array(REMOTE_MAX_QUEUE).fill(ids[0]), index: REMOTE_MAX_QUEUE - 1, position: 86_400, playing: true }).state.index, REMOTE_MAX_QUEUE - 1);
+  assert.deepEqual(remoteCommand({ deviceId: me, target: other, action: "pull", state: { queue: ids } }), { deviceId: me, target: other, action: "pull" }, "a pull carries nothing else");
+  const ok = { queue: ids, index: 0, position: 0, playing: true };
+  const bad = {
+    "no state": undefined,
+    "oversize queue": { ...ok, queue: Array(REMOTE_MAX_QUEUE + 1).fill(ids[0]) },
+    "empty queue": { ...ok, queue: [] },
+    "queue is not a list": { ...ok, queue: ids[0] },
+    "short id": { ...ok, queue: [ids[0], "short"] },
+    "id with a slash": { ...ok, queue: ["aaaaaaaaaa/"] },
+    "track object instead of id": { ...ok, queue: [{ id: ids[0] }] },
+    "index past the end": { ...ok, index: 3 },
+    "negative index": { ...ok, index: -1 },
+    "fractional index": { ...ok, index: 0.5 },
+    "index as text": { ...ok, index: "0" },
+    "negative position": { ...ok, position: -1 },
+    "huge position": { ...ok, position: 86_401 },
+    "position as text": { ...ok, position: "10" },
+    "position not a number": { ...ok, position: NaN },
+    "playing as text": { ...ok, playing: "yes" },
+  };
+  for (const [name, state] of Object.entries(bad)) assert.equal(transfer(state), null, name);
+  assert.equal(remoteCommand({ deviceId: me, target: me, action: "transfer", state: ok }), null, "no transfer to itself");
+  assert.equal(remoteCommand({ deviceId: me, target: me, action: "pull" }), null, "no pull from itself");
+});
+
+test("a handover keeps the queue order, the current song and where it is", () => {
+  const track = (id, queueEntryId) => ({ id, queueEntryId, title: id });
+  const queue = [track("aaaaaaaaaaa", "c:1"), track("bbbbbbbbbbb", "c:2"), track("not-an-id", "c:3"), track("aaaaaaaaaaa", "c:4")];
+  assert.deepEqual(playbackTransfer({ queue, current: queue[3], position: 12.3, playing: true }),
+    { queue: ["aaaaaaaaaaa", "bbbbbbbbbbb", "aaaaaaaaaaa"], index: 2, position: 12.3, playing: true }, "the second play of a song stays the current one");
+  assert.deepEqual(playbackTransfer({ queue: [], current: track("ccccccccccc", "x"), position: -4, playing: "yes" }),
+    { queue: ["ccccccccccc"], index: 0, position: 0, playing: false });
+  assert.equal(playbackTransfer({ queue, current: null }), null, "nothing playing, nothing to hand over");
+  const long = Array.from({ length: 150 }, (_, index) => track(`${String(index).padStart(3, "0")}aaaaaaaa`, `c:${index}`));
+  const window = playbackTransfer({ queue: long, current: long[120], position: 0, playing: false });
+  assert.equal(window.queue.length, REMOTE_MAX_QUEUE);
+  assert.equal(window.queue[window.index], long[120].id);
+  assert.equal(window.queue.at(-1), long[149].id, "everything after the current song fits");
+  assert.ok(remoteCommand({ deviceId: "abcdefgh-1", target: "abcdefgh-2", action: "transfer", state: window }), "what a sender builds passes the server check");
+
+  const state = { queue: ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "bbbbbbbbbbb"], index: 1, position: 30, playing: true };
+  const loaded = [{ id: "aaaaaaaaaaa" }, { id: "bbbbbbbbbbb" }, { id: "ccccccccccc" }];
+  assert.deepEqual(receivedQueue(state, loaded), { queue: [loaded[0], loaded[1], loaded[2], loaded[1]], index: 1, startAt: 30 }, "repeats stay");
+  assert.deepEqual(receivedQueue(state, [loaded[0], loaded[2]]), { queue: [loaded[0], loaded[2]], index: 1, startAt: 0 },
+    "a song that no longer loads is skipped and the next one starts from the beginning");
+  assert.equal(receivedQueue(state, [loaded[0]]), null, "nothing left to play");
+  assert.equal(receivedQueue(state, []), null);
+
+  const seen = 1_000_000;
+  assert.equal(remotePosition({ position: 10, duration: 200, playing: true, seenAt: seen }, seen + 5_000), 15);
+  assert.equal(remotePosition({ position: 10, duration: 200, playing: false, seenAt: seen }, seen + 5_000), 10);
+  assert.equal(remotePosition({ position: 198, duration: 200, playing: true, seenAt: seen }, seen + 9_000), 200, "never past the end");
+});
+
+test("Remote handover goes through the same signed path and starts once at the sent position", () => {
+  assert.match(read("src/app/api/remote/route.js"), /readRequestJson\(request, \{ maxBytes: 8_192 \}\)/);
+  assert.match(read("src/utils/remoteClient.mjs"), /data\?\.payload\?\.target === selfDeviceId\(\)\) onCommand\(data\.payload\)/);
+  const remote = read("src/components/MusicPlayer/RemoteButton.jsx");
+  assert.match(remote, /hydrateYouTubeTracks\(command\.state\.queue\)/, "songs come from our own lookup, not from the message");
+  assert.match(remote, /if \(latest\.current\.jam\?\.code\) return;/, "a Jam's queue is never replaced");
+  assert.match(remote, /Tap to play here/);
+  const slice = read("src/redux/features/playerSlice.js");
+  assert.match(slice, /state\.isPlaying = action\.payload\?\.playing !== false;\s*state\.position = startAt \|\| 0;\s*state\.restorePosition = startAt;/);
+  assert.match(read("src/components/MusicPlayer/YouTubePlayer.jsx"), /const resume = store\.getState\(\)\.player\.isPlaying === true;\s*userPausedRef\.current = !resume;/);
+  assert.match(read("src/components/Layout/AppShell.jsx"), /<RemoteWatcher \/>/, "every page can receive a handover");
+  assert.match(read("src/app/privacy/page.jsx"), /they also share the queue and where you are in the song/);
 });
 
 test("Remote messages are signed per account and per device", () => {
