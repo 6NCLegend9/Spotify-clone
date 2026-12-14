@@ -15,12 +15,23 @@ final class TapChecks: XCTestCase {
     @MainActor private func tap(_ app: XCUIApplication, _ id: String, y: CGFloat = 0.5,
                                 file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[id]
-        XCTAssertTrue(button.waitForExistence(timeout: 8), id, file: file, line: line)
+        let screen = app.frame
+        // During the transition from the expanded player, XCUI can find the
+        // button while SwiftUI still reports CGRect.null for the new layout.
+        // Wait for a physical target, keeping the coordinate tap below.
+        let deadline = ProcessInfo.processInfo.systemUptime + 8
+        var rect = CGRect.null
+        repeat {
+            if button.exists && button.isEnabled {
+                rect = button.frame
+                let point = CGPoint(x: rect.midX, y: rect.minY + rect.height * y)
+                if !rect.isEmpty && screen.contains(point) { break }
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        } while ProcessInfo.processInfo.systemUptime < deadline
         // XCUI's synthesized activation point can be unavailable inside nested
         // scroll views. Test the requested physical point and its real effect.
         XCTAssertTrue(button.isEnabled, id, file: file, line: line)
-        let rect = button.frame
-        let screen = app.frame
         let point = CGPoint(x: rect.midX, y: rect.minY + rect.height * y)
         XCTAssertTrue(!rect.isEmpty && screen.contains(point), "\(id) at \(rect) outside \(screen)", file: file, line: line)
         print("Tap \(id) at \(point) in \(rect), hittable \(button.isHittable)")
