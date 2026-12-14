@@ -221,7 +221,7 @@ export default function QueueEditor(props: Pick<PlayerDockProps, "queue" | "trac
       </div>
     </div>
     <ol className="space-y-2" aria-label="Playback queue">
-      {props.queue.length === 0 && <li className="py-8 text-center text-sm text-[var(--muted)]">Queue is empty.</li>}
+      {props.queue.length === 0 && <li className="py-8 text-center text-sm text-[var(--muted)]">Your queue is empty. Use a song’s menu to add it.</li>}
       {props.queue.map((track, index) => {
         const movable = canReorder(index);
         const dragging = draggingIndex === index;
