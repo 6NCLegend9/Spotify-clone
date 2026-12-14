@@ -137,7 +137,7 @@ public class AndroidUiTourTest {
             require(web, "!!document.querySelector('.page-home') && !document.querySelector('.page-home .animate-shimmer') && (!!document.querySelector('[data-home-track],[data-home-playlist],.page-home [role=alert]') || /No recommendations|No songs to show/.test(document.querySelector('.page-home').innerText))");
             capture(web, "01-home-settled-guest");
             click(web, ".app-tabbar a[href='/search']");
-            require(web, "location.pathname==='/search' && !!document.querySelector('a[aria-label=\"Browse Music playlists\"]')");
+            require(web, "location.pathname==='/search' && !!document.querySelector('a[aria-label=\"Browse Top songs playlists\"]')");
             js(web, "document.querySelector('[role=combobox]')?.blur();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
             capture(web, "02-search-browse");
             navigate(web, "/search/2pac");

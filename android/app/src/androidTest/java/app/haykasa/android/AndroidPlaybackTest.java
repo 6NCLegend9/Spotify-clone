@@ -336,7 +336,7 @@ public class AndroidPlaybackTest {
             assertEquals("Mobile page has no horizontal overflow", "true", js(web, "document.documentElement.scrollWidth <= innerWidth + 2"));
             js(web, "document.querySelector('.app-tabbar a[href=\"/search\"]').click()");
             waitJs(web, "location.pathname === '/search'");
-            waitJs(web, "!!document.querySelector('a[aria-label=\"Browse Music playlists\"]')");
+            waitJs(web, "!!document.querySelector('a[aria-label=\"Browse Top songs playlists\"]')");
             screenshot("website-search-guest");
             System.out.println("ANDROID_QA_NAVIGATION " + js(web, "JSON.stringify({path:location.pathname,history:history.length})"));
             main(() -> System.out.println("ANDROID_QA_NATIVE_BACK canGoBack=" + web.canGoBack() + " path=" + android.net.Uri.parse(web.getUrl()).getPath()));
