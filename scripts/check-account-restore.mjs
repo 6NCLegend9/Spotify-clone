@@ -87,3 +87,17 @@ test("delete needs the permanence box and DELETE on the server", () => {
   const form = readFileSync(new URL("../src/components/DeleteAccountForm.jsx", import.meta.url), "utf8");
   assert.match(form, /body: \{ confirm: confirmText, acknowledged \}/);
 });
+
+test("saved song transitions restore from the export, bad entries dropped", () => {
+  const plan = planAccountRestore(exportFile({
+    transitions: [
+      { from: "dQw4w9WgXcQ", to: "hTWKbfoikeg", style: "blend", bars: 4 },
+      { from: "bad", to: "hTWKbfoikeg", style: "blend", bars: 4 },
+      { from: "dQw4w9WgXcQ", to: "hTWKbfoikeg", style: "loud", bars: 4 },
+      { from: "dQw4w9WgXcQ", to: "hTWKbfoikeg", style: "fade", bars: 3 },
+      "x",
+    ],
+  }));
+  assert.deepEqual(plan.transitions, [{ from: "dQw4w9WgXcQ", to: "hTWKbfoikeg", style: "blend", bars: 4 }]);
+  assert.deepEqual(planAccountRestore(exportFile({})).transitions, []);
+});

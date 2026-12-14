@@ -92,6 +92,8 @@ jobs:
         continue-on-error: true
         run: |
           base=https://data.metabrainz.org/pub/musicbrainz/acousticbrainz/dumps/acousticbrainz-lowlevel-features-20220623
+          # All or nothing: a half-extracted CSV would wipe tempo and key from the songs it misses.
+          trap 'rm -rf "$WORK/acousticbrainz"' ERR
           mkdir -p "$WORK/acousticbrainz"
           cd "$WORK"
           curl -fsS -o ab-sha256sums "$base/sha256sums"

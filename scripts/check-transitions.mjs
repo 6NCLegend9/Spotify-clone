@@ -221,3 +221,14 @@ test("radio order prefers songs that mix well, without moving any song far or re
   assert.deepEqual(ids(mixFriendlyOrder(spaced, seed)), ["b1", "x2", "b2"]);
   assert.deepEqual(mixFriendlyOrder([], seed), []);
 });
+
+test("a reload keeps each queued song's tempo and key, so Auto transitions survive it", async () => {
+  const { normalizePlaybackSnapshot } = await import("../src/utils/playbackSnapshot.mjs");
+  const track = (id, extra) => ({ id, title: "t", channel: "c", ...extra });
+  const snapshot = normalizePlaybackSnapshot({
+    youtubeVideo: track("dQw4w9WgXcQ", { bpm: 128.5, key: "8A" }),
+    youtubeQueue: [track("dQw4w9WgXcQ", { bpm: 128.5, key: "8A" }), track("hTWKbfoikeg", { bpm: 999, key: "13A" }), track("Kx1BOUufNo0", { bpm: "90", key: "12B" })],
+  });
+  assert.deepEqual(snapshot.youtubeQueue.map(({ bpm, key }) => ({ bpm, key })), [{ bpm: 128.5, key: "8A" }, { bpm: undefined, key: undefined }, { bpm: 90, key: "12B" }]);
+  assert.equal(snapshot.youtubeVideo.bpm, 128.5);
+});

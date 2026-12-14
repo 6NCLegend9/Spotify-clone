@@ -1,7 +1,8 @@
 import { BAR_CHOICES, TRANSITION_STYLES } from "./transitions.mjs";
 
 export const MAX_SAVED_TRANSITIONS = 500;
-export const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+import { PLAYLIST_TRACK_ID as VIDEO_ID } from "./playlistItems.mjs";
+export { VIDEO_ID };
 
 const videoId = (value) => typeof value === "string" && VIDEO_ID.test(value);
 

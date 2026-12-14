@@ -145,7 +145,7 @@ export function RemoteWatcher() {
   useEffect(() => {
     const device = handoff && devices.find((item) => item.deviceId === handoff.target);
     if (!device || device.seenAt < handoff.sentAt) return;
-    if (Date.now() - handoff.sentAt > HANDOFF_MS) { handoff = null; return; }
+    if (Date.now() - handoff.sentAt > HANDOFF_MS) { toast.error(`${device.name} didn't take over`); handoff = null; return; }
     if (!device.playing || device.track?.id !== handoff.id) return;
     handoff = null;
     if (store.getState().player.isPlaying) control("pause");

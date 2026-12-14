@@ -48,6 +48,9 @@ function normalizeTrack(track, fallbackEntryId) {
   if (track.source === "youtube") normalized.source = "youtube";
   if (queueEntryId) normalized.queueEntryId = queueEntryId;
   if (playlistEntryId) normalized.playlistEntryId = playlistEntryId;
+  // Tempo and key drive Auto transitions, so a reload must not lose them.
+  if (Number(track.bpm) >= 40 && Number(track.bpm) <= 250) normalized.bpm = Number(track.bpm);
+  if (/^(1[0-2]|[1-9])[AB]$/.test(track.key || "")) normalized.key = track.key;
   if (track.queueSource === "user") normalized.queueSource = "user";
   else if (track.queueSource === "context") normalized.queueSource = "context";
   return normalized;

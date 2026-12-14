@@ -2,6 +2,7 @@ import { ARTIST_ID_PATTERN } from "./artistNavigation.mjs";
 import { displayName } from "./inputText.mjs";
 import { allowlistedMediaUrl } from "./mediaUrl.mjs";
 import { normalizePlaylistCategory } from "./playlistThemes.js";
+import { MAX_SAVED_TRANSITIONS, parseTransition } from "./transitionStore.mjs";
 import { validatedSettings } from "./userSettingsValidation.mjs";
 
 // Turns a HeyKasa export file into data that is safe to merge into the
@@ -144,6 +145,8 @@ export function planAccountRestore(file) {
     language: uniqueBy(list(profile.language).map((v) => text(v, 40).replace(/\s+/g, " ")).filter((v) => LANGUAGE.test(v)), (v) => v.toLocaleLowerCase("en"), RESTORE_LIMITS.languages),
     explicitContent: typeof profile.explicitContent === "boolean" ? profile.explicitContent : undefined,
     settings: restoredSettings(profile.settings),
+    // Saved song transitions from the export; bad or extra entries are dropped.
+    transitions: list(profile.transitions).map((item) => item && parseTransition(item)).filter(Boolean).slice(0, MAX_SAVED_TRANSITIONS),
     likedPlaylistIds: uniqueBy(list(profile.likedPlaylists).map(String).filter((id) => OBJECT_ID.test(id)), (id) => id.toLowerCase(), RESTORE_LIMITS.likedPlaylists),
     playlists,
   };

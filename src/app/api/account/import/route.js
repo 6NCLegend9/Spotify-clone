@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import User from "@/models/User";
 import Playlist from "@/models/Playlist";
 import UserData from "@/models/UserData";
+import { upsertTransition } from "@/utils/transitionStore.mjs";
 import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
 import { isRateLimited } from "@/utils/rateLimit";
 import { apiError, handleApiError, readRequestJson } from "@/utils/apiResponse";
@@ -73,6 +74,9 @@ export async function POST(request) {
         tags: mergeUnique(current.tags, plan.tags, room(current.tags, RESTORE_LIMITS.labels), lower),
         language: mergeUnique(current.language, plan.language, room(current.language, RESTORE_LIMITS.languages), lower),
         settings: { ...(current.settings || {}), ...plan.settings },
+        // Current saves win over the file: only pairs the account lacks are added.
+        transitions: plan.transitions.filter((entry) => !(current.transitions || []).some((item) => item.from === entry.from && item.to === entry.to))
+          .reduce((kept, entry) => upsertTransition(kept, entry), current.transitions || []),
         ...(plan.explicitContent === undefined ? {} : { explicitContent: plan.explicitContent }),
       };
     });
