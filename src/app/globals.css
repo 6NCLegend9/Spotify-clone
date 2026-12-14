@@ -59,7 +59,7 @@
      Self-hosted subsets (Latin + kana); kanji and other scripts fall back. */
   --font-poppins: "Zen Kaku Gothic New", system-ui, "Segoe UI", Arial, sans-serif;
   --font-righteous: "Shippori Mincho B1", "Yu Mincho", "Hiragino Mincho ProN", Georgia, serif;
-  --accent: var(--appearance-accent, #0E7385);
+  --accent: var(--appearance-accent, #3CC8D8);
   --teal: #178EA2;
   --teal-mid: #2FB9CB;
   --brand-deep: #3CC8D8;
@@ -90,7 +90,7 @@
   --fill: rgba(255, 255, 255, 0.07);
   --fill-hover: rgba(255, 255, 255, 0.08);
   --fill-strong: rgba(255, 255, 255, 0.14);
-  --play-ink: var(--appearance-play-ink, #ffffff);
+  --play-ink: var(--appearance-play-ink, #040A18);
 }
 
 /* Page and section titles take the print serif unless a class sets its own font. */
