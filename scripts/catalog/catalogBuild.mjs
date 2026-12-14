@@ -1,4 +1,5 @@
 // Pure helpers for the catalog import (no files, network or database), tested in scripts/check-catalog.mjs.
+import { listTitle } from "../../src/utils/catalogListNames.mjs";
 
 export const MAX_ALTERNATES = 10;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -125,8 +126,7 @@ export function buildLists(songs, { year = new Date().getUTCFullYear(), size = 2
     const slug = listSlug(genre);
     if (!slug || usedSlugs.has(slug)) continue;
     usedSlugs.add(slug);
-    const title = genre.replace(/(^|[\s/&-])(\p{L})/gu, (_, gap, letter) => gap + letter.toUpperCase()); // "hip hop" -> "Hip Hop"
-    lists.push({ _id: `genre:${slug}`, title, kind: "genre", songs: pick(songs, (song) => song.genres?.includes(genre), size) });
+    lists.push({ _id: `genre:${slug}`, title: listTitle(genre), kind: "genre", songs: pick(songs, (song) => song.genres?.includes(genre), size) });
   }
 
   for (let decade = 1950; decade <= year; decade += 10) {
