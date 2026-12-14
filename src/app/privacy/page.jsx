@@ -173,6 +173,8 @@ export default function PrivacyPage() {
           <p className={bodyClass}>We use a sign-in session cookie and security cookies that are
             strictly necessary for the service. Your browser&apos;s local storage keeps your
             settings, player state and recent searches on your device so the app loads quickly.
+            Music files you add under &ldquo;Your files&rdquo; are kept only in your browser&apos;s
+            storage on that device; they are never uploaded to us or shared, and &ldquo;Remove&rdquo; deletes them there.
             We do not use advertising or third-party analytics cookies. YouTube&apos;s embedded
             player may set its own cookies when music plays (see section 5).</p>
         </Section>

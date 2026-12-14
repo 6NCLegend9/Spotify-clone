@@ -286,7 +286,7 @@ export default function LocalFilesView() {
 
   return (
     <main
-      className="page text-white"
+      className="page page-library text-white"
       onDragOver={onDragOver}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
       onDrop={(event) => {

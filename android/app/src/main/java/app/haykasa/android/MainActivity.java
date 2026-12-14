@@ -296,7 +296,10 @@ public final class MainActivity extends Activity {
                 if (view != web || !MediaPolicy.isWebsite(view.getUrl())) return false;
                 if (fileResult != null) fileResult.onReceiveValue(null);
                 fileResult = result;
-                try { startActivityForResult(params.createIntent(), 8); }
+                Intent chooser = params.createIntent();
+                // Your files: the page asks for several audio files; the stock intent only offers one.
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) chooser.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { startActivityForResult(chooser, 8); }
                 catch (Exception ignored) { fileResult.onReceiveValue(null); fileResult = null; }
                 return true;
             }

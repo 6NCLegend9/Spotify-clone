@@ -9,6 +9,7 @@ import {
   ArrowLeft as FiArrowLeft,
   ChevronDown as FiChevronDown,
   Folder as FiFolder,
+  HardDrive as FiHardDrive,
   LayoutGrid as FiGrid,
   Heart as FiHeart,
   List as FiList,
@@ -94,6 +95,13 @@ function CollectionCover({ item }) {
     return (
       <div className="grid aspect-square w-full place-items-center bg-gradient-to-br from-[#2FB9CB] via-[#0E7385] to-[#178EA2]">
         <FiHeart size="1em" className="h-16 w-16 fill-white text-white" />
+      </div>
+    );
+  }
+  if (item.type === "files") {
+    return (
+      <div className="grid aspect-square w-full place-items-center bg-gradient-to-br from-[#155874] via-[#1e2b3c] to-[#31b7ad]">
+        <FiHardDrive size="1em" className="h-16 w-16 text-white" />
       </div>
     );
   }
@@ -356,6 +364,17 @@ function AccountLibraryView({ session, scope }) {
       creator: "You",
       pinned: true,
     };
+    // Music files the person added from this device; they never leave it.
+    const filesItem = {
+      id: "files",
+      type: "files",
+      href: "/library/files",
+      title: "Your files",
+      meta: "Music on this device",
+      updatedLabel: "Stays on this device",
+      creator: "You",
+      pinned: true,
+    };
     const playlistItems = playlists.map((playlist) => {
       const { ownedByUser, creator } = ownerDetails(playlist, currentUserId);
       const songIds = validYouTubeIds(playlist.songs);
@@ -381,7 +400,7 @@ function AccountLibraryView({ session, scope }) {
       if (PLAYLIST_CATEGORIES.includes(filter)) return item.category === filter;
       return true;
     });
-    const list = ["all", "playlists", "by-you", "liked"].includes(filter) ? [likedItem, ...visible] : visible;
+    const list = ["all", "playlists", "by-you", "liked"].includes(filter) ? [likedItem, filesItem, ...visible] : visible;
     const matches = list.filter((item) => `${item.title} ${item.creator}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
     return sortLibraryItems(query.trim() ? matches : groupLibraryFolders(matches, openFolder), sort);
   }, [covers, favourites, filter, playlists, session?.user?.id, sort, status, query, openFolder]);
