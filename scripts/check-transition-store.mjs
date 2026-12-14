@@ -113,10 +113,10 @@ function loadClient() {
   const load = (path) => {
     const file = new URL(`../${path}`, import.meta.url);
     const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } });
-    const module = { exports: {} };
+    const mod = { exports: {} };
     const fallback = createRequire(file);
-    new Function("require", "module", "exports", outputText)((name) => modules[name] || fallback(name), module, module.exports);
-    return module.exports;
+    new Function("require", "module", "exports", outputText)((name) => modules[name] || fallback(name), mod, mod.exports);
+    return mod.exports;
   };
   const slice = load("src/redux/features/transitionsSlice.js");
   modules["@/redux/features/transitionsSlice"] = slice;
