@@ -11,10 +11,10 @@ const page = (path) => offlineStrategy({ url: `https://heykasa.app${path}`, mode
 
 test("library data the pages read is cached network-first; nothing else under /api is", () => {
   for (const path of ["/api/favourite", "/api/userPlaylists", "/api/userPlaylists/songs?playlist=abc", "/api/history",
-    "/api/followedArtists", "/api/youtube-videos?id=dQw4w9WgXcQ&id=aaaaaaaaaaa"]) {
+    "/api/followedArtists", "/api/youtube-videos?id=dQw4w9WgXcQ&id=aaaaaaaaaaa", "/api/auth/session"]) {
     assert.equal(api(path), "library-api", path);
   }
-  for (const path of ["/api/auth/session", "/api/auth/csrf", "/api/auth/signin", "/api/signup", "/api/forgotPassword",
+  for (const path of ["/api/auth/csrf", "/api/auth/signout", "/api/auth/callback/credentials", "/api/auth/signin", "/api/signup", "/api/forgotPassword",
     "/api/youtube-search?q=x", "/api/youtube-playlist?id=top", "/api/youtube-album?id=x", "/api/youtube-radio", "/api/youtube-channel",
     "/api/catalog/search", "/api/catalog/lists", "/api/recommendations", "/api/notifications", "/api/userInfo", "/api/settings",
     "/api/favourites", "/api/userPlaylists/like", "/api/followedArtists/releases", "/api/historyx"]) {

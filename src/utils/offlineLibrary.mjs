@@ -15,7 +15,10 @@ const LIBRARY_PAGE = /^\/(?:library(?:\/(?:liked|files|playlist\/[^/]+))?|recent
 // Liked songs, playlists (list and songs), history and follows, plus the song details
 // (/api/youtube-videos) the liked and playlist pages show. No other /api/youtube-* or /api/catalog/*
 // route, and no auth route, is ever cached.
-const LIBRARY_API = /^\/api\/(?:favourite|userPlaylists(?:\/songs)?|history|followedArtists|youtube-videos)\/?$/;
+// /api/auth/session is the one auth route cached: without it next-auth reads "signed out" offline and the
+// library pages hide behind their log-in notices. It is served from cache only when the network fails, and
+// holds just the signed-in name, email and picture; sign-in, CSRF and sign-out are never cached.
+const LIBRARY_API = /^\/api\/(?:favourite|userPlaylists(?:\/songs)?|history|followedArtists|youtube-videos|auth\/session)\/?$/;
 
 /**
  * Which cache a request belongs to: "library-api" (network first), "library-page" (network first),
