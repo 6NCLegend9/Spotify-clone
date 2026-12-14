@@ -33,7 +33,6 @@ const GenrePreferences = dynamic(() => import("@/components/GenrePreferences"), 
 });
 const FeedbackPreferences = dynamic(() => import("@/components/FeedbackPreferences"));
 const SupportDiagnostics = dynamic(() => import("@/components/SupportDiagnostics"));
-const EqualizerPanel = dynamic(() => import("@/components/Equalizer/EqualizerPanel"), { ssr: false });
 const ListeningInsights = dynamic(() => import("@/components/ListeningInsights"));
 const AppearanceSettings = dynamic(() => import("@/components/AppearanceSettings"), {
   ssr: false,
@@ -357,7 +356,7 @@ function AccountSettings({ scope }) {
               Reset to flat
             </button>
           </div>
-          <p className="mb-4 text-xs text-gray-400">{audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check equalizer support. Your saved preset is kept." : "Presets and faders apply on supported HeyKasa native and Web Audio players. Processing reserves headroom for boosts and limits sample peaks. YouTube embedded audio is unchanged."}</p>
+          <p className="mb-4 text-xs text-gray-400">{audioProcessingUnavailable ? "Start native audio playback in an updated Android app to check equalizer support. Your saved preset is kept." : "Applies to Your files and supported HeyKasa native players. Processing reserves headroom for boosts and limits sample peaks. Songs from YouTube play as YouTube sends them."}</p>
           <SelectControl label="Preset" disabled={audioProcessingUnavailable} value={settings.eqPreset} options={eqPresetOptions} onChange={(value) => set("eqPreset", value)} />
           <div className="mt-5 overflow-x-auto pb-2" aria-label="Six-band equalizer">
             <div className="min-w-[320px] sm:min-w-[660px] rounded-lg border border-white/10 bg-black/15 px-4 py-5">
@@ -400,15 +399,6 @@ function AccountSettings({ scope }) {
           <p className="mt-4 text-xs text-[#9aa8b5]">On supported players, positive EQ boosts reduce preamp gain to provide headroom. This does not guarantee a peak ceiling or improve the source recording’s quality.</p>
         </section>
       )}
-
-      <section className="mb-8 glass-panel rounded-xl p-5 sm:p-7">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Equalizer for your files</h2>
-          <Link href="/library/files" className="btn-ghost min-h-11 px-4 text-sm">Open Your files</Link>
-        </div>
-        <p className="mb-4 text-xs text-gray-400">Applies to your own files. Songs from YouTube play as YouTube sends them.</p>
-        <EqualizerPanel />
-      </section>
 
       <GenrePreferences status={status} />
       {status === "authenticated" && <FeedbackPreferences />}

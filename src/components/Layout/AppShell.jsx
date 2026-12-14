@@ -47,6 +47,12 @@ const RemoteWatcher = dynamic(
   { ssr: false },
 );
 
+// "Your files" playback engine runs on every page so leaving /library/files doesn't stop the music.
+const LocalPlayer = dynamic(
+  () => import("@/components/LocalFiles/LocalPlayer"),
+  { ssr: false },
+);
+
 function AppearanceScene() {
   const resolvedAccent = useSelector(selectResolvedAccent);
   const accentForeground = useSelector(selectAccentForeground);
@@ -359,6 +365,7 @@ export default function AppShell({ children }) {
             {hasTrack ? <MusicPlayer /> : <EmptyPlayerDock tracks={previewTracks} />}
           </ErrorBoundary>
           <RemoteWatcher />
+          <LocalPlayer />
         </div>
         <MobileTabBar hidden={fullScreen} menuOpen={navModal} />
         <CreateHub />

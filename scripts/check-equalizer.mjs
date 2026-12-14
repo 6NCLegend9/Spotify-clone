@@ -1,40 +1,36 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { register } from "node:module";
 import test from "node:test";
 import {
   EQUALIZER_BANDS,
-  EQUALIZER_PRESETS,
-  EQUALIZER_PRESET_NAMES,
+  FLAT_PRESET,
   bandValueText,
   createEqualizerChain,
-  equalizerWithBand,
-  equalizerWithPreset,
   filterResponseDb,
   filterSpecs,
-  isEqualizerSetting,
-  normalizeEqualizer,
   preGain,
   snapGain,
 } from "../src/utils/equalizer.mjs";
+import { EQ_BAND_FREQS, EQ_PRESET_BANDS, bandsForPreset } from "../src/utils/eqPresets.js";
 import { formatBytes, isAudioFile, tagsFromFileName } from "../src/utils/localFiles.mjs";
 import { validatedSettings } from "../src/utils/userSettingsValidation.mjs";
-import { migrateLegacySettings } from "../src/utils/settingsMigration.mjs";
+import { SUPPORTED_USER_SETTING_KEYS } from "../src/utils/settingsMigration.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-const flat = { enabled: false, preset: "Flat", bands: [0, 0, 0, 0, 0, 0] };
 
-test("bands match the Android processor and every preset stays in range", () => {
+test("one equalizer: the Settings bands (eqPreset/eqBands) drive Your files and match the Android processor", () => {
   const java = read("android/app/src/main/java/app/haykasa/android/NativeAudioProcessor.java");
   assert.match(java, new RegExp(`BAND_FREQUENCIES = \\{${EQUALIZER_BANDS.join(", ")}\\}`));
-  for (const name of ["Flat", "Bass boost", "Bass reducer", "Treble boost", "Vocal", "Rock", "Pop", "Electronic", "Hip hop", "Acoustic", "Late night"]) {
-    assert.ok(EQUALIZER_PRESET_NAMES.includes(name), name);
-  }
-  for (const [name, bands] of Object.entries(EQUALIZER_PRESETS)) {
-    assert.equal(bands.length, 6, name);
-    for (const gain of bands) assert.equal(snapGain(gain), gain, `${name} uses half-dB steps within ±12`);
-  }
-  assert.deepEqual(EQUALIZER_PRESETS.Flat, [0, 0, 0, 0, 0, 0]);
-  assert.ok(EQUALIZER_PRESETS["Late night"].at(-1) < 0 && Math.max(...EQUALIZER_PRESETS["Late night"]) <= 2, "Late night is gentle with quieter highs");
+  assert.deepEqual([...EQUALIZER_BANDS], EQ_BAND_FREQS, "same six bands as the Settings equalizer");
+  assert.deepEqual(bandsForPreset(FLAT_PRESET), [0, 0, 0, 0, 0, 0], "Flat / Neutral is the off state");
+  assert.ok(Object.keys(EQ_PRESET_BANDS).length > 20, "the Settings presets are the only presets");
+  for (const [name, bands] of Object.entries(EQ_PRESET_BANDS)) assert.equal(bands.length, 6, name);
+  assert.equal(SUPPORTED_USER_SETTING_KEYS.includes("equalizer"), false, "no second equalizer setting");
+  assert.ok(SUPPORTED_USER_SETTING_KEYS.includes("eqPreset") && SUPPORTED_USER_SETTING_KEYS.includes("eqBands"));
+  const fail = (message) => { throw new Error(message); };
+  assert.deepEqual(validatedSettings({ equalizer: { enabled: true, preset: "Rock", bands: [0, 0, 0, 0, 0, 0] } }, fail), {}, "an old equalizer field is ignored, not stored");
+  assert.deepEqual(validatedSettings({ eqPreset: "Rock", eqBands: [1, 2, 3, 4, 5, 6] }, fail), { eqPreset: "Rock", eqBands: [1, 2, 3, 4, 5, 6] });
 });
 
 test("gains snap to half-dB steps inside ±12", () => {
@@ -43,38 +39,6 @@ test("gains snap to half-dB steps inside ±12", () => {
   assert.equal(snapGain(20), 12);
   assert.equal(snapGain("x"), 0);
   assert.equal(Object.is(snapGain(-0.1), -0), false, "no negative zero");
-});
-
-test("normalizeEqualizer returns defaults for junk and keeps good values", () => {
-  for (const junk of [undefined, null, 4, "Rock", [], { preset: "Loud" }, { bands: [1, 2] }, { bands: ["a", 0, 0, 0, 0, 0] }]) {
-    assert.deepEqual(normalizeEqualizer(junk), flat, JSON.stringify(junk));
-  }
-  assert.deepEqual(normalizeEqualizer({ enabled: true, preset: "Rock" }), { enabled: true, preset: "Rock", bands: [...EQUALIZER_PRESETS.Rock] });
-  assert.deepEqual(normalizeEqualizer({ enabled: "yes", preset: "Custom", bands: [1.2, 0, 0, 0, 0, 30] }), { enabled: false, preset: "Custom", bands: [1, 0, 0, 0, 0, 12] });
-  assert.deepEqual(normalizeEqualizer({ enabled: true, preset: "Rock", bands: [9, 9, 9, 9, 9, 9] }).bands, [...EQUALIZER_PRESETS.Rock], "a named preset wins over stray bands");
-  assert.notEqual(normalizeEqualizer({ preset: "Rock" }).bands, EQUALIZER_PRESETS.Rock, "callers get a copy");
-});
-
-test("picking a preset or moving a band turns the equalizer on", () => {
-  const rock = equalizerWithPreset(flat, "Rock");
-  assert.equal(rock.enabled, true);
-  const custom = equalizerWithBand(rock, 2, 1.26);
-  assert.deepEqual(custom, { enabled: true, preset: "Custom", bands: [4, 2, 1.5, 1, 3, 4] });
-  assert.deepEqual(equalizerWithPreset(custom, "Flat", false), flat, "Reset keeps the switch as it was");
-});
-
-test("settings validation accepts only a well-formed equalizer", () => {
-  const fail = (message) => { throw new Error(message); };
-  assert.ok(migrateLegacySettings({ equalizer: flat }).equalizer, "equalizer is a supported setting key");
-  assert.deepEqual(validatedSettings({ equalizer: { enabled: true, preset: "Custom", bands: [1.2, 0, 0, 0, 0, -3] } }, fail).equalizer,
-    { enabled: true, preset: "Custom", bands: [1, 0, 0, 0, 0, -3] });
-  assert.deepEqual(validatedSettings({ equalizer: { enabled: false, preset: "Pop", bands: [0, 0, 0, 0, 0, 0] } }, fail).equalizer,
-    { enabled: false, preset: "Pop", bands: [...EQUALIZER_PRESETS.Pop] });
-  for (const bad of [null, "Rock", { enabled: 1, preset: "Flat", bands: [0, 0, 0, 0, 0, 0] }, { enabled: true, preset: "Loud", bands: [0, 0, 0, 0, 0, 0] },
-    { enabled: true, preset: "Flat", bands: [0, 0, 0, 0, 0] }, { enabled: true, preset: "Flat", bands: [0, 0, 0, 0, 0, 13] }, { enabled: true, preset: "Custom", bands: [0, 0, 0, 0, 0, "1"] }]) {
-    assert.equal(isEqualizerSetting(bad), false, JSON.stringify(bad));
-    assert.throws(() => validatedSettings({ equalizer: bad }, fail), Error, JSON.stringify(bad));
-  }
 });
 
 test("filter specs are shelves at the ends, peaking in the middle, with Q values", () => {
@@ -124,10 +88,10 @@ test("the Web Audio chain is source → pre-gain → six biquads → destination
   const chain = createEqualizerChain(context, node("source"));
   assert.deepEqual(connections, [["source", "pre-gain"], ["pre-gain", "filter1"], ["filter1", "filter2"], ["filter2", "filter3"], ["filter3", "filter4"], ["filter4", "filter5"], ["filter5", "filter6"], ["filter6", "destination"]]);
   assert.deepEqual(filters.map((filter) => filter.type), ["lowshelf", "peaking", "peaking", "peaking", "peaking", "highshelf"]);
-  chain.apply({ enabled: true, preset: "Bass boost" });
-  assert.deepEqual(filters.map((filter) => filter.last), [...EQUALIZER_PRESETS["Bass boost"]]);
-  chain.apply({ enabled: false, preset: "Bass boost" });
-  assert.deepEqual(filters.map((filter) => filter.last), [0, 0, 0, 0, 0, 0], "switched off: no colouring");
+  chain.apply(bandsForPreset("Bass Boost"));
+  assert.deepEqual(filters.map((filter) => filter.last), bandsForPreset("Bass Boost").map(snapGain));
+  chain.apply(bandsForPreset(FLAT_PRESET));
+  assert.deepEqual(filters.map((filter) => filter.last), [0, 0, 0, 0, 0, 0], "Flat / Neutral: no colouring");
 });
 
 test("slider text reads naturally", () => {
@@ -156,10 +120,71 @@ test("the equalizer never touches YouTube playback and the UI says files stay on
   assert.doesNotMatch(read("src/components/MusicPlayer/Player.jsx"), /utils\/equalizer|createEqualizerChain/);
   assert.match(read("src/components/LocalFiles/LocalFilesView.jsx"), /Your files stay on this device/);
   assert.match(read("src/app/privacy/page.jsx"), /Your files/);
-  assert.match(read("src/app/settings/page.jsx"), /Applies to your own files\. Songs from YouTube play as YouTube sends them\./);
+  const settingsPage = read("src/app/settings/page.jsx");
+  assert.match(settingsPage, /Applies to Your files and supported HeyKasa native players\. .*Songs from YouTube play as YouTube sends them\./);
+  assert.equal(settingsPage.match(/<h2[^>]*>Equalizer/g).length, 1, "one Equalizer section in Settings");
+  assert.doesNotMatch(settingsPage, /EqualizerPanel/);
   assert.match(read("src/app/library/files/page.jsx"), /LocalFilesView/);
   assert.match(read("src/components/Library/LibraryView.jsx"), /href: "\/library\/files"/);
-  assert.match(read("src/models/UserData.js"), /equalizer: \{\s*enabled:/);
-  assert.match(read("src/redux/features/settingsSlice.js"), /equalizer: normalizeEqualizer\(\)/);
+  assert.doesNotMatch(read("src/models/UserData.js"), /equalizer:/);
+  assert.doesNotMatch(read("src/redux/features/settingsSlice.js"), /equalizer/);
+  assert.match(read("src/components/Equalizer/EqualizerPanel.jsx"), /bandsForPreset\(preset,/);
   assert.match(read("android/app/src/main/java/app/haykasa/android/MainActivity.java"), /MODE_OPEN_MULTIPLE\) chooser\.putExtra\(Intent\.EXTRA_ALLOW_MULTIPLE, true\)/);
+});
+
+test("the player engine lives app-wide, not in the files page", () => {
+  const page = read("src/components/LocalFiles/LocalFilesView.jsx");
+  assert.doesNotMatch(page, /<audio|createEqualizerChain|AudioContext|mediaSession/, "the page only lists files and asks the store to play");
+  assert.match(page, /localPlayer\.(toggle|setFiles|step)\(/);
+  const engine = read("src/components/LocalFiles/localPlayerStore.js");
+  assert.match(engine, /new Audio\(\)/);
+  assert.match(engine, /createEqualizerChain\(/);
+  assert.match(engine, /useSyncExternalStore/);
+  const player = read("src/components/LocalFiles/LocalPlayer.jsx");
+  assert.match(player, /bandsForPreset\(eqPreset, eqBands\)/, "fed from the Settings equalizer");
+  assert.match(player, /if \(youtubePlaying\) pause\(\)/, "a YouTube song pauses your files");
+  assert.match(player, /playPause\(false\)/, "your files pause the YouTube song");
+  assert.match(player, /onFilesPage/, "no second now-playing row on the files page");
+  assert.match(read("src/components/Layout/AppShell.jsx"), /<LocalPlayer \/>/, "mounted once for every page");
+});
+
+test("local player store: play, auto-advance, previous, removed file, equalizer hand-off", async () => {
+  // The store imports React and "@/..." modules; map them so it runs here without the app installed.
+  const src = new URL("../src/", import.meta.url).href;
+  register(`data:text/javascript,${encodeURIComponent(`
+    export const resolve = (specifier, context, next) => specifier === "react"
+      ? { url: "data:text/javascript,export const useSyncExternalStore = () => {};", shortCircuit: true }
+      : next(specifier.startsWith("@/") ? ${JSON.stringify(src)} + specifier.slice(2) : specifier, context);
+  `)}`);
+  const events = {};
+  const played = [];
+  class FakeAudio {
+    addEventListener(name, fn) { events[name] = fn; }
+    removeAttribute() { this.src = ""; }
+    load() {}
+    play() { played.push(this.src); this.paused = false; events.play(); return Promise.resolve(); }
+    pause() { this.paused = true; events.pause?.(); }
+  }
+  const applied = [];
+  globalThis.Audio = FakeAudio;
+  globalThis.window = { AudioContext: class { constructor() { this.destination = {}; this.currentTime = 0; } createMediaElementSource() { return { connect() {} }; } createGain() { return { connect() {}, gain: { setTargetAtTime: (v) => applied.push(["pre", v]) } }; } createBiquadFilter() { return { connect() {}, frequency: {}, Q: {}, gain: { setTargetAtTime: () => {} } }; } resume() { return Promise.resolve(); } } };
+  globalThis.URL.createObjectURL = (blob) => `blob:${blob.name}`;
+  globalThis.URL.revokeObjectURL = () => {};
+  const store = await import("../src/components/LocalFiles/localPlayerStore.js");
+  const files = [{ id: "a", title: "A", blob: { name: "a" } }, { id: "b", title: "B", blob: { name: "b" } }];
+  store.applyEqualizer(bandsForPreset("Bass Boost"));
+  store.setFiles(files);
+  let paused = 0;
+  store.onBeforePlay(() => { paused += 1; });
+  store.toggle("a");
+  assert.deepEqual(played, ["blob:a"]);
+  assert.equal(paused, 1, "the YouTube player is asked to pause before a file starts");
+  assert.ok(applied.some(([, value]) => value < 1), "the pre-gain was set from the Settings preset when the graph was built");
+  events.ended();
+  assert.deepEqual(played, ["blob:a", "blob:b"], "auto-advances to the next file");
+  store.step(1);
+  assert.equal(played.length, 2, "nothing after the last file");
+  store.setFiles([files[0]]);
+  store.play();
+  assert.deepEqual(played.at(-1), "blob:a", "removing the current file stops it; play() then starts the first remaining file");
 });
