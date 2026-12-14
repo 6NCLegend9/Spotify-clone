@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { resolveParams } from "@/utils/routeParams";
-import HomeClient from "./HomeClient";
+import Homepage from "@/components/Homepage/Home";
 
 const featuredSearches = [
   "English songs",
@@ -28,7 +28,7 @@ export default async function Home({ searchParams }) {
           ))}
         </ul>
       </section>
-      <HomeClient />
+      <Homepage />
     </div>
   );
 }

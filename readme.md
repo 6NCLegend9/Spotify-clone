@@ -186,4 +186,4 @@ Report bugs in [Issues](https://github.com/6NCLegend9/Spotify-clone/issues). Inc
 
 ## License
 
-[MIT](./LICENSE) © 2026 6NCLegend9 and contributors. Background images credit their sources in [docs/HOME_BACKGROUND_LICENSES.md](./docs/HOME_BACKGROUND_LICENSES.md).
+[MIT](./LICENSE) © 2026 6NCLegend9 and contributors.
