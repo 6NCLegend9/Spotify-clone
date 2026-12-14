@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AudioLines, ListMusic, Pause, Play, X } from "lucide-react";
+import { ListMusic, Pause, Play, X } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import MediaImage from "@/components/MediaImage";
 import { cleanArtist, cleanTitle } from "@/utils/text";
@@ -70,20 +70,23 @@ export default function FeaturedMix({ tracks }) {
     if (!selected) return playSelects(dispatch, tracks, 0);
     window.dispatchEvent(new CustomEvent(DESKTOP_PLAY_PAUSE_EVENT, { detail: { playing: !playing } }));
   };
-  const artists = [...new Set(tracks.map(track => cleanArtist(track.channel)).filter(Boolean))];
+  const first = tracks[0];
+  const title = cleanTitle(first.title || first.name);
+  const artist = cleanArtist(first.channel);
+  // Same card as the phones' FeatureCard: the first song's art, "IN ROTATION", one play circle.
   return (
-    <section aria-label="Featured mix" className="selects">
+    <section aria-label="Featured mix" className="selects" data-home-feature>
+      <MediaImage src={first.thumbnail} alt="" size="hq" className="selects-art" />
       <div className="selects-copy">
-        <div className="selects-label"><AudioLines size={21} aria-hidden="true" /> Featured mix</div>
-        <h2>Kasa Selects</h2>
-        <p>{artists.length ? "With " + artists.slice(0, 3).join(", ") + (artists.length > 3 ? " and more" : "") : tracks.length + " songs"}</p>
-        <div className="selects-actions">
-          <button type="button" className="selects-play" onClick={toggle}>
-            <Control size={17} fill="currentColor" aria-hidden="true" />
-            {selected ? (playing ? "Pause" : "Resume") : "Play mix"}
-          </button>
-          <SelectsList tracks={tracks} />
-        </div>
+        <div className="selects-label">In rotation</div>
+        <h2>{title}</h2>
+        <p>{artist || tracks.length + " songs"}</p>
+      </div>
+      <div className="selects-actions">
+        <SelectsList tracks={tracks} />
+        <button type="button" className="selects-play" onClick={toggle} aria-label={selected ? (playing ? "Pause" : "Resume") : `Play ${title} by ${artist}`}>
+          <Control size={20} fill="currentColor" aria-hidden="true" />
+        </button>
       </div>
     </section>
   );

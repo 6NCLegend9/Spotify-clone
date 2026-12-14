@@ -37,7 +37,7 @@ function playlistHref(query) {
 export default function BrowseAll() {
   return (
     <main className="page page-search mx-auto w-full max-w-[1500px] text-gray-200">
-      <h1 className="sr-only">Search</h1>
+      <h1 className="search-title">Search</h1>
       <RecentSearches />
       <section aria-labelledby="browse-all-title">
         <h2 id="browse-all-title" className="mb-4 text-xl font-bold text-white sm:text-2xl">Browse all</h2>
@@ -49,7 +49,7 @@ export default function BrowseAll() {
                 className="browse-category group relative overflow-hidden rounded-xl p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)]"
                 style={{ "--sleeve": category.colors[0], "--label": category.colors[1] }}
                 aria-label={`Browse ${category.title} playlists`}>
-                <h3 className="relative z-10 max-w-[85%] text-base font-semibold leading-snug text-white">{category.title}</h3>
+                <h3 className="relative z-10 max-w-[85%] text-base font-bold leading-snug text-white">{category.title}</h3>
                 <span aria-hidden="true"
                   className="browse-vinyl">
                   {Icon ? <Icon size={28} /> : category.mark}
