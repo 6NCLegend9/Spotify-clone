@@ -28,6 +28,7 @@ import { filterDiscoveryMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { mutateDocument } from "@/utils/documentMutation.mjs";
 import { getPlaylistItems, playlistItemChanges } from "@/utils/playlistItems.mjs";
 import { catalogEnabled } from "@/utils/catalog.mjs";
+import { parsePlaylistMix } from "@/utils/transitions.mjs";
 import { themeSongIds } from "@/utils/catalogLists.mjs";
 
 export const runtime = "nodejs";
@@ -289,6 +290,12 @@ export async function PATCH(req){
                 });
             }
             changes.smartShuffle = value;
+        } else if (action === "mix") {
+            const mix = parsePlaylistMix(value);
+            if (!mix) {
+                return apiError("VALIDATION_ERROR", { message: "Mix needs a style of off, auto, fade, rise or blend and 1, 2 or 4 bars" });
+            }
+            changes.mix = mix;
         } else if (action === "visibility" && ["public", "private"].includes(value)) {
             changes.visibility = value;
         } else if (action === "category") {

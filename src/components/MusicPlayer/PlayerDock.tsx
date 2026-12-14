@@ -92,6 +92,7 @@ export default function PlayerDock(props: PlayerDockProps) {
           {props.playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
         </PlayerIconButton>
         <PlayerIconButton label="Next song" disabled={props.nextDisabled ?? props.disabled} onClick={props.onNext} className={styles.mobileButton}><SkipForward size={20} /></PlayerIconButton>
+        <RemoteButton className={styles.mobileRemote} />
       </div>
     </div>
     <SleepTimerWatcher playing={props.playing} onPause={props.onPlayPause} />

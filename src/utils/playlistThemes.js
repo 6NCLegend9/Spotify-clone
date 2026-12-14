@@ -1,5 +1,6 @@
 import { displayName } from "./inputText.mjs";
 import { getPlaylistItems, playlistRevision } from "./playlistItems.mjs";
+import { DEFAULT_MIX, parsePlaylistMix } from "./transitions.mjs";
 export const PLAYLIST_CATEGORIES = [
   "Sports",
   "Workout",
@@ -186,6 +187,7 @@ export function serializePlaylist(playlist, userId) {
     // Folders are the owner's own organisation; nobody else sees the name.
     folder: userId && String(obj.user?._id ?? obj.user) === String(userId) ? obj.folder || "" : "",
     smartShuffle: Boolean(obj.smartShuffle),
+    mix: parsePlaylistMix(obj.mix) || { ...DEFAULT_MIX },
     subgenre: obj.subgenre || "",
     coverImage: obj.coverImage || "",
     createdAt: obj.createdAt,

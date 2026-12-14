@@ -88,6 +88,7 @@ export async function GET(request) {
         pinned: playlist.pinned,
         folder: playlist.folder || "",
         smartShuffle: playlist.smartShuffle,
+        mix: playlist.mix,
         coverImage: playlist.coverImage,
         createdAt: playlist.createdAt,
         updatedAt: playlist.updatedAt,

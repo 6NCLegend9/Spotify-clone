@@ -2,6 +2,7 @@
 import ContextMenuTarget from "@/components/ContextMenuTarget";
 import PlaylistItemMenu from "@/components/PlaylistItemMenu";
 import EditPlaylistDetails from "@/components/EditPlaylistDetails";
+import PlaylistMix from "@/components/Library/PlaylistMix";
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -322,7 +323,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
     const index = queue.findIndex(item => track.playlistEntryId ? item.playlistEntryId === track.playlistEntryId : item.id === track.id);
     if (index < 0) return;
     dispatch(startYoutubePlayback({ queue, index, track: queue[index], queueMode: "collection", autoExtend: false,
-      context: { type: isLiked ? "liked" : "playlist", id: contextId, name: title } }));
+      context: { type: isLiked ? "liked" : "playlist", id: contextId, name: title, mix: isLiked ? undefined : collection?.mix } }));
   };
   playTrackRef.current = playTrack;
   const playCollection = () => {
@@ -332,7 +333,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
     if (!queue.length) return;
     const index = shuffleEnabled ? Math.floor(Math.random() * queue.length) : 0;
     dispatch(startYoutubePlayback({ queue, index, track: queue[index], queueMode: "collection", autoExtend: false,
-      context: { type: isLiked ? "liked" : "playlist", id: contextId, name: title } }));
+      context: { type: isLiked ? "liked" : "playlist", id: contextId, name: title, mix: isLiked ? undefined : collection?.mix } }));
   };
 
   const reportMutationError = (failure, fallback) => {
@@ -500,6 +501,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
               <button type="button" aria-label={`${currentInCollection && isPlaying ? "Pause" : "Play"} ${title}`} onClick={playCollection} disabled={!currentInCollection && !tracks.some(track => !track.unavailable && track.playable !== false)} className="play-fab play-fab--static mr-2 h-14 w-14 min-h-14 min-w-14 disabled:cursor-not-allowed disabled:opacity-40">{currentInCollection && isPlaying ? <FiPause size="1em" fill="currentColor" /> : <FiPlay size="1em" fill="currentColor" className="ml-1 fill-current" />}</button>
               <button type="button" aria-label="Shuffle" title="Shuffle saved songs" aria-pressed={Boolean(shuffleEnabled)} onClick={() => { if (scope.isCurrentView()) dispatch(setQueueShuffle(!shuffleEnabled)); }} className={`grid h-11 w-11 place-items-center rounded-full text-2xl hover:bg-white/10 ${shuffleEnabled ? "text-[var(--accent)] ring-1 ring-[var(--accent)]" : "text-gray-300"}`}><FiShuffle size="1em" aria-hidden="true" /></button>
               <button type="button" aria-label="Discovery" title="Include recommended songs between saved songs" aria-pressed={discoveryShuffle} disabled={saving} onClick={toggleDiscoveryShuffle} className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold hover:bg-white/10 disabled:opacity-50 ${discoveryShuffle ? "text-[var(--accent)] ring-1 ring-[var(--accent)]" : "text-gray-300"}`}><FiSparkles size="1em" aria-hidden="true" /><span>Discovery</span></button>
+              {isOwner && !isLiked && collection && <PlaylistMix playlistId={contextId} mix={collection.mix} onSaved={acceptMutation} />}
               {!isLiked && collection ? <LikePlaylistButton playlist={collection} onChange={next => applyCollection({ ...collectionRef.current, ...next })} /> : null}
               {isPublicPlaylist ? (
                 <>

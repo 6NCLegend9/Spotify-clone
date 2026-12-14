@@ -4,8 +4,30 @@ import { DEFAULT_CROSSFADE_SECONDS, MAX_CROSSFADE_SECONDS, crossfadeGains } from
 
 export const TRANSITION_STYLES = ["auto", "fade", "rise", "blend"];
 export const BAR_CHOICES = [1, 2, 4];
+// A playlist's Mix: "off" means the playlist adds nothing over the global setting.
+export const MIX_STYLES = ["off", ...TRANSITION_STYLES];
 
 const DEFAULT_BARS = 2;
+export const DEFAULT_MIX = Object.freeze({ style: "off", bars: DEFAULT_BARS });
+
+/** A playlist's saved mix from untrusted input, or null when it is not one. */
+export function parsePlaylistMix(value) {
+  if (!value || typeof value !== "object" || !MIX_STYLES.includes(value.style) || !BAR_CHOICES.includes(value.bars)) return null;
+  return { style: value.style, bars: value.bars };
+}
+
+/**
+ * What the player feeds resolveTransition for one song change, in order of
+ * precedence: the per-pair override, then the playing playlist's mix (when not
+ * "off"), then the global transition style. A playlist mix is the owner's explicit
+ * choice, so like a per-pair override it plays even when the global crossfade is off.
+ */
+export function activeTransition({ pair, playlistMix, settings } = {}) {
+  if (pair) return { style: pair.style, bars: pair.bars, override: true };
+  const mix = parsePlaylistMix(playlistMix);
+  if (mix && mix.style !== "off") return { style: mix.style, bars: mix.bars, override: true };
+  return { style: settings?.transitionStyle, bars: undefined, override: false };
+}
 // Rise and blend keep both songs loud at once. Capping the summed power
 // (outgoing² + incoming²) keeps the overlap under ~1.8 dB above one song.
 const LOUDNESS_CAP = 1.5;

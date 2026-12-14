@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { MAX_PLAYLIST_ITEMS, PLAYLIST_ENTRY_ID, PLAYLIST_TRACK_ID } from "../utils/playlistItems.mjs";
+import { BAR_CHOICES, DEFAULT_MIX, MIX_STYLES } from "../utils/transitions.mjs";
 
 const itemSchema = new mongoose.Schema({
   entryId: { type: String, required: true, maxlength: 128, match: PLAYLIST_ENTRY_ID },
@@ -61,6 +62,11 @@ const fileSchema = new mongoose.Schema(
     smartShuffle: {
       type: Boolean,
       default: false
+    },
+    // Playlist Mix: how its songs change over ("off" = the global transition setting).
+    mix: {
+      style: { type: String, enum: MIX_STYLES, default: DEFAULT_MIX.style },
+      bars: { type: Number, enum: BAR_CHOICES, default: DEFAULT_MIX.bars },
     },
     category: {
       type: String,
