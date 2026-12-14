@@ -59,8 +59,11 @@ final class TapChecks: XCTestCase {
         tap(app, "home.feature")
         tap(app, "player.collapse")
         tap(app, "mini.expand")
+        XCTAssertTrue(app.buttons["player.collapse"].waitForExistence(timeout: 5))
         tap(app, "player.collapse")
-        XCTAssertTrue(app.buttons["mini.expand"].waitForExistence(timeout: 3))
+        let mini = app.buttons["mini.expand"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(mini.frame.height, 58, "Keep the controls in one row")
     }
 
     @MainActor func testHeaderAndTabs() {

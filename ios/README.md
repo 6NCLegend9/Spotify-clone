@@ -28,7 +28,7 @@ For each new catalog song or retry, the iPhone checks `/api/media/resolve` with 
 
 When the service is unavailable, requires sign-in or stalls, the app switches to YouTube's official embedded player at the current position. Only the video uses WebKit. It receives the public video ID and an app-specific HTTPS base URL. The next track checks HeyKasa again. Streaming works without a PC or Tailscale.
 
-The embedded player stays mounted when minimized. Its dock reserves a [200 by 200 point viewport](https://developers.google.com/youtube/terms/required-minimum-functionality). Playback pauses when the app enters the background. Tap the video if autoplay is blocked. For restricted videos, use **YouTube** to open the original page or skip the track.
+The embedded player stays mounted when minimized. The one-row dock is 58 points high and shows the full frame in a 68 × 40 preview. Use the native transport controls for playback. Video taps and the standard embedded controls are disabled. YouTube may still show its own branding and status graphics. Playback pauses when the app enters the background. For restricted videos, use **YouTube** to open the original page or skip the track.
 
 ## Build on Windows with xtool
 

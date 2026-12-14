@@ -19,7 +19,7 @@ The APK and signing material live under `%LOCALAPPDATA%\HeyKasa\Android-Developm
 
 Each new song checks the hosted media service. If it is unavailable or stalls, the phone plays the selected video in the official YouTube embedded player using its own internet connection. Streaming works without a PC or Tailscale. Android packages the same [player document](../../ios/HeyKasa/Resources/YouTubePlayer.html) as the iPhone build. Only the video uses a WebView. The queue, controls and library stay in Compose. Imported songs and hosted MP4 streams use Media3.
 
-The embedded player stays visible when minimized and keeps a [200 by 200 dp minimum viewport](https://developers.google.com/youtube/terms/required-minimum-functionality). Tap the video if autoplay is blocked. Use **Open on YouTube** or skip if embedding is unavailable. The app pauses the embed in the background.
+The dock is one 58 dp row with a 68 × 40 preview. The embedded player stays mounted during minimize and expand. Video taps and the standard embedded controls are disabled. Use the native app controls to play, pause, seek and change tracks. YouTube can still show branding or status graphics. Use **Open on YouTube** or skip if embedding is unavailable. The app pauses the embed in the background.
 
 Sign-in, account sync and lyrics depend on the deployment. Guest playlists, history, follows, likes and imported audio stay on this phone. Use Settings to check the source or refresh the catalog.
 

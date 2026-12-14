@@ -67,6 +67,8 @@ final class YouTubeSession: NSObject, WKNavigationDelegate {
         view.isOpaque = false
         view.backgroundColor = .black
         view.scrollView.isScrollEnabled = false
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
         self.owner = owner
         wantsPlay = autoplay
         target = start
@@ -138,9 +140,6 @@ final class YouTubeSession: NSObject, WKNavigationDelegate {
             decisionHandler(.allow)
         } else {
             decisionHandler(.cancel)
-            if action.navigationType == .linkActivated, let url, url.scheme == "https" {
-                UIApplication.shared.open(url)
-            }
         }
     }
 }

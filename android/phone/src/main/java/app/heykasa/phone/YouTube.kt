@@ -1,7 +1,6 @@
 package app.heykasa.phone
 
 import android.annotation.SuppressLint
-import android.content.Intent
 import android.view.View
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -13,6 +12,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -56,16 +57,25 @@ fun YouTubeSurface(deck:Deck, session:YouTubeSession) {
     val size=session.size
     if(size==IntSize.Zero) return
     val density=LocalDensity.current
-    val width=with(density){size.width.toDp()}.coerceAtLeast(200.dp)
-    val height=with(density){size.height.toDp()}.coerceAtLeast(200.dp)
+    // Lay out the full frame once and fit the entire video into the current slot.
+    // Keeping a single WebView preserves the stream and playback position.
+    val slotWidth=with(density){size.width.toDp()}
+    val slotHeight=with(density){size.height.toDp()}
+    val scale=minOf(1f,slotWidth/360.dp,slotHeight/200.dp)
     key(session) {
         AndroidView(factory={ctx -> WebView(ctx).apply { prepareVideo(deck,session) }},
-            modifier=Modifier.offset { session.offset }.requiredSize(width,height),
+            modifier=Modifier.offset { session.offset }
+                .requiredSize(slotWidth/scale,slotHeight/scale)
+                .graphicsLayer {
+                    transformOrigin=TransformOrigin(0f,0f)
+                    scaleX=scale
+                    scaleY=scale
+                },
             onRelease={ it.stopLoading();it.destroy() },update={})
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled","ClickableViewAccessibility")
 private fun WebView.prepareVideo(deck:Deck, session:YouTubeSession) {
     require(videoId.matches(session.id))
     settings.apply {
@@ -75,14 +85,16 @@ private fun WebView.prepareVideo(deck:Deck, session:YouTubeSession) {
         domStorageEnabled=true
         mediaPlaybackRequiresUserGesture=false
     }
+    // Native transport controls own taps, keyboard input and accessibility.
+    isFocusable=false
+    isFocusableInTouchMode=false
+    isLongClickable=false
+    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    setOnTouchListener { _,_ -> true }
     setBackgroundColor(android.graphics.Color.BLACK)
     webViewClient=object:WebViewClient() {
         override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest):Boolean {
-            if(!request.isForMainFrame) return false
-            if(request.hasGesture() && request.url.scheme=="https") {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,request.url)) }
-            }
-            return true
+            return request.isForMainFrame
         }
     }
     val origin="https://"+context.packageName.lowercase()

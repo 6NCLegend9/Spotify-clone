@@ -34,7 +34,7 @@ window.addEventListener("resize", fitVideo);
 function onYouTubeIframeAPIReady() {
   player = new YT.Player("video", {
     width:innerWidth, height:innerHeight, videoId:"__VIDEO_ID__",
-    playerVars:{origin:"__APP_ORIGIN__", playsinline:1, controls:1, rel:0, fs:0},
+    playerVars:{origin:"__APP_ORIGIN__", playsinline:1, controls:0, disablekb:1, rel:0, fs:0},
     events:{
       onReady(){ ready = true; fitVideo(); },
       onStateChange(event){ state = event.data; if(state === 1) blocked = false; },
@@ -43,7 +43,7 @@ function onYouTubeIframeAPIReady() {
     }
   });
 }
-// A native poll retries commands through initialization, then leaves direct player taps alone.
+// Only apply new app commands. Polls also report progress and YouTube state changes.
 window.kasa = function(playVersion, play, seekVersion, seconds) {
   if (!ready || error) return {ready:false,error};
   if (seekRevision !== seekVersion) {

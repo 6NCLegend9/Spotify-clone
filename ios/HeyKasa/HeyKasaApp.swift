@@ -51,12 +51,16 @@ struct RootView: View {
             GeometryReader { proxy in
                 if let session = player.embed, let slot {
                     let rect = proxy[slot]
+                    // Fit the entire player into the native preview without reloading it.
+                    let scale = max(0.01, min(1, rect.width / 360, rect.height / 200))
                     YouTubeSurface(session: session)
                         .id(ObjectIdentifier(session))
-                        .frame(width: rect.width, height: rect.height)
+                        .frame(width: rect.width / scale, height: rect.height / scale)
+                        .scaleEffect(scale)
                         .position(x: rect.midX, y: rect.midY)
+                        .accessibilityHidden(true)
                 }
-            }
+            }.allowsHitTesting(false)
         }
         .animation(reduce ? nil : .snappy(duration: 0.32), value: player.expanded)
         .sensoryFeedback(.selection, trigger: store.tab)
