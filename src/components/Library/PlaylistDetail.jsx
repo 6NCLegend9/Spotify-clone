@@ -118,7 +118,6 @@ function AccessGate() {
 export default function PlaylistDetail({ kind, playlistId }) {
   const { data: session } = useSession();
   const scope = useAccountScope();
-  const offline = useOffline();
   return <AccountPlaylistDetail key={`${scope.key}:${kind}:${playlistId || ""}`} kind={kind} playlistId={playlistId} session={session} scope={scope} />;
 }
 
@@ -127,6 +126,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
   const isLiked = kind === "liked";
   const router = useRouter();
   const dispatch = useDispatch();
+  const offline = useOffline();
   const activeTrack = useSelector((state) => state.player.youtubeVideo);
   const activeContext = useSelector((state) => state.player.playbackContext);
   const isPlaying = useSelector((state) => state.player.isPlaying);

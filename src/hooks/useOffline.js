@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { OFFLINE_MESSAGE } from "@/utils/offlineLibrary.mjs";
+import { OFFLINE_MESSAGE, ONLINE_MESSAGE } from "@/utils/offlineLibrary.mjs";
 
 // One offline flag for the banner and every play button: navigator.onLine, plus the service
 // worker saying a request failed and the cache answered (captive portals keep onLine true).
@@ -14,7 +14,10 @@ const update = (value) => {
 };
 const onOnline = () => update(false);
 const onOffline = () => update(true);
-const onMessage = (event) => { if (event.data?.type === OFFLINE_MESSAGE) update(true); };
+const onMessage = (event) => {
+  if (event.data?.type === OFFLINE_MESSAGE) update(true);
+  else if (event.data?.type === ONLINE_MESSAGE) update(false);
+};
 
 function subscribe(listener) {
   listeners.add(listener);

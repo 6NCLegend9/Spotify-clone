@@ -84,7 +84,7 @@ export default function FeaturedMix({ tracks }) {
       </div>
       <div className="selects-actions">
         <SelectsList tracks={tracks} />
-        <button type="button" className="selects-play" onClick={toggle} aria-label={selected ? (playing ? "Pause" : "Resume") : `Play ${title} by ${artist}`}>
+        <button type="button" className="selects-play" onClick={toggle} aria-label={selected ? (playing ? "Pause" : "Resume") : `Play ${title}${artist ? ` by ${artist}` : ""}`}>
           <Control size={20} fill="currentColor" aria-hidden="true" />
         </button>
       </div>

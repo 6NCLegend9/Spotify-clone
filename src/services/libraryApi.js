@@ -48,9 +48,11 @@ export async function hydrateYouTubeTracks(values = [], { retainUnavailable = fa
   const missing = [];
   const hydrated = [];
 
+  // Offline, an expired entry still beats a request that cannot be made.
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   ids.forEach((id) => {
     const cached = cache[id];
-    if (cached?.track && cached.expiresAt > now && knownDuration(cached.track.duration)) {
+    if (cached?.track && (cached.expiresAt > now || offline) && knownDuration(cached.track.duration)) {
       hydrated.push(cached.track);
     } else {
       missing.push(id);

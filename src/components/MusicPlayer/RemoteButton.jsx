@@ -171,7 +171,7 @@ export function RemoteWatcher() {
   }
   if (!elsewhere) {
     // Nothing plays anywhere, but the account is open elsewhere: say so, so the feature is found within seconds of opening both apps.
-    if (!quiet || !devices.length) return null;
+    if (!quiet || !devices.length || trackId) return null;
     const where = devices.length === 1 ? devices[0].name : `${devices.length} other devices`;
     return <div className={`${styles.bar} ${styles.quiet}`} role="region" aria-label="Also open on another device">
       <FeatureIcon name="remote" size={18} className={styles.icon} />
