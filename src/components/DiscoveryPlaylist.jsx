@@ -17,6 +17,7 @@ import { requestJson } from "@/services/http";
 import { toUserError } from "@/utils/userError";
 import { cleanArtist, cleanTitle } from "@/utils/text";
 import { collectionPlayback, mergePlaylistTracks } from "@/utils/discoveryPlaylist.mjs";
+import { youtubePlaylistFallback } from "@/utils/catalogListNames.mjs";
 import { SITE_BRAND, SITE_NAME, SITE_URL } from "@/utils/siteConfig";
 
 export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist", thumbnail: initialThumbnail = "", creator: initialCreator = SITE_BRAND, href }) {
@@ -57,13 +58,22 @@ export default function DiscoveryPlaylist({ id, title: initialTitle = "Playlist"
         setNextPageToken(data?.nextPageToken || "");
       })
       .catch((failure) => {
-        if (!controller.signal.aborted) setError(toUserError(failure));
+        if (controller.signal.aborted) return;
+        const error = toUserError(failure);
+        // An old YouTube playlist link that the catalog does not have: send the user to search for its songs.
+        const fallback = error.code === "NOT_FOUND" ? youtubePlaylistFallback(id, initialTitle) : null;
+        if (fallback) {
+          toast(fallback.message, { id: "youtube-playlist-gone" });
+          router.replace(fallback.href);
+          return;
+        }
+        setError(error);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [endpoint, retryKey]);
+  }, [endpoint, id, initialTitle, retryKey, router]);
 
   const playback = useMemo(() => collectionPlayback({ id, title }, tracks), [id, title, tracks]);
   const seededTracks = playback?.queue || [];
