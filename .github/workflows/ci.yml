@@ -64,6 +64,10 @@ jobs:
         run: node --test scripts/check-audit-fixes.mjs
       - name: Song catalog link parsers
         run: node --test scripts/check-catalog.mjs scripts/check-catalog-routes.mjs scripts/check-catalog-lists.mjs scripts/check-catalog-artists.mjs scripts/check-catalog-import.mjs scripts/check-transitions.mjs scripts/check-transition-store.mjs scripts/check-equalizer.mjs
+      - name: Discogs catalog replay and import safeguards
+        run: |
+          python3 -B scripts/catalog/test_discogs.py
+          node --test scripts/check-discogs-import.mjs
       - run: npm run check
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()

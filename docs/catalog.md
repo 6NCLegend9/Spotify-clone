@@ -9,10 +9,9 @@ The catalog is HeyKasa's own database of songs and music videos, kept in MongoDB
 It is built from open data that we may copy and keep forever (all CC0): MusicBrainz (songs, artists, YouTube links, genres), canonical MusicBrainz data (merges duplicate recordings, adds album and year), ListenBrainz (popularity) and AcousticBrainz (tempo and key; frozen since 2022, so songs released later have neither).
 Tempo is `bpm` (40 to 250, the median of AcousticBrainz's analyses of the song). Key is `key` in Camelot notation, `1A` to `12B`: A is minor, B is major (`8A` = A minor, `8B` = C major).
 
-The live catalog also includes two batches from the [December 2026 Discogs masters export](https://data.discogs.com/?prefix=data%2F2026%2F).
-These songs have `source: "discogs"` and a `discogsMasterId` identifying the source release. They link to MusicBrainz artists and have no recording MBID or listener count from MusicBrainz or ListenBrainz.
-The second batch added 6,500 artist profiles using Wikidata links between [Discogs artist IDs](https://www.wikidata.org/wiki/Property:P1953) and [MusicBrainz artist IDs](https://www.wikidata.org/wiki/Property:P434). These profiles have no `fetchedAt` until the scheduled MusicBrainz import first sees them.
-The scheduled MusicBrainz import builds its lists and artist counts from its own input. Running it on an empty database will not recreate the Discogs rows.
+The catalog also includes a reviewed selection from the [December 2026 Discogs masters export](https://data.discogs.com/?prefix=data%2F2026%2F). Discogs contributors attach YouTube links to releases. The importer reads the video ID from the XML link and retains the master release ID as `discogsMasterId`. Artist credits include a MusicBrainz ID when a matching profile is available. Other credits are searchable by name.
+
+See [Rebuilding the Discogs catalog](discogs-import.md) for the source archive, checksums, offline replay, optional Wikidata supplement, and insert-only MongoDB import. The scheduled MusicBrainz job builds its lists and artist counts from its own input. Running it on an empty database will not recreate the Discogs or Wikidata rows. Profiles added by the expansion have no `fetchedAt` until the scheduled MusicBrainz import sees them.
 
 On 13 December 2026, the live catalog reached **500,000 songs** and **84,083 artist profiles**. Atlas Search returned the same totals after indexing.
 
@@ -21,10 +20,12 @@ On 13 December 2026, the live catalog reached **500,000 songs** and **84,083 art
 | MusicBrainz baseline | 287,909 | 287,909 |
 | First Discogs batch | 100,000 | 387,909 |
 | Second Discogs batch | 112,091 | 500,000 |
+| Discogs and Wikidata additions from 2020 onward | 68,686 | 568,686 |
+| Discogs additions from 2010 onward | 434,838 | 1,003,524 |
 
-Both batches excluded existing main and alternate video IDs. The checks verified each inserted ID in MongoDB. Playback availability was sampled. Offline mobile builds keep their bundled catalog until refreshed.
+The last two rows give the net expansion on the original baseline after excluding earlier releases and ambiguous matches. Imports skip existing primary and alternate video IDs. Playback availability is sampled. Offline mobile builds keep their bundled catalog until refreshed.
 
-Playback does not change: each song still plays in YouTube's embedded player, from the video ID stored in the catalog.
+The catalog stores video IDs and metadata. The player resolves the chosen ID at playback time.
 We do this because YouTube's policies forbid scraping and let us keep YouTube API data for at most 30 days.
 
 The website reads the catalog only when the Vercel variable `CATALOG_SOURCE` is `database` (`src/utils/catalog.mjs`).
@@ -34,7 +35,6 @@ The data lives in four collections: `catalogSongs`, `catalogArtists`, `catalogLi
 
 | Workflow | When it runs | What it does |
 |---|---|---|
-| Catalog coverage | When its files change, or by hand | One-off, read-only count of songs with YouTube links. Not needed here. |
 | Catalog import | Thursday and Sunday, 07:23 UTC | Downloads the open data and fills songs, artists and lists. |
 | Catalog requests | Every day, 03:41 UTC | Refreshes songs found through the YouTube API, answers "Request this song", adds library songs the catalog lacks and fills similar artists. |
 
@@ -81,7 +81,7 @@ Same page, **Variables** tab > **New repository variable**.
 | Name | Value |
 |---|---|
 | `CATALOG_DB_NAME` | The database name the **Production** website uses (its `DB_NAME` in Vercel, for example `musicon`). |
-| `CATALOG_MAX_SONGS` | Optional cap on songs. Leave it unset for 1,000,000. |
+| `CATALOG_MAX_SONGS` | The MusicBrainz importer defaults to 1,000,000 songs. This setting does not limit the combined catalog or the separate Discogs replay. |
 
 Do not leave `CATALOG_DB_NAME` empty. The jobs would then write to whatever database the connection string names.
 Both jobs fill only the database named here.
@@ -102,7 +102,7 @@ Set the secrets and variables first. A run uses the values that exist when it st
 
 ### 3.1 Start it
 
-- **Before the merge:** ask your coding agent to push a small change to one of the files in 2.5.
+- **Before the merge**, check the latest MusicBrainz run on the PR branch. The Discogs replay in [the separate guide](discogs-import.md) can run locally and does not require a workflow push.
 - **After the merge:** **Actions** > **Catalog import** > **Run workflow** > branch `main` > **Run workflow**.
 
 ### 3.2 How long it takes
