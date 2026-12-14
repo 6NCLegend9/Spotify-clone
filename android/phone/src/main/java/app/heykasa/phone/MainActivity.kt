@@ -95,7 +95,6 @@ class Fonts(ctx:Context) {
 val LocalFonts=staticCompositionLocalOf<Fonts>{ error("Fonts missing") }
 val Ink=Color(0xff071328)
 val Deep=Color(0xff040a18)
-val Navy=Color(0xff0c1c38)
 val Raised=Color(0xff122749)
 val PanelBlue=Color(0xff19325a)
 val Paper=Color(0xfff2eee6)
