@@ -27,6 +27,7 @@ import {
   Shuffle as FiShuffle,
   Trash2 as FiTrash2,
   UserPlus as FiUserPlus,
+  UserMinus as FiUserMinus,
   X as FiX,
   Pin as BsPinAngleFill,
 } from "lucide-react";
@@ -149,6 +150,8 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
   const [showCollaborator, setShowCollaborator] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [collaboratorEmail, setCollaboratorEmail] = useState("");
+  // { id, name, leaving } while the remove/leave confirmation is open.
+  const [removal, setRemoval] = useState(null);
   const [saving, setSaving] = useState(false);
   const [discoveryShuffle, setSmartShuffle] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -391,11 +394,29 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
     event.preventDefault();
     if (!collaboratorEmail.trim()) return;
     void mutate(() => updatePlaylist(playlistId, "addCollaborator", collaboratorEmail), () => {
-      // The answer carries no playlist (it must not reveal whether the email has an account): reload it.
-      setRefreshKey(value => value + 1);
+      // Nothing changes on this page until they accept, and the answer never says whether the email has an account.
       setCollaboratorEmail(""); setShowCollaborator(false);
-      toast.success("If they have a HeyKasa account, they now have access.");
-    }, { title: "Collaborator not added", message: "We couldn’t add that collaborator. Please try again." });
+      toast.success("If that email has a HeyKasa account, they’ll get an invite.");
+    }, { title: "Invite not sent", message: "We couldn’t send that invite. Please try again." });
+  };
+  const confirmRemoval = () => {
+    const target = removal;
+    if (!target) return;
+    void mutate(() => updatePlaylist(playlistId, "removeCollaborator", target.id), response => {
+      setRemoval(null);
+      if (target.leaving) {
+        // A saved public playlist stays in the library as read-only; otherwise it leaves.
+        const current = collectionRef.current;
+        notifyPlaylistChanged({ owner, playlist: { ...current, collaborators: (current?.collaborators || []).filter(person => String(person?._id || person) !== target.id) } });
+        toast.success(`You left “${title}”.`);
+        router.push("/library");
+        return;
+      }
+      acceptMutation(response.data?.playlist);
+      toast.success(`${target.name} removed from this playlist`);
+    }, target.leaving
+      ? { title: "Couldn’t leave playlist", message: "We couldn’t remove you from this playlist. Please try again." }
+      : { title: "Collaborator not removed", message: "We couldn’t remove that collaborator. Please try again." });
   };
   const removeTrack = track => mutate(() => isLiked
     ? addFavourite({ id: track.id, liked: false })
@@ -536,6 +557,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
                     image={collection?.coverImage || tracks[0]?.thumbnail} url={playlistListenUrl(playlistId)} fileName="heykasa-playlist" />
                 </>
               ) : null}
+              {isCollaborator && !isOwner && <button type="button" onClick={() => setRemoval({ id: String(session?.user?.id), name: "", leaving: true })} className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-white"><FiUserMinus size="1em" aria-hidden="true" /> Leave playlist</button>}
               {isOwner && !isLiked && <button type="button" onClick={() => setShowCollaborator(true)} title="Add collaborator" className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-35"><FiUserPlus size="1em" /> <span className="hidden sm:inline">Add collaborator</span></button>}
               <button type="button" aria-label="Search in playlist" title="Search in playlist" aria-expanded={showSearch} onClick={() => { setShowSearch(value => !value); if (showSearch) setSearch(""); }} className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold text-gray-300 hover:bg-white/10 hover:text-white"><FiSearch size="1em" /> <span className="hidden sm:inline">Search in playlist</span></button>
               <label className="ml-auto text-xs text-[var(--muted)]"><span className="sr-only">Sort playlist</span><select aria-label="Sort playlist" value={sort} onChange={event => setSort(event.target.value)} className="min-h-11 max-w-full rounded-md border border-white/10 bg-[var(--navy-raised)] px-3 text-sm text-white"><option value="custom">{isLiked ? "Recently added" : "Custom order"}</option><option value="title">Title</option><option value="artist">Artist</option>{!isLiked && <option value="added">Recently added</option>}<option value="duration">Duration</option></select></label>
@@ -637,8 +659,8 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
           <form onSubmit={addCollaborator}>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="collaborator-title" className="text-xl font-bold">Add a collaborator</h2>
-                <p id="collaborator-description" className="mt-2 text-sm text-gray-400">They can add and remove tracks from this playlist.</p>
+                <h2 id="collaborator-title" className="text-xl font-bold">Invite a collaborator</h2>
+                <p id="collaborator-description" className="mt-2 text-sm text-gray-400">They’ll get an invite in their HeyKasa notifications. Once they accept, they can add and remove songs.</p>
               </div>
               <button type="button" aria-label="Close" onClick={() => setShowCollaborator(false)} className="grid h-11 w-11 place-items-center rounded-full text-gray-400 hover:bg-white/10 hover:text-white">
                 <FiX size="1em" aria-hidden="true" />
@@ -657,9 +679,51 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
               className="mt-2 h-11 w-full rounded-md border border-white/15 bg-white/[0.06] px-3 text-sm normal-case text-white outline-none focus:border-[#0E7385]"
             />
             <button type="submit" disabled={saving} className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-black disabled:opacity-50">
-              <FiCheck size="1em" aria-hidden="true" /> {saving ? "Adding..." : "Add collaborator"}
+              <FiCheck size="1em" aria-hidden="true" /> {saving ? "Sending…" : "Send invite"}
             </button>
           </form>
+          {collection?.collaborators?.length > 0 && (
+            <section aria-labelledby="collaborator-list-title" className="mt-6 border-t border-white/10 pt-4">
+              <h3 id="collaborator-list-title" className="text-xs font-semibold uppercase text-gray-400">Collaborators</h3>
+              <ul className="mt-2 space-y-1">
+                {collection.collaborators.map(person => {
+                  const id = String(person?._id || person);
+                  const name = person?.userName || "Collaborator";
+                  return (
+                    <li key={id} className="flex items-center justify-between gap-3 py-1 text-sm">
+                      <span className="min-w-0 truncate">{name}</span>
+                      <button type="button" disabled={saving} aria-label={`Remove ${name}`} onClick={() => { setShowCollaborator(false); setRemoval({ id, name, leaving: false }); }} className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold text-red-300 hover:bg-red-400/10 disabled:opacity-50">
+                        <FiUserMinus size="1em" aria-hidden="true" /> Remove
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </AccessibleDialog>
+      )}
+      {removal && (
+        <AccessibleDialog
+          open
+          onClose={() => setRemoval(null)}
+          disableClose={saving}
+          titleId="collaborator-removal-title"
+          describedBy="collaborator-removal-description"
+          panelClassName="w-full max-w-md rounded-lg border border-white/10 bg-[var(--navy-raised)] p-6 shadow-2xl"
+        >
+          <h2 id="collaborator-removal-title" className="text-xl font-bold">{removal.leaving ? `Leave “${title}”?` : `Remove ${removal.name}?`}</h2>
+          <p id="collaborator-removal-description" className="mt-2 text-sm text-gray-400">
+            {removal.leaving
+              ? "You won’t be able to add or remove songs anymore. The owner can invite you again."
+              : `They won’t be able to add or remove songs in “${title}” anymore. You can invite them again later.`}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={saving} onClick={() => setRemoval(null)} className="min-h-11 rounded-full px-5 text-sm font-semibold text-gray-200 hover:bg-white/10 disabled:opacity-50">Cancel</button>
+            <button type="button" disabled={saving} onClick={confirmRemoval} className="min-h-11 rounded-full bg-red-400 px-5 text-sm font-bold text-black hover:bg-red-300 disabled:opacity-50">
+              {saving ? (removal.leaving ? "Leaving…" : "Removing…") : (removal.leaving ? "Leave playlist" : `Remove ${removal.name}`)}
+            </button>
+          </div>
         </AccessibleDialog>
       )}
     </main>

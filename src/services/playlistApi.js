@@ -82,7 +82,9 @@ export async function deletePlaylist(id) {
 export async function updatePlaylist(playlistId, action, value) {
   const payload = action === "addCollaborator"
     ? { playlistId, action, email: value }
-    : { playlistId, action, value };
+    : action === "removeCollaborator"
+      ? { playlistId, action, collaboratorId: value }
+      : { playlistId, action, value };
   return playlistRequest(
     "/api/userPlaylists",
     { method: "PATCH", body: payload },
