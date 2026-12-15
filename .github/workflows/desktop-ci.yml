@@ -70,6 +70,10 @@ jobs:
         run: node --test desktop/scripts/check-packaging-filters.mjs
       - name: Verify automatic releases and updater notifications
         run: node desktop/scripts/check-auto-release.mjs
+      - name: Verify every IPC handler checks its sender
+        run: node --test desktop/scripts/check-ipc-senders.mjs
+      - name: Verify download and manifest routes serve only verified releases
+        run: node --test desktop/scripts/check-release-delivery.mjs
       - name: Unsigned builds follow the internal update feed
         run: node desktop/scripts/check-update-channel.mjs
       - name: Verify updater suspension and install-on-quit policy

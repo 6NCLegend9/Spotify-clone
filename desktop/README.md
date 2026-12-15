@@ -209,6 +209,8 @@ $env:HEYKASA_DESKTOP_URL="http://localhost:3003"
 npm start
 ```
 
+An unpackaged `npm start` does not register the `heykasa://` link handler, so the installed app keeps it. Set `HEYKASA_REGISTER_PROTOCOL=1` to test link handling from a development run.
+
 Local renderer overrides are allowed only in unpackaged development builds and only for `localhost` / `127.0.0.1`. Packaged production builds ignore arbitrary renderer overrides and always use the trusted HeyKasa production origin.
 
 Create an unsigned package for development/CI:
