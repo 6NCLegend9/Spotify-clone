@@ -106,11 +106,16 @@ const storeSource = `
 exports.createStore = (reducer) => {
   let state = reducer(undefined, { type: "@@qa/init" });
   const listeners = new Set();
-  return {
+  const store = {
     getState: () => state,
     subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
-    dispatch: (action) => { state = reducer(state, action); listeners.forEach((listener) => listener()); return action; },
+    // Thunks run like redux-thunk's, so services that return (dispatch, getState) => ... work.
+    dispatch: (action) => {
+      if (typeof action === "function") return action(store.dispatch, store.getState);
+      state = reducer(state, action); listeners.forEach((listener) => listener()); return action;
+    },
   };
+  return store;
 };
 exports.combine = (reducers) => (state = {}, action) => Object.fromEntries(Object.entries(reducers).map(([key, reducer]) => [key, reducer(state[key], action)]));`;
 // createSlice for shallow reducers (state.key = value), used only where @reduxjs/toolkit is not installed.
