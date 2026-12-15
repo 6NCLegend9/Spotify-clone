@@ -140,15 +140,6 @@
   transform: translateZ(0);
 }
 
-.home-mix-pattern {
-  inset: -35%;
-  animation: fx-drift 22s linear infinite;
-}
-
-.home-mix-stamp {
-  animation: fx-stamp-float 5.5s ease-in-out infinite;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .home-mix,
   .home-square,
@@ -173,7 +164,6 @@
     box-shadow: 0 18px 32px rgba(7,19,40, 0.4);
   }
 
-  .home-mix.is-tilting::before,
   .library-tile.is-tilting::after,
   .card.is-tilting::after {
     background: radial-gradient(
@@ -350,10 +340,6 @@
   color: transparent;
 }
 
-.nav-home-btn.is-active {
-  animation: fx-jelly var(--motion-sheet) var(--motion-spring);
-}
-
 .nav-link {
   animation: fx-slide-left var(--motion-sheet) var(--motion-spring) both;
 }
@@ -393,10 +379,6 @@
   background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.28) 50%, transparent 58%);
   transform: translate3d(-30%, 0, 0);
   animation: fx-sheen 4.2s ease-in-out infinite;
-}
-
-.home-mix-bar {
-  animation: fx-bar-pulse 1.4s ease-in-out infinite;
 }
 
 .create-action-icon {
@@ -459,10 +441,6 @@
     animation: fx-wiggle var(--motion-sheet) var(--motion-spring);
   }
 
-  .nav-home-btn:hover {
-    transform: scale(1.08) rotate(-6deg);
-  }
-
   .song-row:hover {
     transform: translateX(6px);
   }
@@ -512,11 +490,6 @@
 @keyframes fx-drift {
   from { transform: translate3d(-8%, 4%, 0) scale(1); }
   to { transform: translate3d(10%, -6%, 0) scale(1.12); }
-}
-
-@keyframes fx-stamp-float {
-  0%, 100% { transform: rotate(-10deg) translate3d(0, 0, 0); }
-  50% { transform: rotate(-6deg) translate3d(0, -8px, 0); }
 }
 
 @keyframes fx-spin {
@@ -606,11 +579,6 @@
   }
 }
 
-@keyframes fx-bar-pulse {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(1.55); }
-}
-
 @keyframes fx-jam-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.06); }
@@ -648,7 +616,7 @@ html[data-a11y-contrast="high"] .eyebrow {
 
 @media (hover: none) {
   .home-wash::before, .home-wash::after, .home-avatar::after,
-  .home-mix-pattern, .home-mix-stamp, .home-mix::after,
+  .home-mix::after,
   .player-dock::after, [data-testid="jam-button"] { animation: none; }
 }
 

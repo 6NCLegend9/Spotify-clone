@@ -10,7 +10,6 @@
 .mobileAvatar { width: 44px; height: 44px; place-items: center; border-radius: 50%; padding: 6px; }
 .mobileAvatar img, .mobileAvatar span { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .mobileAvatar span { display: grid; place-items: center; background: var(--accent); color: var(--play-ink); font-size: 13px; font-weight: 700; }
-.brand :global(.brand-mark-lockup) { height: 36px; width: 36px; }
 .navbar :global(.navbar-search-cluster) { width: 100%; max-width: none; display: flex; gap: 8px; justify-self: center; }
 .navbar :global(.search-field) { flex: 1; width: 100%; height: 48px; min-height: 48px; border: 2px solid transparent; border-radius: 999px; background: var(--navy-raised); padding: 0 6px 0 12px; gap: 8px; box-shadow: none; }
 .navbar :global(.search-field:hover) { background: var(--navy-panel); border-color: var(--hairline-cyan); }
@@ -28,17 +27,11 @@
 .account { background: var(--navy-raised); width: 48px; height: 48px; padding: 8px; }
 .account img, .account > span { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .account > span { display: grid; place-items: center; background: var(--accent); color: var(--play-ink); font-weight: 700; }
-.accountName { display: none; }
 .accountMore { display: none; }
 .install, .signup { color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .install:hover, .signup:hover { color: #fff; }
 .login { display: flex; align-items: center; min-height: 48px; padding: 0 28px; background: #fff; color: #000; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap; }
 .login:hover { transform: scale(1.03); background: #f0f0f0; }
-:global(.app-shell):has(.navbar) :global(.search-results-layout) { display: grid; grid-template-columns: minmax(220px,.8fr) minmax(0,1.2fr); gap: 24px; align-items: start; }
-:global(.app-shell):has(.navbar) :global(.search-song-row) { display: grid; grid-template-columns: 78px minmax(0,1fr) 44px 42px; align-items: center; gap: 8px; min-height: 64px; padding: 4px 8px; border-radius: 4px; }
-:global(.app-shell):has(.navbar) :global(.search-song-row:hover), :global(.app-shell):has(.navbar) :global(.search-song-row:focus-within) { background: #ffffff12; }
-:global(.app-shell):has(.navbar) :global(.search-song-play) { display: none; position: absolute; left: 20px; width: 40px; height: 40px; align-items: center; justify-content: center; background: #0008; }
-:global(.app-shell):has(.navbar) :global(.search-song-row:hover .search-song-play), :global(.app-shell):has(.navbar) :global(.search-song-row:focus-within .search-song-play) { display: flex; }
 :global(.app-shell):has(.navbar) :global(.app-stage) { border: 0; border-radius: 8px; background: var(--navy-surface); min-width: 0; min-height: 0; }
 :global(.app-shell):has(.navbar) :global(.app-content) { background: transparent; padding-top: 0; }
 :global(.app-shell):has(.navbar) :global(.app-ghost-fibers), :global(.app-shell):has(.navbar) :global(.app-atmosphere), :global(.app-shell):has(.navbar) :global(.home-wash), :global(.app-shell):has(.navbar) :global(.app-ghost-fibers-shade) { display: none; }
@@ -56,8 +49,6 @@
 :global(.app-shell.is-sidebar-collapsed):has(.navbar) :global(.sidebar-head) { padding-inline: 8px; }
 :global(.app-shell):has(.navbar) :global(.sidebar-library-title) { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--muted); font-size: 16px; font-weight: 700; }
 :global(.app-shell):has(.navbar) :global(.sidebar-library-title:hover) { color: #fff; }
-:global(.app-shell):has(.navbar) :global(.kasa-sidebar-nav) { display: none; }
-:global(.app-shell.is-sidebar-collapsed):has(.navbar) :global(.kasa-sidebar-nav) { display: flex; flex-direction: column; padding: 8px; }
 :global(.app-shell):has(.navbar) :global(.nav-link) { border: 0; background: transparent; border-radius: 4px; box-shadow: none; animation: none; min-height: 44px; color: var(--muted); font-size: 14px; }
 :global(.app-shell):has(.navbar) :global(.nav-link:hover), :global(.app-shell):has(.navbar) :global(.nav-link.is-active) { background: #ffffff12; color: #fff; }
 :global(.app-shell):has(.navbar) :global(.kasa-library-scroll) { overflow-y: auto; min-height: 0; flex: 1; padding: 0 8px 12px; scrollbar-gutter: stable; }
@@ -152,10 +143,6 @@
  .account { width: 44px; height: 44px; background: transparent; }
  .account img, .account > span { display: none; }
  .accountMore { display: block; }
- :global(.app-shell):has(.navbar) :global(.search-results-layout) { grid-template-columns: minmax(0,1fr); }
- :global(.app-shell):has(.navbar) :global(.search-song-row) { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 8px; padding: 4px 0; }
- :global(.app-shell):has(.navbar) :global(.search-song-number), :global(.app-shell):has(.navbar) :global(.search-song-row > span:last-child) { display: none; }
- :global(.app-shell):has(.navbar) :global(.search-song-play) { left: 0; }
  :global(.app-shell[data-route="home"]):has(.navbar:not([data-search-opening="true"])) { grid-template-rows: 0 minmax(0,1fr) var(--mobile-player-h) var(--mobile-tabbar-h); }
  :global(.app-shell[data-route="home"]):has(.navbar) .navbar:not([data-search-opening="true"]) { display: none; }
  :global(.app-shell[data-route="home"]):has(.navbar) :global(.page-home) { padding-top: max(16px,env(safe-area-inset-top,0px)); }

@@ -451,7 +451,6 @@ html:not([data-a11y-contrast="high"]) .app-shell[data-route] {
   background: linear-gradient(40deg, var(--mix-shadow), var(--mix-tone));
 }
 .page-home .home-mix .mix-cover { position: absolute; inset: 0; width: 100%; height: 100%; background-size: cover; background-position: center; mix-blend-mode: luminosity; opacity: .8; scale: 1.34; }
-.page-home .home-mix::before { display: none; }
 .page-home .home-mix::after {
   content: "";
   position: absolute;
