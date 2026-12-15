@@ -23,7 +23,9 @@
 .mobilePrevious { display: inline-flex; }
 .mobileFavourite { display: flex; }
 .mobileFavourite :global(button) { width: 44px !important; height: 44px !important; min-width: 44px; }
-@media (max-width: 359px) { .mobilePrevious, .mobileFavourite { display: none; } }
+/* Under 430px the heart would squeeze the title (~57px at 390px); it stays in the full player. Remote stays. */
+@media (max-width: 429px) { .mobileFavourite { display: none; } }
+@media (max-width: 359px) { .mobilePrevious { display: none; } }
 .mobile .mobileRemote { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
 .mobileProgress { position: absolute; inset: auto 11px 0; height: 2px; overflow: hidden; border-radius: 99px; background: #ffffff29; pointer-events: none; }
 .mobileProgress span { display: block; height: 100%; background: var(--accent); transition: width 180ms linear; }
