@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Music, Pause, Play, SkipBack, SkipForward, Trash2, Upload } from "lucide-react";
 import AccessibleDialog from "@/components/AccessibleDialog";
 import EmptyState from "@/components/EmptyState";
@@ -17,6 +17,7 @@ import {
   removeLocalFile,
   saveLocalFile,
 } from "@/utils/localFiles.mjs";
+import { getActiveAccountOwner, subscribeActiveAccountOwner } from "@/utils/accountStorage.mjs";
 import { formatDuration } from "@/utils/trackDuration.mjs";
 import * as localPlayer from "./localPlayerStore";
 
@@ -71,6 +72,8 @@ export default function LocalFilesView() {
   const canSkip = localPlayer.useLocalPlayer(localPlayer.canSkipLocalFile);
   const failedId = localPlayer.useLocalPlayer((state) => state.failedId);
   const eqUnavailable = localPlayer.useLocalPlayer((state) => state.eqUnavailable);
+  // The same owner localFiles.mjs opens its database for, so the list reloads on an account switch.
+  const owner = useSyncExternalStore(subscribeActiveAccountOwner, getActiveAccountOwner, () => undefined);
   const inputRef = useRef(null);
   const listHeadingRef = useRef(null);
 
@@ -84,12 +87,14 @@ export default function LocalFilesView() {
       return undefined;
     }
     let active = true;
+    setFiles([]);
+    setLoaded(false);
     listLocalFiles()
       .then((list) => { if (active) setFiles(list); })
       .catch(() => { if (active) setSupported(false); }) // e.g. private browsing blocks storage
       .finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, []);
+  }, [owner]);
 
   // The player keeps the list so next/previous and auto-advance work after leaving this page.
   useEffect(() => { if (loaded && supported) localPlayer.setFiles(files); }, [files, loaded, supported]);
