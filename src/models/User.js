@@ -65,6 +65,7 @@ const fileSchema = new mongoose.Schema(
 
 fileSchema.index({ resetPasswordToken: 1 }, { sparse: true });
 fileSchema.index({ verificationToken: 1 }, { sparse: true });
+fileSchema.index({ userData: 1 });
 
 export default mongoose.models.user ||
   mongoose.model("user", fileSchema, "user");

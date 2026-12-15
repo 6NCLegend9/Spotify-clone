@@ -95,5 +95,6 @@ const fileSchema = new mongoose.Schema(
 
 fileSchema.index({ user: 1, updatedAt: -1 });
 fileSchema.index({ collaborators: 1 });
+fileSchema.index({ likedBy: 1 });
 
 export default mongoose.models.playlist || mongoose.model("playlist", fileSchema, "playlist");
