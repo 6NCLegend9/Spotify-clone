@@ -244,7 +244,7 @@ Blob publishing scripts and their npm commands are no longer supported.
 
 `.github/workflows/desktop-release.yml` attempts stable releases automatically after pushes to `main`, and also supports manual internal/beta/stable releases. After resolving metadata, it checks the protected signing setup before the web or Windows build. Automatic and manual signed releases fail with a blocked-release diagnostic when signing inputs are missing or invalid. No installer is built or published in that case. Internal releases do not require signing secrets or approval of the signing environment.
 
-`.github/workflows/desktop-internal-auto.yml` also runs on every push to `main`. Until a code-signing certificate is configured, it starts this workflow on the `internal` channel, so every merge publishes a new unsigned internal build.
+`.github/workflows/desktop-internal-auto.yml` runs after every successful Desktop CI run of a push to `main` (unit checks, Windows thumbar and end-to-end jobs; a failed or cancelled run publishes nothing). Until a code-signing certificate is configured, it starts this workflow on the `internal` channel with `source_sha` set to the commit Desktop CI tested, so that exact commit becomes a new unsigned internal build. The version is `<desktop/package.json version>-internal.<run number + 10000>`, raised above the newest internal tag; if an internal tag has a higher base version than `desktop/package.json`, the run stops and asks you to bump `desktop/package.json`. Releases are created as drafts and published only after every asset is uploaded.
 
 Once the required signing inputs are present (or an internal release is requested), the workflow:
 
@@ -277,8 +277,7 @@ Optional operational configuration:
 
 - `HEYKASA_DESKTOP_UPDATE_ROLLOUT_PERCENT`
 - the desktop feature/maintenance switches listed above
-- `HEYKASA_DESKTOP_DOWNLOAD_URL` as an emergency explicit installer override
-- `HEYKASA_DESKTOP_MANIFEST_URL` as an emergency signed-manifest override
+- `HEYKASA_DESKTOP_MANIFEST_URL` (server-side, on Vercel) as an emergency signed-manifest override. Only `/api/desktop/manifest?channel=stable` reads it, and only an envelope that verifies with `HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET` is used. The update feed (`/api/desktop/update/...`) and the download button (`/api/desktop/download`) always use the verified GitHub release, and the desktop app itself has no manifest or feed URL override (unpackaged builds never check for updates).
 
 If no valid signed GitHub stable release is available, the stable manifest stays unpublished instead of inventing or trusting an unsigned update.
 
@@ -299,23 +298,19 @@ If no valid signed GitHub stable release is available, the stable manifest stays
 
 The desktop shell uses the repository's [MIT License](../LICENSE). Packaged builds include `licenses/LICENSE` in the application resources. Preserve this file when redistributing the desktop package.
 
-### Manual download during release migration
+### Website download while there is no signed stable release
 
-`/api/desktop/download` picks the installer in this order: the verified signed stable release; else the newest verified unsigned internal release (`fetchLatestDesktopPreview` in `src/utils/desktopManualDownload.mjs`); else the manual download below.
+`/api/desktop/download` redirects to the newest verified build:
 
-When no verified signed stable release is available, `/api/desktop/manifest`
-can expose a separate `manualDownload` descriptor for the existing
-`desktop-latest/HayKasa-Setup-x64.exe` asset. Its repository, tag, filename,
-uploaded state, size, SHA-256, and canonical GitHub asset URL are pinned and
-validated before `/api/desktop/download` redirects. Mismatched asset metadata fails closed. GitHub metadata is cached for up to
-five minutes; the redirect does not independently verify downloaded bytes. The website labels this as a legacy installer and does not promise
-automatic updates or a verified publisher signature.
+1. the highest-version verified signed stable release (`desktop-v*`);
+2. otherwise the highest-version verified unsigned internal release (`fetchLatestDesktopPreview` in `src/utils/desktopManualDownload.mjs`). The website labels it an "Unsigned preview" and does not promise a verified publisher signature;
+3. otherwise a 404, or a 503 with `Retry-After` when GitHub could not be asked.
 
-This descriptor does not set `published`, `signed`, or the updater's
-`downloadUrl`. Stable and beta automatic updates continue to require the
-verified signed release bundle. A verified stable installer takes precedence
-and replaces the manual fallback automatically. Deploy the web change before
-expecting the production download button to change.
+Once `HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET` is set, a stable lookup that fails (GitHub error or a release that does not verify) answers 503 instead of falling back to the unsigned build. Without the key no stable release can verify yet, so the unsigned build is served.
+
+"Highest version" is chosen among the newest 100 GitHub releases of the channel, not GitHub's list order. A newer release whose updater assets are missing or still uploading is skipped and the previous verified one is served; a complete release whose manifest, `latest.yml`, hash or size does not match fails closed. There is no legacy installer fallback any more (the old `desktop-latest` asset is never offered), and `/api/desktop/manifest` reports the unsigned build only as `manualDownload` with `published: false` and `signed: false`, so it never becomes the signed stable update.
+
+An installed internal build whose update channel is Stable keeps following internal builds until the stable manifest reports a published, signed release newer than it, then moves to Stable. Choosing "Internal test builds" in Settings keeps it on internal.
 
 ### Source-quality playback
 
