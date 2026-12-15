@@ -1,5 +1,5 @@
 // Loaded before ../../src/main.mjs by app.mjs. It only records what the real app does: the
-// playback reports its IPC handler returns, the tray tooltip and menu, the thumbar buttons and
+// main-process playback state after each report, the tray tooltip and menu, the thumbar buttons and
 // the media-key callbacks, so the test can press the same handlers the user would.
 // It also keeps the run on this runner: no real browser opens and no modal dialog blocks.
 import fs from "node:fs";
@@ -30,12 +30,18 @@ if (role === "first") {
   process.on("uncaughtException", (error) => probe.mainErrors.push(`uncaughtException: ${error?.stack || error}`));
   process.on("unhandledRejection", (reason) => probe.mainErrors.push(`unhandledRejection: ${reason?.stack || reason}`));
 
+  // The report handler only acknowledges (returns true), so after each report read the main
+  // process's sanitized state through its own heykasa:mini:state handler, with the same trusted event.
   const handle = ipcMain.handle.bind(ipcMain);
-  ipcMain.handle = (channel, listener) => handle(channel, channel !== "heykasa:playback:report" ? listener : async (event, ...args) => {
-    const state = await listener(event, ...args);
-    probe.reports.push({ at: Date.now(), state });
-    return state;
-  });
+  let readState = null;
+  ipcMain.handle = (channel, listener) => {
+    if (channel === "heykasa:mini:state") readState = listener;
+    return handle(channel, channel !== "heykasa:playback:report" ? listener : async (event, ...args) => {
+      const result = await listener(event, ...args);
+      probe.reports.push({ at: Date.now(), result, state: readState ? await readState(event) : null });
+      return result;
+    });
+  };
 
   const setToolTip = Tray.prototype.setToolTip;
   Tray.prototype.setToolTip = function recordToolTip(text) {

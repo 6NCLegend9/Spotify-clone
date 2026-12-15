@@ -490,6 +490,8 @@ function registerProtocol() {
   // Running an unpacked QA build must not take login callbacks from the
   // installed release. Internal builds are not a public authentication target.
   if (DESKTOP_BUILD_CHANNEL === "internal") return;
+  // `npm start` would point heykasa:// at the dev Electron and steal the installed app's logins.
+  if (!app.isPackaged && process.env.HEYKASA_REGISTER_PROTOCOL !== "1") return;
   if (process.defaultApp && process.argv[1]) {
     app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
   } else {
@@ -767,12 +769,18 @@ function sendPlaybackCommand(command) {
 // shortcut: other apps don't get media keys while HeyKasa has a song loaded; move to a
 // frame-level media session if that becomes a problem.
 const MEDIA_KEYS = { MediaPlayPause: "play-pause", MediaNextTrack: "skip", MediaPreviousTrack: "prev" };
+// True while any media key is ours: another app may hold one of them, so register() can fail per key.
+let mediaKeysHeld = false;
 function syncMediaKeys() {
   const wanted = playbackState.hasTrack === true;
-  if (wanted === globalShortcut.isRegistered("MediaPlayPause")) return;
+  if (wanted === mediaKeysHeld) return;
+  if (!wanted) {
+    for (const key of Object.keys(MEDIA_KEYS)) globalShortcut.unregister(key);
+    mediaKeysHeld = false;
+    return;
+  }
   for (const [key, command] of Object.entries(MEDIA_KEYS)) {
-    if (wanted) globalShortcut.register(key, () => sendPlaybackCommand(command));
-    else globalShortcut.unregister(key);
+    if (globalShortcut.register(key, () => sendPlaybackCommand(command))) mediaKeysHeld = true;
   }
 }
 
@@ -854,7 +862,8 @@ function createMiniPlayer() {
   miniUserHidden = true;
   const window = new BrowserWindow({
     width: 360,
-    height: 148,
+    // 58px card (44px buttons, 42px cover) + 10px margin above and below; taller left an empty card.
+    height: 78,
     icon: resourceIconPath(),
     show: false,
     frame: false,
@@ -974,8 +983,9 @@ function updateTrayMenu() {
   if (!tray || tray.isDestroyed()) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     {
+      // Windows menus read "&" as an accelerator marker ("Simon & Garfunkel" would lose it); "&&" is a literal one.
       label: playbackState.hasTrack
-        ? `${playbackState.playing ? "Playing" : "Paused"} · ${[playbackState.title, playbackState.artist].filter(Boolean).join(" — ") || "Now playing"}`
+        ? `${playbackState.playing ? "Playing" : "Paused"} · ${[playbackState.title, playbackState.artist].filter(Boolean).join(" — ").replace(/&/g, "&&") || "Now playing"}`
         : "Nothing playing",
       enabled: false,
     },
@@ -1198,15 +1208,20 @@ function registerIpcHandlers() {
 
   secureHandle("heykasa:playback:report", (state) => {
     const previous = playbackState;
-    playbackState = sanitizePlaybackState(state);
+    // The page sends the cover only when it changes (desktopProgress.mjs): keep the last one otherwise.
+    const keepArtwork = state && typeof state === "object" && !Object.hasOwn(state, "artwork");
+    playbackState = sanitizePlaybackState(keepArtwork ? { ...state, artwork: previous.artwork } : state);
     if (onlyProgressChanged(previous, playbackState)) {
-      // Once a second while playing: only the mini player's progress line needs it.
-      if (miniWindow && !miniWindow.isDestroyed()) miniWindow.webContents.send("heykasa:playback:state", playbackState);
-      return playbackState;
+      // Once a second while playing: only the mini player's progress line needs it, without the cover.
+      if (miniWindow && !miniWindow.isDestroyed()) {
+        const { position, duration } = playbackState;
+        miniWindow.webContents.send("heykasa:mini:progress", { position, duration });
+      }
+      return true;
     }
     broadcastPlayback();
     syncMediaKeys();
-    return playbackState;
+    return true;
   });
   ipcMain.handle("heykasa:mini:state", (event) => {
     assertMiniOrTrustedIpcEvent(event);

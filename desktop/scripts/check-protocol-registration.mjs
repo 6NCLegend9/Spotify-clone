@@ -9,12 +9,12 @@ const start = source.indexOf("function registerProtocol(");
 const end = source.indexOf("function registerSingleInstance(", start);
 assert(start >= 0 && end > start);
 
-function register(channel, defaultApp = false) {
+function register(channel, defaultApp = false, env = {}) {
   const calls = [];
   const context = vm.createContext({
     DESKTOP_BUILD_CHANNEL: channel, PROTOCOL: "heykasa", path,
-    process: { defaultApp, execPath: "electron.exe", argv: ["electron.exe", "desktop"] },
-    app: { setAsDefaultProtocolClient: (...args) => calls.push(args) },
+    process: { defaultApp, execPath: "electron.exe", argv: ["electron.exe", "desktop"], env },
+    app: { isPackaged: !defaultApp, setAsDefaultProtocolClient: (...args) => calls.push(args) },
   });
   vm.runInContext(`${source.slice(start, end)}; registerProtocol();`, context);
   return calls;
@@ -31,8 +31,13 @@ test("stable and beta packaged apps retain login callback registration", () => {
   }
 });
 
-test("development registration retains executable and app entry point", () => {
-  const calls = register("stable", true);
+test("npm start leaves the installed app's heykasa:// handler alone", () => {
+  assert.deepEqual(register("stable", true), []);
+  assert.deepEqual(register("stable", true, { HEYKASA_REGISTER_PROTOCOL: "0" }), []);
+});
+
+test("opt-in development registration retains executable and app entry point", () => {
+  const calls = register("stable", true, { HEYKASA_REGISTER_PROTOCOL: "1" });
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0], "heykasa");
   assert.equal(calls[0][1], "electron.exe");

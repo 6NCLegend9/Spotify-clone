@@ -174,6 +174,7 @@ async function run() {
   assert.equal(first.canPlay, true);
   assert.equal(first.canSkip, false, "one file: nothing to skip to");
   assert.equal(first.artwork, "", "no cover in a plain WAV");
+  assert.equal(probe.reports.at(-1).result, true, "the report handler acknowledges instead of echoing the state");
   const start = first.position ?? 0;
   await waitFor("report: position advances", () => (lastReport()?.position ?? 0) >= start + 2, { timeout: 15_000 });
   await waitFor("window title", () => main.getTitle() === `${TITLE} — ${ARTIST} · HeyKasa`);
@@ -194,6 +195,14 @@ async function run() {
   assert.equal(view.placeholder, true, "no cover: the placeholder tile");
   assert.equal(view.play, "Pause");
   assert.equal(view.skipDisabled, true);
+  // The Hide "x" sits in the window's right gutter, clear of the card and the Next button.
+  const layout = await js(mini, `(() => {
+    const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+    const card = document.getElementById("root").getBoundingClientRect();
+    return { hide: box("hide"), skip: box("skip"), cardRight: card.right, cardBottom: card.bottom, height: innerHeight };
+  })()`);
+  assert(layout.hide.left >= layout.cardRight, `Hide is outside the card (${JSON.stringify(layout)})`);
+  assert(layout.skip.bottom <= layout.cardBottom && layout.cardBottom <= layout.height, `the card fits the window (${JSON.stringify(layout)})`);
   await sleep(3500);
   const later = await miniView(mini);
   assert(later.width > view.width, `progress line grows (${view.width}% -> ${later.width}%)`);
