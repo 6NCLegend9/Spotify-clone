@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./public/brand/haykasa-banner.png" alt="HeyKasa — free music streaming" width="100%">
+  <img src="./public/haykasa-og.png" alt="HeyKasa — free music streaming" width="100%">
 </p>
 
 <p align="center">
@@ -87,7 +87,6 @@ Open [localhost:3000](http://localhost:3000).
 | --- | --- |
 | YouTube Data API | `YOUTUBE_API_KEY`. Search works without it, but the API is more reliable. |
 | Jam | `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
-| Discord status (Windows) | `NEXT_PUBLIC_DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` |
 | Audio from the media service | See [media-service/README.md](./media-service/README.md). It's off by default. |
 
 Never put secrets in `NEXT_PUBLIC_*` variables, because those are sent to the browser.

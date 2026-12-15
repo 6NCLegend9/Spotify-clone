@@ -1,7 +1,4 @@
-import {
-  PRODUCTION_SITE_URL,
-  normalizeAppOrigin,
-} from "./appOrigin.mjs";
+import { PRODUCTION_SITE_URL } from "./appOrigin.mjs";
 
 // Single source of truth for SEO + metadata.
 export { PRODUCTION_SITE_URL };
@@ -9,10 +6,6 @@ export { PRODUCTION_SITE_URL };
 // Google Sign-In (OAuth) is disabled; the app uses email/password only.
 // The Gmail SMTP mail system is unaffected by this flag.
 export const GOOGLE_SIGN_IN_ENABLED = false;
-
-export function normalizeAppUrl(value, { allowHttp = false } = {}) {
-  return normalizeAppOrigin(value, { allowLocalHttp: allowHttp });
-}
 
 export const SITE_URL = PRODUCTION_SITE_URL;
 export const SITE_NAME = "HeyKasa";

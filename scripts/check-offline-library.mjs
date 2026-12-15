@@ -17,7 +17,7 @@ test("library data the pages read is cached network-first; nothing else under /a
   assert.equal(api("/api/youtube-videos?id=dQw4w9WgXcQ&id=aaaaaaaaaaa"), "library-songs", "song details get their own cache");
   for (const path of ["/api/auth/csrf", "/api/auth/signout", "/api/auth/callback/credentials", "/api/auth/signin", "/api/signup", "/api/forgotPassword",
     "/api/youtube-search?q=x", "/api/youtube-playlist?id=top", "/api/youtube-album?id=x", "/api/youtube-radio", "/api/youtube-channel",
-    "/api/catalog/search", "/api/catalog/lists", "/api/recommendations", "/api/notifications", "/api/userInfo", "/api/settings",
+    "/api/catalog/search", "/api/catalog/lists", "/api/recommendations", "/api/notifications", "/api/settings",
     "/api/favourites", "/api/userPlaylists/like", "/api/followedArtists/releases", "/api/historyx"]) {
     assert.equal(api(path), null, path);
   }

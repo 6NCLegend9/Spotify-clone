@@ -64,10 +64,6 @@ const fileSchema = new mongoose.Schema(
                 ref: "playlist"
             }
         ],
-        language: {
-            type: Array,
-            default: []
-        },
         genres: {
             type: [String],
             default: []
@@ -76,16 +72,6 @@ const fileSchema = new mongoose.Schema(
             {
                 type: mongoose.Schema.Types.ObjectId,
                 ref: "genre"
-            }
-        ],
-        tags: {
-            type: [String],
-            default: []
-        },
-        tagIds: [
-            {
-                type: mongoose.Schema.Types.ObjectId,
-                ref: "tag"
             }
         ],
         followedArtists: {
@@ -140,7 +126,6 @@ const fileSchema = new mongoose.Schema(
             eqBands: { type: [Number], default: [0, 0, 0, 0, 0, 0], validate: (bands) => bands.length === 6 },
             dataSaver: { type: Boolean, default: false },
             audioOnly: { type: Boolean, default: false },
-            wifiOnlyDownloads: { type: Boolean, default: false },
             normalization: { type: String, enum: ["quiet", "normal", "loud"], default: "normal" },
             normalizeLoudness: { type: Boolean, default: false },
             monoAudio: { type: Boolean, default: false },

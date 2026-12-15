@@ -4,7 +4,6 @@ export const PHONE_LANDSCAPE_QUERY =
 export const PHONE_QUERY = `${PHONE_PORTRAIT_QUERY}, ${PHONE_LANDSCAPE_QUERY}`;
 export const COMPACT_TOUCH_QUERY =
   `${PHONE_QUERY}, (pointer: coarse) and (max-width: 1180px)`;
-export const DESKTOP_QUERY = "(min-width: 1181px), (min-width: 768px) and (pointer: fine)";
 
 function finiteDimension(value) {
   const number = Number(value);
@@ -27,24 +26,6 @@ export function nativeAndroidPhoneLayout(viewport = {}) {
     && finiteDimension(viewport.width) > 0 && finiteDimension(viewport.height) > 0
     && finiteDimension(viewport.width) <= 1100
     && (finiteDimension(viewport.width) <= 767 || finiteDimension(viewport.height) <= 600);
-}
-
-export function responsiveLayoutForViewport({ width, height, pointer = "fine" } = {}) {
-  const viewportWidth = finiteDimension(width);
-  const viewportHeight = finiteDimension(height);
-  const pointerKind = pointer === "coarse" ? "coarse" : "fine";
-  const phonePortrait = viewportWidth <= 767;
-  const phoneLandscape =
-    pointerKind === "coarse"
-    && viewportWidth > viewportHeight
-    && viewportHeight <= 540
-    && viewportWidth <= 1100;
-  const phone = phonePortrait || phoneLandscape;
-  const compactTouch =
-    phone
-    || (pointerKind === "coarse" && viewportWidth <= 1180);
-  const desktop = !compactTouch;
-  return { phone, compactTouch, desktop };
 }
 
 export function initialMediaQueryMatch(query, matchMedia) {

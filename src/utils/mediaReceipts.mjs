@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 export const mediaScopeHash = (value, secret) => createHmac("sha256", secret).update(value).digest("hex");
@@ -19,8 +19,4 @@ export function verifyMediaReceipt(token, scope, secret) {
     if (!Number.isFinite(payload.expiresAt) || payload.expiresAt < Date.now() || payload.expiresAt > Date.now() + 25 * 3600_000 || (scope !== null && payload.scope !== scope)) return null;
     return payload;
   } catch { return null; }
-}
-export function newGuestIdentity(secret) {
-  const id = randomBytes(24).toString("hex");
-  return { id, cookie: signMediaReceipt({ id, expiresAt: Date.now() + 24 * 3600_000 }, secret) };
 }

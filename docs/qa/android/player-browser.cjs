@@ -109,7 +109,6 @@ let browser, page;
     let body = { success: true, data: [] };
     if (url.pathname === "/api/auth/session") body = { user: { id: "507f1f77bcf86cd799439013", name: "Mobile player QA", email: "qa@example.invalid" }, expires: "2099-01-01T00:00:00Z" };
     if (url.pathname === "/api/settings") body = { authenticated: true, settings: { privateSession: false, explicitContent: true, fadeEnabled: true, fadeSeconds: .8 } };
-    if (url.pathname === "/api/language") body = { success: true, authenticated: true, language: ["English"] };
     if (url.pathname === "/api/userPlaylists") body = { success: true, data: { playlists: [] } };
     if (url.pathname === "/api/followedArtists") body = { success: true, data: [], artists: [] };
     if (url.pathname === "/api/media/resolve") body = { enabled: false };

@@ -35,7 +35,7 @@ followed releases, and both discovery halves. It deduplicates track IDs and
 canonical recording identities globally. Followed releases contribute to the
 taste half; they are not displayed again in a featured card or another rail.
 The two curated halves replace the static category/mood and overlapping genre
-rows. Mix browsing remains available at `/mix`.
+rows.
 
 Refresh favors unseen songs and playlists. The existing account-scoped session
 cache retains at most 96 displayed video IDs and 24 playlist IDs for up to 24 hours.

@@ -7,7 +7,6 @@ import { toast } from "react-hot-toast";
 import { useDispatch } from "react-redux";
 import { useParams, useRouter } from "next/navigation";
 import { SpotlightCard } from "@/components/ReactBits/SpotlightCard";
-import Link from "next/link";
 import AuthMessage from "@/components/AuthMessage";
 import { validatePassword } from "@/utils/authErrors";
 import { userErrorDetails } from "@/utils/userError";

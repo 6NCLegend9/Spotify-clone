@@ -3,7 +3,6 @@ import { getSessionUser } from "@/utils/sessionAuth";
 import UserData from "@/models/UserData";
 import Playlist from "@/models/Playlist";
 import Genre from "@/models/Genre";
-import Tag from "@/models/Tag";
 import SongRequest from "@/models/SongRequest";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
@@ -26,11 +25,10 @@ export async function GET(request) {
       return apiError("RATE_LIMITED", { retryAfter: rateLimit.retryAfter });
     }
 
-    const [userData, playlists, personalGenres, personalTags, songRequests] = await Promise.all([
+    const [userData, playlists, personalGenres, songRequests] = await Promise.all([
       user.userData ? UserData.findById(user.userData).lean() : Promise.resolve(null),
       Playlist.find({ user: user._id }).lean(),
       Genre.find({ scope: "personal", ownerId: user._id }).select("displayName parentId category createdAt updatedAt").lean(),
-      Tag.find({ scope: "personal", ownerId: user._id }).select("displayName category createdAt updatedAt").lean(),
       SongRequest.find({ user: user._id }).select("query status songId createdAt -_id").lean(),
     ]);
 
@@ -61,15 +59,12 @@ export async function GET(request) {
             friends: (userData.friends || []).map(String),
             searches: userData.searches,
             genres: userData.genres,
-            tags: userData.tags,
             followedArtists: userData.followedArtists,
             followedArtistsMeta: userData.followedArtistsMeta,
             seenNotificationIds: userData.seenNotificationIds,
             genreIds: userData.genreIds,
-            tagIds: userData.tagIds,
             likedPlaylists: userData.likedPlaylists,
             explicitContent: userData.explicitContent,
-            language: userData.language,
             settings: userData.settings,
             createdAt: userData.createdAt,
             updatedAt: userData.updatedAt,
@@ -94,7 +89,6 @@ export async function GET(request) {
         updatedAt: playlist.updatedAt,
       })),
       personalGenres: personalGenres.map(({ _id, displayName, parentId, createdAt, updatedAt }) => ({ id: _id, displayName, parentId, createdAt, updatedAt })),
-      personalTags: personalTags.map(({ _id, displayName, category, createdAt, updatedAt }) => ({ id: _id, displayName, category, createdAt, updatedAt })),
     };
 
     return new NextResponse(JSON.stringify(exportPayload, null, 2), {

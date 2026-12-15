@@ -89,12 +89,7 @@ Both jobs fill only the database named here.
 ### 2.5 When the jobs can run
 
 GitHub shows the **Run workflow** button only for workflows that are on the default branch (`main`).
-Scheduled runs also start only from `main`. So until PR #42 is merged:
-
-- **Catalog import** runs when a commit that changes one of these files is pushed to `feat/pr42-ytdlp-migration`:
-  `scripts/catalog/import.mjs`, `scripts/catalog/catalogBuild.mjs`, `scripts/catalog/youtubeLinks.mjs`, `.github/workflows/catalog-import.yml`.
-  Any later change to these files runs a full import again.
-- **Catalog requests** has no push trigger. It cannot run before the merge.
+Scheduled runs also start only from `main`.
 
 Set the secrets and variables first. A run uses the values that exist when it starts.
 
@@ -102,8 +97,7 @@ Set the secrets and variables first. A run uses the values that exist when it st
 
 ### 3.1 Start it
 
-- **Before the merge**, check the latest MusicBrainz run on the PR branch. The Discogs replay in [the separate guide](discogs-import.md) can run locally and does not require a workflow push.
-- **After the merge:** **Actions** > **Catalog import** > **Run workflow** > branch `main` > **Run workflow**.
+- **Actions** > **Catalog import** > **Run workflow** > branch `main` > **Run workflow**. The Discogs replay in [the separate guide](discogs-import.md) can run locally.
 
 ### 3.2 How long it takes
 
@@ -259,13 +253,13 @@ Running it again is safe: it then finds 0 to clean.
 |---|---|---|
 | Summary says "Written to the database: no (dry run)", no popularity message | `MONGODB_URL` secret missing or misnamed | Add it (2.3), run the import again. |
 | Run is red; summary says "Popularity stopped early" | ListenBrainz failed. Nothing was written. | Wait, then **Re-run jobs** on that run. |
-| Log: `kept N stale catalogSongs …` | Over 10% fewer songs than last time: a bad dump, or you lowered `CATALOG_MAX_SONGS` | Bad dump: wait for the next run. Lower cap on purpose: one run needs `CATALOG_ALLOW_SHRINK=1`. The workflow does not pass it today; ask your coding agent. |
+| Log: `kept N stale catalogSongs …` | Over 10% fewer songs than last time: a bad dump, or you lowered `CATALOG_MAX_SONGS` | Bad dump: wait for the next run. Lower cap on purpose: set the repository variable `CATALOG_ALLOW_SHRINK` to `1` for one run (the workflow passes it through), then clear it. |
 | Import fails while connecting to MongoDB | Network Access blocks GitHub, or wrong user or password | Check 2.2, update the secret, run again. |
 | Log: `search index … not set` | The import could not create the index | Create it in Atlas from `search-indexes.json` (3.4). |
 | Summary: "With tempo" or "With key" is 0 | The AcousticBrainz download failed (warning on the **Download AcousticBrainz tempo and key** step), or its CSV has other column names (log: `AcousticBrainz … skipped … Header: …`). Songs keep the tempo and key they had. | Download failed: wait for the next run. Other column names: post the header line to your coding agent. |
 | Site search shows no songs | Index missing or not **Ready**, or the site reads another database (Preview without Vercel `CATALOG_DB_NAME`) | Check 3.4 and 4.1. Search results are cached up to 15 minutes. |
 | Site still looks like YouTube mode (no "Can't find the song you want?") | Not redeployed, wrong environment ticked, or value not exactly `database` | Fix the variable, redeploy. |
-| No **Run workflow** button | The workflow is not on `main` yet | Push a change to an import file (2.5), or merge. |
+| No **Run workflow** button | The workflow is not on `main` yet | Merge first (2.5). |
 | Requests stay open for days | Requests job not running yet (before merge), YouTube quota used up, or the user's 3 searches a night used. An open request is tried again 7 days after its last try. | Check **Actions** > **Catalog requests** and its last log line. |
 | A song never plays and has no other video | All its videos are dead; it is hidden from search, artist pages and radio | Nothing to do. It comes back if MusicBrainz adds a new link. |
 | History or saved Jams show no titles | Cleanup (5.1) ran and the site is in YouTube mode | Set `CATALOG_SOURCE=database` again and redeploy. |

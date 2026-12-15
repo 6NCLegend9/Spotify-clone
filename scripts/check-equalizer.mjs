@@ -118,7 +118,6 @@ test("local files: audio detection, names and sizes", () => {
 
 test("the equalizer never touches YouTube playback and the UI says files stay on the device", () => {
   assert.doesNotMatch(read("src/components/MusicPlayer/YouTubePlayer.jsx"), /utils\/equalizer|createEqualizerChain/);
-  assert.doesNotMatch(read("src/components/MusicPlayer/Player.jsx"), /utils\/equalizer|createEqualizerChain/);
   assert.match(read("src/components/LocalFiles/LocalFilesView.jsx"), /Your files stay on this device/);
   assert.match(read("src/app/privacy/page.jsx"), /Your files/);
   const settingsPage = read("src/app/settings/page.jsx");

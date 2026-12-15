@@ -1,4 +1,4 @@
-// Actual account-bound UI, privacy boundary and language reducer; session/API are controlled.
+// Actual account-bound UI and privacy boundary; session/API are controlled.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,7 +14,7 @@ function include(file) {
   const key = path.relative(root, file).replaceAll(path.sep, '/');
   if (sources[key]) return key;
   const baseline = process.env.HAYKASA_SETTINGS_SCOPE_BASELINE;
-  const read = baseline && ['GenrePreferences.jsx', 'UpdatesBell.jsx', 'LanguageSync.jsx'].includes(path.basename(file)) ? path.join(baseline, path.basename(file)) : file;
+  const read = baseline && ['GenrePreferences.jsx', 'UpdatesBell.jsx'].includes(path.basename(file)) ? path.join(baseline, path.basename(file)) : file;
   const code = ts.transpileModule(fs.readFileSync(read, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true } }).outputText;
   const dependencies = {}; sources[key] = { code, dependencies };
   for (const [, spec] of code.matchAll(/require\(["']([^"']+)["']\)/g)) {
@@ -26,9 +26,8 @@ function include(file) {
   }
   return key;
 }
-const entries = Object.fromEntries(['GenrePreferences', 'UpdatesBell', 'LanguageSync', 'AccountPrivacyBoundary'].map(name => [name, include(path.join(root, 'src/components', name + '.jsx'))]));
+const entries = Object.fromEntries(['GenrePreferences', 'UpdatesBell', 'AccountPrivacyBoundary'].map(name => [name, include(path.join(root, 'src/components', name + '.jsx'))]));
 entries.storage = include(path.join(root, 'src/utils/accountStorage.mjs'));
-entries.language = include(path.join(root, 'src/redux/features/languagesSlice.js'));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, '.next/app-build-manifest.json'), 'utf8'));
 const css = (manifest.pages['/layout'] || []).filter(name => name.endsWith('.css')).map(name => fs.readFileSync(path.join(root, '.next', name), 'utf8')).join('\n');
 const results = [];
@@ -43,12 +42,12 @@ async function setup(page, kind, mode) {
   await page.evaluate(({ sources, entries, kind, mode }) => {
     window.qaSession = mode === 'guest' ? { data: null, status: 'unauthenticated' }
       : { data: { user: { id: 'A' } }, status: 'authenticated' };
-    window.qaCalls = []; window.qaToasts = []; window.qaPending = []; window.qaApiMode = mode; window.qaLanguage = null; window.qaNotificationRevision = 0; window.qaHold = mode === 'hold' ? ['GET'] : []; window.qaMounted = true;
+    window.qaCalls = []; window.qaToasts = []; window.qaPending = []; window.qaApiMode = mode; window.qaNotificationRevision = 0; window.qaHold = mode === 'hold' ? ['GET'] : []; window.qaMounted = true;
     const toast = message => qaToasts.push(String(message)); toast.error = toast; toast.success = toast;
     const originalInterval = window.setInterval;
     window.setInterval = (callback, ...args) => { window.qaPoll = callback; return originalInterval(callback, ...args); };
     const payload = (url, owner, options) => {
-      if (qaApiMode === "error" && ["/api/genres", "/api/language"].includes(url) && !options.method) throw Error("QA load failure");
+      if (qaApiMode === "error" && url === "/api/genres" && !options.method) throw Error("QA load failure");
       const personal = { id: `${owner}-private`, name: `${owner} private genre`, defaultName: `${owner} private genre`, scope: 'personal', aliases: [] };
       const rock = { id: 'rock', name: 'Rock', defaultName: 'Rock', scope: 'system', aliases: [], children: [] };
       if (url === '/api/settings') return { authenticated: true, genres: [personal.name] };
@@ -56,8 +55,6 @@ async function setup(page, kind, mode) {
         : { genres: [rock, personal], tree: [rock], personalGenres: [personal] };
       if (url.startsWith('/api/genres?')) return { success: true };
       if (url === '/api/recommendations') return { profile: { genres: options.body.genres } };
-      if (url === '/api/language') return options.method === 'PUT' ? { success: true, language: options.body.language }
-        : { authenticated: owner !== 'guest', language: qaLanguage === 'empty' ? [] : qaLanguage === 'null' ? null : owner === 'A' ? ['armenian'] : ['spanish'] };
       if (url === '/api/notifications') return { items: [{ id: `${owner}-release-${qaNotificationRevision}`, type: 'release', title: `${owner} private artist`, body: `${owner} private song`, unread: true, createdAt: new Date().toISOString() }] };
       if (url === '/api/notifications/read') return { success: true };
       throw Error(`Unexpected API ${url}`);
@@ -92,8 +89,7 @@ async function setup(page, kind, mode) {
       new Function('module', 'exports', 'require', source.code)(loaded, loaded.exports, spec => require(source.dependencies[spec]));
       return loaded.exports;
     }
-    const reducer = require(entries.language).default;
-    window.qaStore = RTK.configureStore({ reducer: { languages: reducer, settings: (state = { privateSession: false, browserNotifications: false }) => state } });
+    window.qaStore = RTK.configureStore({ reducer: { settings: (state = { privateSession: false, browserNotifications: false }) => state } });
     window.qaDispatch = qaStore.dispatch;
     const Component = require(entries[kind]).default, Boundary = require(entries.AccountPrivacyBoundary).default;
     window.qaStorage = require(entries.storage);
@@ -105,7 +101,6 @@ async function setup(page, kind, mode) {
     window.qaResolve = (owner, method = 'GET', reject = false) => {
       for (const pending of qaPending.splice(0)) { if (pending.owner === owner && pending.method === method) reject ? pending.reject(Error('QA failure')) : pending.resolve(); else qaPending.push(pending); }
     };
-    window.qaSetLanguage = language => qaDispatch(require(entries.language).setLanguages(language));
     render();
   }, { sources, entries, kind, mode });
   await page.waitForFunction(owner => qaStorage.getActiveAccountOwner() === owner, mode === 'guest' ? null : 'account:A');
@@ -114,7 +109,6 @@ async function settle(page) { await page.evaluate(async () => { await new Promis
 async function ready(page, kind, owner = 'A') {
   if (kind === 'GenrePreferences') await page.getByRole('button', { name: `Remove ${owner} private genre from your picks`, exact: true }).waitFor({ timeout: 2000 });
   if (kind === 'UpdatesBell') await page.waitForFunction(owner => qaCalls.some(call => call.url === '/api/notifications' && call.owner === owner), owner);
-  if (kind === 'LanguageSync') await page.waitForFunction(language => qaStore.getState().languages.languages[0] === language, owner === 'A' ? 'armenian' : 'spanish', { timeout: 2000 });
   await settle(page);
 }
 async function scenario(name, kind, mode, run, viewport = { width: 1440, height: 900 }) {
@@ -134,12 +128,11 @@ async function scenario(name, kind, mode, run, viewport = { width: 1440, height:
       await page.getByText('guest private artist', { exact: true }).waitFor();
       assert(!(await page.evaluate(() => qaCalls)).some(call => call.method !== 'GET'));
     });
-    for (const kind of ['GenrePreferences', 'UpdatesBell', 'LanguageSync']) {
+    for (const kind of ['GenrePreferences', 'UpdatesBell']) {
       await scenario(kind + '-authenticated-switch', kind, 'normal', async page => {
         await ready(page, kind); if (kind === 'UpdatesBell') await page.getByRole('button', { name: /Open notifications/ }).click();
-        const immediate = await page.evaluate(() => { qaHold = ['GET']; qaSetOwner('B'); return { old: document.body.textContent.includes('A private'), language: qaStore.getState().languages.languages }; });
+        const immediate = await page.evaluate(() => { qaHold = ['GET']; qaSetOwner('B'); return { old: document.body.textContent.includes('A private') }; });
         assert.equal(immediate.old, false, 'A data must disappear in the B commit');
-        if (kind === 'LanguageSync') assert.notDeepEqual(immediate.language, ['armenian']);
         await settle(page); await page.evaluate(() => { qaHold = []; qaResolve('B'); }); await ready(page, kind, 'B');
         assert((await page.evaluate(() => qaCalls)).some(call => call.owner === 'B' && call.method === 'GET'), 'B needs its own request');
       });
@@ -149,12 +142,10 @@ async function scenario(name, kind, mode, run, viewport = { width: 1440, height:
         await page.evaluate(() => qaResolve('A')); await settle(page);
         if (kind === 'UpdatesBell') await page.getByRole('button', { name: /Open notifications/ }).click();
         assert.equal(await page.locator('body').innerText().then(text => text.includes('A private')), false);
-        if (kind === 'LanguageSync') assert.deepEqual(await page.evaluate(() => qaStore.getState().languages.languages), ['spanish']);
       });
       await scenario(kind + '-logout-remount', kind, 'normal', async page => {
         await ready(page, kind); await page.evaluate(() => qaSetOwner(null)); await settle(page);
         assert.equal(await page.locator('body').innerText().then(text => text.includes('A private')), false);
-        if (kind === 'LanguageSync') assert.notDeepEqual(await page.evaluate(() => qaStore.getState().languages.languages), ['armenian']);
         await page.evaluate(() => { qaHold = ['GET']; qaSetOwner('B'); qaRemount(); }); await settle(page);
         assert.equal(await page.locator('body').innerText().then(text => text.includes('A private')), false, 'Remount must not restore A module cache');
         await page.evaluate(() => { qaHold = []; qaResolve('B'); }); await ready(page, kind, 'B');
@@ -163,7 +154,6 @@ async function scenario(name, kind, mode, run, viewport = { width: 1440, height:
         await ready(page, kind); if (kind === 'UpdatesBell') await page.getByRole('button', { name: /Open notifications/ }).click();
         await page.evaluate(() => qaStorage.clearLocalAccountCaches({ notify: true })); await settle(page);
         assert.equal(await page.locator('body').innerText().then(text => text.includes('A private')), false);
-        if (kind === 'LanguageSync') assert.notDeepEqual(await page.evaluate(() => qaStore.getState().languages.languages), ['armenian']);
       });
     }
     await scenario('genre-save-loop-stops-on-switch', 'GenrePreferences', 'normal', async page => {
@@ -181,16 +171,6 @@ async function scenario(name, kind, mode, run, viewport = { width: 1440, height:
       await page.getByRole('button', { name: 'Delete custom genre A private genre', exact: true }).click(); await page.getByRole('button', { name: 'Delete', exact: true }).click();
       await page.evaluate(() => { qaSetOwner('B'); qaHold = []; }); await ready(page, 'GenrePreferences', 'B'); await page.evaluate(() => qaResolve('A', 'DELETE')); await settle(page);
       assert.deepEqual(await page.evaluate(() => qaToasts), []); await ready(page, 'GenrePreferences', 'B');
-    });
-    await scenario('language-current-saving-no-hydration-write', 'LanguageSync', 'normal', async page => {
-      await ready(page, 'LanguageSync'); assert.deepEqual(await page.evaluate(() => qaCalls.filter(call => call.method === 'PUT')), []);
-      await page.evaluate(() => qaSetLanguage(['french'])); await settle(page);
-      assert.deepEqual(await page.evaluate(() => qaCalls.filter(call => call.method === 'PUT').map(({ owner, body }) => ({ owner, body }))), [{ owner: 'A', body: { language: ['french'] } }]);
-    });
-    await scenario('language-stale-save-feedback', 'LanguageSync', 'normal', async page => {
-      await ready(page, 'LanguageSync'); await page.evaluate(() => { qaHold = ['PUT']; qaSetLanguage(['french']); }); await settle(page);
-      await page.evaluate(() => { qaSetOwner('B'); qaHold = []; }); await ready(page, 'LanguageSync', 'B'); await page.evaluate(() => qaResolve('A', 'PUT', true)); await settle(page);
-      assert.deepEqual(await page.evaluate(() => qaToasts), []); assert.deepEqual(await page.evaluate(() => qaStore.getState().languages.languages), ['spanish']);
     });
     await scenario('genre-stale-create', 'GenrePreferences', 'normal', async page => {
       await ready(page, 'GenrePreferences'); await page.evaluate(() => { qaHold = ['POST']; });
@@ -223,29 +203,13 @@ async function scenario(name, kind, mode, run, viewport = { width: 1440, height:
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('heykasa.notifications.seen'))), ['guest-release-0']);
       await page.keyboard.press('Escape'); await page.getByRole('dialog').waitFor({ state: 'detached' });
     });
-    await scenario('language-guest-choices-stay-on-device', 'LanguageSync', 'normal', async page => {
-      await ready(page, 'LanguageSync'); await page.evaluate(() => qaSetOwner(null)); await settle(page); await page.evaluate(() => qaSetLanguage(['french'])); await settle(page);
-      await page.evaluate(() => qaSetOwner('B')); await ready(page, 'LanguageSync', 'B'); await page.evaluate(() => qaSetOwner(null)); await settle(page);
-      assert.deepEqual(await page.evaluate(() => qaStore.getState().languages.languages), ['french']); assert.deepEqual(await page.evaluate(() => qaCalls.filter(call => call.method === 'PUT')), []);
-    });
-    await scenario('language-failed-hydration-does-not-write', 'LanguageSync', 'error', async page => {
-      await page.waitForFunction(() => qaToasts.length === 1); await page.evaluate(() => qaSetLanguage(['french'])); await settle(page);
-      assert.deepEqual(await page.evaluate(() => qaCalls.filter(call => call.method === 'PUT')), []);
-    });
-    for (const mode of ['empty', 'null']) await scenario('language-' + mode + '-preference', 'LanguageSync', 'hold', async page => {
-      await page.waitForFunction(() => qaPending.length === 1);
-      await page.evaluate(mode => { qaLanguage = mode; qaHold = []; qaSetOwner('B'); qaResolve('A'); }, mode); await settle(page);
-      assert.deepEqual(await page.evaluate(() => qaStore.getState().languages.languages), mode === 'empty' ? [] : ['english']);
-      assert.deepEqual(await page.evaluate(() => qaCalls.filter(call => call.method === 'PUT')), []);
-      await page.evaluate(() => qaSetLanguage(['german'])); await settle(page); assert.deepEqual(await page.evaluate(() => qaCalls.filter(call => call.method === 'PUT').map(call => call.owner)), ['B']);
-    });
     await scenario('genre-keyboard-current-saving' , 'GenrePreferences', 'normal', async page => {
       await ready(page, 'GenrePreferences'); const pick = page.getByRole('button', { name: 'Add Rock to your picks', exact: true }); await pick.focus(); await page.keyboard.press('Enter'); await settle(page);
       assert.deepEqual(await page.evaluate(() => qaCalls.filter(call => call.method === 'POST').at(-1).body.genres), ['A private genre', 'Rock']);
       await page.screenshot({ path: path.join(output, 'genre-narrow.png') });
     }, { width: 390, height: 844 });
   } finally { await browser.close(); }
-  fs.writeFileSync(path.join(output, 'results.json'), JSON.stringify({ scope: 'Isolated actual components + AccountPrivacyBoundary + installed Redux Toolkit/actual language reducer; controlled API/session, no real accounts/network writes; Chromium only.', results }, null, 2));
+  fs.writeFileSync(path.join(output, 'results.json'), JSON.stringify({ scope: 'Isolated actual components + AccountPrivacyBoundary + installed Redux Toolkit; controlled API/session, no real accounts/network writes; Chromium only.', results }, null, 2));
   for (const result of results) console.log((result.pass ? 'PASS ' : 'FAIL ') + result.name + (result.error ? ': ' + result.error.split('\n')[0] : ''));
   if (results.some(result => !result.pass)) process.exitCode = 1;
 })().catch(error => { console.error(error); process.exitCode = 1; });

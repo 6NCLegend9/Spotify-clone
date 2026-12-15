@@ -88,7 +88,6 @@ module.exports = async function installedContexts({ browser, origin, output }) {
         const fixtures = {
           "/api/auth/session": { user: { id: "507f1f77bcf86cd799439013", name: "Installation QA", email: "qa@example.invalid" }, expires: "2099-01-01T00:00:00Z" },
           "/api/settings": { success: true, authenticated: true, settings: { privateSession: false, explicitContent: true }, genres: [] },
-          "/api/language": { success: true, authenticated: true, language: ["English"] },
           "/api/genres": { success: true, genres: [], tree: [], personal: [] },
           "/api/userPlaylists": { success: true, data: { playlists: [] } },
           "/api/followedArtists": { success: true, data: [], artists: [] },

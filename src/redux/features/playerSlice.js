@@ -283,45 +283,6 @@ const playerSlice = createSlice({
       }
     },
 
-    setActiveSong: (state, action) => {
-      advancePlaybackIntent(state);
-      state.queueUndo = null;
-      state.position = 0;
-      state.restorePosition = null;
-      state.youtubeVideo = null;
-      state.youtubeQueue = [];
-      state.userQueue = [];
-      state.unshuffledQueueEntryIds = [];
-      state.playbackContext = null;
-      state.queueMode = 'collection';
-      syncLegacyQueueMode(state);
-      if (action.payload.song) state.activeSong = decodeTrackFields(action.payload.song);
-      if (action.payload.data) state.currentSongs = action.payload.data.map((song) => decodeTrackFields(song));
-      if (action.payload.i !== undefined && action.payload.i !== null) state.currentIndex = action.payload.i;
-      state.isActive = true;
-      state.isPlaying = true;
-    },
-
-    nextSong: (state, action) => {
-      if (state.currentSongs.length > 0) {
-        advancePlaybackIntent(state);
-        state.activeSong = decodeTrackFields(state.currentSongs[action.payload]);
-        state.currentIndex = action.payload;
-        state.isActive = true;
-        state.isPlaying = true;
-      }
-    },
-
-    prevSong: (state, action) => {
-      if (state.currentSongs.length > 0) {
-        advancePlaybackIntent(state);
-        state.activeSong = decodeTrackFields(state.currentSongs[action.payload]);
-        state.currentIndex = action.payload;
-        state.isActive = true;
-        state.isPlaying = true;
-      }
-    },
-
     playPause: {
       prepare: (playing, { intent = true } = {}) => ({ payload: playing, meta: { intent } }),
       reducer: (state, action) => {
@@ -721,9 +682,6 @@ export const {
   beginPlaybackRequest,
   restorePlayback,
   setPlaybackPosition,
-  setActiveSong,
-  nextSong,
-  prevSong,
   playPause,
   setLocalHold,
   setPlaybackContextMix,

@@ -103,7 +103,6 @@ async function routeCall(file,method,body,url='/api/audit',origin) {
  ['src/app/api/settings/route.js','PUT',(v)=>({settings:{masterVolume:v}})],
  ['src/app/api/settings/route.js','PUT',(v)=>({settings:{fadeSeconds:v}})],
  ['src/app/api/settings/route.js','PUT',(v)=>({settings:{explicitContent:v}})],
- ['src/app/api/language/route.js','PUT',(v)=>({languages:v})],
  ['src/app/api/userPlaylists/route.js','POST',(v)=>({name:v})],
  ['src/app/api/userPlaylists/route.js','POST',(v)=>({name:'Audit',category:v})],
  ['src/app/api/userPlaylists/songs/route.js','POST',(v)=>({playlistID:v,song:'dQw4w9WgXcQ'})],

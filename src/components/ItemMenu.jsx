@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Ellipsis as FiMoreHorizontal } from "lucide-react";
 import { placeAnchoredMenu } from "@/utils/anchoredMenu.mjs";
+import { useDismissOnOutside } from "@/hooks/useDismissOnOutside";
 
 export default function ItemMenu({ label = "Item options", actions = [], className = "", children }) {
   const [open, setOpen] = useState(false);
@@ -38,12 +39,7 @@ export default function ItemMenu({ label = "Item options", actions = [], classNa
     menu.current?.querySelector("button:not(:disabled)")?.focus();
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event) => { if (!menu.current?.contains(event.target) && !trigger.current?.contains(event.target)) setOpen(false); };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
+  useDismissOnOutside(open, () => setOpen(false), [menu, trigger]);
   const close = () => { setOpen(false); trigger.current?.focus(); };
   return <>
     <button ref={trigger} data-item-menu-trigger type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open}

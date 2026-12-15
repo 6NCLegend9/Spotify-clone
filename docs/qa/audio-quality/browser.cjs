@@ -10,7 +10,6 @@ const modules = Object.fromEntries([
   ['@/utils/eqPresets', 'src/utils/eqPresets.js'],
   ['@/utils/nativeAudio.mjs', 'src/utils/nativeAudio.mjs'],
   ['./nativeAudioGraph.mjs', 'src/components/MusicPlayer/media/nativeAudioGraph.mjs'],
-  ['./useAudioEq', 'src/hooks/useAudioEq.js'],
 ].map(([key, file]) => [key, ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
 }).outputText]));
@@ -84,40 +83,9 @@ const modules = Object.fromEntries([
       assert.ok(measured.mono.maxError < 1e-6 && measured.mono.monoDifference < 1e-6, 'Mono must average channels once');
       assert.ok(measured.boosted.peak <= 1.001, 'Boosted EQ must retain output headroom: ' + JSON.stringify(measured.boosted));
       assert.deepEqual(measured.volume, [25, 18, 18], 'Browser graph, native Android and iframe volume must each apply level once');
-      await page.addScriptTag({path: path.join(root, 'node_modules/react/umd/react.development.js')});
-      await page.addScriptTag({path: path.join(root, 'node_modules/react-dom/umd/react-dom.development.js')});
-      const lifecycle = await page.evaluate(async sources => {
-        const cache = {}, contexts = [], OriginalContext = window.AudioContext || window.webkitAudioContext;
-        window.AudioContext = function () {const context = new OriginalContext(); contexts.push(context); return context;};
-        function require(name) {
-          if (name === 'react') return window.React;
-          if (name === '@/components/MusicPlayer/media/nativeAudioGraph.mjs') name = './nativeAudioGraph.mjs';
-          if (cache[name]) return cache[name].exports;
-          const module = {exports: {}}; cache[name] = module;
-          new Function('module', 'exports', 'require', sources[name])(module, module.exports, require);
-          return module.exports;
-        }
-        const useAudioEq = require('./useAudioEq').default;
-        function Player() {
-          const ref = React.useRef(null);
-          useAudioEq(ref, {bands: [0,0,0,0,0,0], normalization: 'normal', monoAudio: false});
-          return React.createElement('audio', {ref});
-        }
-        const host = document.createElement('div'); document.body.append(host);
-        const root = ReactDOM.createRoot(host);
-        root.render(React.createElement(React.StrictMode, null, React.createElement(Player)));
-        await new Promise(resolve => setTimeout(resolve, 100));
-        const mounted = contexts.map(context => context.state);
-        root.unmount();
-        await new Promise(resolve => setTimeout(resolve, 50));
-        return {count: contexts.length, mounted, unmounted: contexts.map(context => context.state)};
-      }, modules);
-      assert.equal(lifecycle.count, 1, 'Strict Mode must reuse one real media source/context');
-      assert.ok(lifecycle.mounted.every(state => state !== 'closed'));
-      assert.deepEqual(lifecycle.unmounted, ['closed'], 'Unmount must release the audio context');
       assert.deepEqual(errors, []);
       assert.deepEqual(network, []);
-      results.push({engine, status: 'passed', sampleRateHz: 48000, ...measured, lifecycle});
+      results.push({engine, status: 'passed', sampleRateHz: 48000, ...measured});
       console.log('PASS: ' + engine + ' real DSP: flat waveform preservation, one quiet gain, stereo/mono, EQ headroom and provider volume');
     } finally {await browser.close();}
   }

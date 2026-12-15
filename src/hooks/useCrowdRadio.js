@@ -138,7 +138,7 @@ export default function useCrowdRadio({ code, role, status, enabled = true }) {
     if (!authority || authority.scope !== roomScope || scope.key !== requestKey || !active || role !== "host"
       || !accountScope.isCurrent() || pending.current?.scope === scope) return;
     const player = store.getState().player;
-    if (player.playbackOwner !== accountScope.owner || player.activeSong?.id) return;
+    if (player.playbackOwner !== accountScope.owner) return;
     const { seeds } = blendProfiles(members);
     if (seeds.length === 0) {
       setError({ scope: roomScope, message: "Nobody in the room has shared any taste yet." });

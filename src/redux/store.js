@@ -5,7 +5,6 @@ import thunk from "redux-thunk";
 
 import playerReducer from "./features/playerSlice";
 import loadingBarReducer from "./features/loadingBarSlice";
-import languagesReducer from "./features/languagesSlice";
 import settingsReducer from "./features/settingsSlice";
 import appearanceReducer from "./features/appearanceSlice";
 import transitionsReducer from "./features/transitionsSlice";
@@ -37,13 +36,8 @@ const persistConfig = (key, extra = {}) => ({
   ...extra,
 });
 
-// Each slice gets its own persistReducer wrapper so the state shape (state.languages,
-// state.settings) stays unchanged for every existing useSelector call site.
-const languagePersistedReducer = persistReducer(
-  persistConfig("languages"),
-  languagesReducer
-);
-
+// The settings slice gets its own persistReducer wrapper so the state shape
+// (state.settings) stays unchanged for every existing useSelector call site.
 const settingsPersistedReducer = persistReducer(
   persistConfig("settings", {
     version: 6,
@@ -65,7 +59,6 @@ export const RESET_STORE = "store/reset";
 const combinedReducer = combineReducers({
   player: playerReducer,
   loadingBar: loadingBarReducer,
-  languages: languagePersistedReducer,
   settings: settingsPersistedReducer,
   appearance: appearanceReducer,
   transitions: transitionsReducer,
