@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchYouTubeMusicAlbum } from "@/utils/youtubeApi";
 import { isMusicAlbumId } from "@/utils/artistMusicCatalog.mjs";
-import { getClientKey, isRateLimited } from "@/utils/rateLimit";
+import { getClientKey, isRateLimited, rateLimitUserId } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { catalogEnabled } from "@/utils/catalog.mjs";
 import { catalogAlbum } from "@/utils/catalogArtists.mjs";
@@ -12,7 +12,8 @@ export const maxDuration = 15;
 
 export async function GET(request) {
   try {
-    const limit = await isRateLimited(getClientKey(request), { windowMs: 60_000, max: 30 });
+    const userId = await rateLimitUserId(request);
+    const limit = await isRateLimited(getClientKey(request, "", userId), { windowMs: 60_000, max: 30 });
     if (limit.limited) return apiError("RATE_LIMITED", { retryAfter: limit.retryAfter });
     const id = request.nextUrl.searchParams.get("id")?.trim() || "";
     const catalog = catalogEnabled();

@@ -155,5 +155,6 @@ const fileSchema = new mongoose.Schema(
 
 fileSchema.index({ playlists: 1 });
 fileSchema.index({ likedPlaylists: 1 });
+fileSchema.index({ friends: 1 });
 
 export default mongoose.models.userData || mongoose.model("userData", fileSchema, "userData");

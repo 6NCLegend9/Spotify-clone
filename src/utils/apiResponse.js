@@ -6,6 +6,7 @@ import {
   ApiRouteError,
   apiErrorStatus,
   buildApiErrorEnvelope,
+  errorLogDetails,
   readRequestJson,
 } from "./apiResponseCore.mjs";
 
@@ -46,6 +47,9 @@ export function handleApiError(error, context = "API request") {
   }
 
   const requestId = randomUUID();
-  console.error(JSON.stringify(diagnosticRecord("api_error", { code: "INTERNAL_ERROR", requestId })));
+  console.error(JSON.stringify({
+    ...diagnosticRecord("api_error", { code: "INTERNAL_ERROR", requestId }),
+    ...errorLogDetails(error, context),
+  }));
   return apiError("INTERNAL_ERROR", { requestId });
 }

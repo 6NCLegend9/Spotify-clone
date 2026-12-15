@@ -37,3 +37,13 @@ test("installed ODM still validates actual playlist items and user fields withou
   user.sessionVersion = -1;
   assert.ok(user.validateSync()?.errors.sessionVersion);
 });
+
+test("lookup fields used by friends, account deletion and likes have indexes (autoIndex builds them)", async () => {
+  const keys = (model) => model.schema.indexes().map(([key]) => JSON.stringify(key));
+  const { default: User } = await import("../src/models/User.js");
+  const { default: UserData } = await import("../src/models/UserData.js");
+  const { default: Playlist } = await import("../src/models/Playlist.js");
+  assert.ok(keys(User).includes('{"userData":1}'));
+  assert.ok(keys(UserData).includes('{"friends":1}'));
+  assert.ok(keys(Playlist).includes('{"likedBy":1}'));
+});

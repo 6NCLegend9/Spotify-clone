@@ -133,3 +133,17 @@ export function artistSearchPipeline(query, limit = 8) {
     { $project: { name: 1, youtubeChannelId: 1 } },
   ];
 }
+
+/** fn over items with at most `limit` calls running at once; results in the order of items. */
+export async function mapLimited(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}

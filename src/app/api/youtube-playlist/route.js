@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { hasYouTubeApiKey, youtubeFetch, hydrateYoutubeCatalogTracks, parseIsoDuration } from "@/utils/youtubeApi";
 import { cleanTitle } from "@/utils/text";
 import { filterMusicPlaybackResults } from "@/utils/officialMusicSearch.mjs";
-import { getClientKey, isRateLimited } from "@/utils/rateLimit";
+import { getClientKey, isRateLimited, rateLimitUserId } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { catalogEnabled, getList } from "@/utils/catalog.mjs";
 import { catalogListId, playlistResponse } from "@/utils/catalogLists.mjs";
@@ -93,7 +93,8 @@ async function catalogPlaylist(playlistId) {
 
 export async function GET(request) {
   try {
-    const rateLimit = await isRateLimited(getClientKey(request), { windowMs: 60_000, max: 30 });
+    const userId = await rateLimitUserId(request);
+    const rateLimit = await isRateLimited(getClientKey(request, "", userId), { windowMs: 60_000, max: 30 });
     if (rateLimit.limited) {
       return apiError("RATE_LIMITED", {
         retryAfter: rateLimit.retryAfter,

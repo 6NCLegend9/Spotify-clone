@@ -406,8 +406,8 @@ if (process.env.MONGODB_URL && popularityError) {
     }
   }
   // Removes what this run no longer has, unless the catalog would shrink by more than 10% (a bad dump).
-  async function removeStale(Model, filter, written) {
-    const before = await Model.countDocuments(filter);
+  // before: counted before this run's upserts, which would otherwise add new songs to it.
+  async function removeStale(Model, filter, written, before) {
     const stale = { ...filter, fetchedAt: { $lt: runStart } };
     if (written < before * 0.9 && process.env.CATALOG_ALLOW_SHRINK !== "1") {
       log(`kept ${await Model.countDocuments(stale)} stale ${Model.collection.collectionName}: run has ${written}, database had ${before}`);
@@ -416,6 +416,8 @@ if (process.env.MONGODB_URL && popularityError) {
     return (await Model.deleteMany(stale)).deletedCount;
   }
 
+  const songFilter = { source: "musicbrainz", requested: { $ne: true } };
+  const [songsBefore, artistsBefore] = await Promise.all([CatalogSong.countDocuments(songFilter), CatalogArtist.countDocuments({})]);
   // The player's reports set dead and broken; the import leaves dead alone.
   await upsertAll(CatalogSong, songs, { broken: false }, ["album", "durationSec", ...acousticFields]);
   // Labels make videos private for a while: once a month dead marks are forgotten, and the player
@@ -427,10 +429,13 @@ if (process.env.MONGODB_URL && popularityError) {
   ], { updatePipeline: true });
   await upsertAll(CatalogArtist, [...artistDocs.values()], { similar: [] }, ["youtubeChannelId"]);
   // Songs added for a "Request this song" stay even when they are below the cap.
-  report.removedSongs = await removeStale(CatalogSong, { source: "musicbrainz", requested: { $ne: true } }, songs.length);
-  report.removedArtists = await removeStale(CatalogArtist, {}, artistDocs.size);
-  await CatalogList.bulkWrite(lists.map((list) => ({ replaceOne: { filter: { _id: list._id }, replacement: list, upsert: true } })));
-  await CatalogList.deleteMany({ _id: { $nin: lists.map((list) => list._id) } });
+  report.removedSongs = await removeStale(CatalogSong, songFilter, songs.length, songsBefore);
+  report.removedArtists = await removeStale(CatalogArtist, {}, artistDocs.size, artistsBefore);
+  // A run that built no lists keeps the old ones rather than emptying Browse.
+  if (lists.length) {
+    await CatalogList.bulkWrite(lists.map((list) => ({ replaceOne: { filter: { _id: list._id }, replacement: list, upsert: true } })));
+    await CatalogList.deleteMany({ _id: { $nin: lists.map((list) => list._id) } });
+  } else log("no lists built: the old lists are kept");
 
   // Atlas Search indexes (scripts/catalog/search-indexes.json); a local MongoDB has none.
   for (const { collection, name, definition } of JSON.parse(readFileSync(new URL("./search-indexes.json", import.meta.url)))) {

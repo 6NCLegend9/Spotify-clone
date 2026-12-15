@@ -142,10 +142,15 @@ export async function PUT(request) {
         resetPasswordExpires: { $gt: Date.now() },
       },
       {
+        // The reset link reached this inbox, which proves it is the owner's: verify the
+        // email, so an unverified sign-up by someone else cannot keep the address.
         $set: {
           password: hashedPassword,
           resetPasswordToken: null,
           resetPasswordExpires: null,
+          isVerified: true,
+          verificationToken: null,
+          verificationTokenExpires: null,
         },
         $inc: { sessionVersion: 1 },
       },

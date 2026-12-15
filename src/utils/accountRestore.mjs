@@ -5,6 +5,7 @@ import { normalizePlaylistCategory } from "./playlistThemes.js";
 import { MAX_SAVED_TRANSITIONS, parseTransition } from "./transitionStore.mjs";
 import { DEFAULT_MIX, parsePlaylistMix } from "./transitions.mjs";
 import { validatedSettings } from "./userSettingsValidation.mjs";
+import { MAX_NOT_INTERESTED } from "./recommendationFeedback.mjs";
 
 // Turns a HeyKasa export file into data that is safe to merge into the
 // signed-in account. Everything is re-validated with the limits the app uses
@@ -17,7 +18,7 @@ export const RESTORE_LIMITS = Object.freeze({
   history: 100,
   searches: 30,
   followedArtists: 100,
-  notInterested: 500,
+  notInterested: MAX_NOT_INTERESTED,
   labels: 50,
   playlists: 200,
   playlistSongs: 500,

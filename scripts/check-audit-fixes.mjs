@@ -36,3 +36,150 @@ test("the Arcade allow-list never reaches browser code", async () => {
     assert.doesNotMatch(await readFile(file, "utf8"), /^["']use client["']/m, `${file} must stay server-only`);
   }
 });
+
+// --- Server audit fixes (Dec 2026) ---
+import crypto from "node:crypto";
+import { readFileSync as readSource } from "node:fs";
+import ts from "typescript";
+import * as identities from "../src/utils/sessionIdentity.mjs";
+import * as authErrors from "../src/utils/authErrors.js";
+import { errorLogDetails } from "../src/utils/apiResponseCore.mjs";
+
+const esm = (value) => ({ __esModule: true, default: value });
+function loadServer(file, dependencies, env = {}) {
+  const source = ts.transpileModule(readSource(new URL(file, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const loaded = { exports: {} };
+  new Function("require", "module", "exports", "process", source)((name) => {
+    assert.ok(Object.hasOwn(dependencies, name), `Unexpected dependency ${name}`);
+    return dependencies[name];
+  }, loaded, loaded.exports, { env });
+  return loaded.exports;
+}
+const USER_ID = "0123456789abcdef01234567";
+function limiter(token = null) {
+  return loadServer("../src/utils/rateLimit.js", {
+    crypto: esm(crypto), "next-auth/jwt": { getToken: async () => token },
+    "@/models/RateLimit": esm({}), "@/utils/dbconnect": esm(async () => {}),
+    "@/utils/authToken": { tokenOptions: (req) => ({ req }) }, "@/utils/sessionIdentity.mjs": identities,
+  }, { NODE_ENV: "test" });
+}
+
+test("rate-limit keys: signed-in callers by account id, guests by address, NextAuth plain headers too", async () => {
+  const request = new Request("https://heykasa.test/api/lyrics", { headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" } });
+  const guest = limiter();
+  assert.equal(await guest.rateLimitUserId(request), "");
+  assert.equal(guest.getClientKey(request), "request:203.0.113.9");
+  const signedIn = limiter({ id: USER_ID, sub: USER_ID, sessionVersion: 0 });
+  const userId = await signedIn.rateLimitUserId(request);
+  assert.equal(userId, USER_ID);
+  assert.equal(signedIn.getClientKey(request, "youtube-radio", userId), `request:youtube-radio:user:${USER_ID}`);
+  assert.equal(await limiter({ id: "not-an-account" }).rateLimitUserId(request), "", "a token without a session identity is a guest");
+  assert.equal(guest.clientAddress({ headers: { "x-real-ip": "198.51.100.7" } }), "198.51.100.7");
+  assert.equal(guest.clientAddress({ headers: {} }), "unknown");
+});
+
+test("login lockout: a stranger's failed tries cannot lock the owner out, and one address has a ceiling", async () => {
+  const rateLimit = limiter();
+  const { authOptions } = loadServer("../src/utils/authOptions.js", {
+    "next-auth/providers/credentials": esm((options) => options),
+    "next-auth/providers/google": esm(() => null),
+    "@/models/User": esm({ findOne: () => ({ select: async () => null }) }),
+    "@/models/UserData": esm({}),
+    bcryptjs: esm({ compare: async () => false }),
+    "@/utils/dbconnect": esm(async () => {}),
+    "@/utils/rateLimit": rateLimit,
+    "@/utils/authErrors": authErrors,
+    "@/utils/userAccount": { ensureUserData: async () => {} },
+    "@/utils/siteConfig": { GOOGLE_SIGN_IN_ENABLED: false },
+    "@/utils/sessionAuth": { resolveSessionUser: async () => null, SessionLookupUnavailableError: class extends Error {} },
+    "@/utils/sessionIdentity.mjs": identities,
+    "@/utils/appOrigin.mjs": {}, "@/utils/trustedOrigin": {},
+    "@/utils/diagnostics.mjs": { logServerDiagnostic: () => {} },
+    "@/utils/arcadeAccess": {},
+  }, { NODE_ENV: "test" });
+  const [provider] = authOptions.providers;
+  const attempt = async (email, ip) => {
+    try {
+      await provider.authorize({ email, password: "Wrong-password-1!" }, { headers: { "x-forwarded-for": ip } });
+    } catch (error) {
+      return error.code || error.message;
+    }
+    return "signed in";
+  };
+  const { invalidCredentials, rateLimited } = authErrors.AUTH_FAILURE_CODES;
+  for (let i = 0; i < 10; i += 1) assert.equal(await attempt("owner@example.invalid", "203.0.113.66"), invalidCredentials);
+  assert.equal(await attempt("owner@example.invalid", "203.0.113.66"), rateLimited);
+  assert.equal(await attempt("owner@example.invalid", "198.51.100.20"), invalidCredentials, "the owner's own address is not locked");
+  for (let i = 0; i < 39; i += 1) assert.equal(await attempt(`spray${i}@example.invalid`, "203.0.113.66"), invalidCredentials);
+  assert.equal(await attempt("another@example.invalid", "203.0.113.66"), rateLimited, "50 tries per address per 15 minutes");
+});
+
+test("unexpected API errors log their name, code and message without connection-string credentials", () => {
+  const error = Object.assign(new Error(`connect failed for mongodb+srv://admin:s3cr3t@cluster0.example.net/app and mongodb://u:p@10.0.0.2:27017 ${"x".repeat(400)}`), { name: "MongoServerSelectionError", code: "ECONNREFUSED" });
+  const details = errorLogDetails(error, "get playlists");
+  assert.equal(details.context, "get playlists");
+  assert.equal(details.name, "MongoServerSelectionError");
+  assert.equal(details.errorCode, "ECONNREFUSED");
+  assert.equal(details.message.length, 300);
+  assert.match(details.message, /mongodb\+srv:\/\/cluster0\.example\.net\/app/);
+  assert.doesNotMatch(JSON.stringify(details), /s3cr3t|admin:|u:p@/);
+  assert.equal(errorLogDetails("plain", "x").message, "plain");
+});
+
+test("account export includes the friend code, saved song lengths and the hosted Jam rooms", async () => {
+  const query = (rows, seen) => ({ select: (fields) => { seen?.push(fields); return { lean: async () => rows }; }, lean: async () => rows });
+  const jamQueries = [];
+  const route = loadServer("../src/app/api/account/export/route.js", {
+    "next/server": { NextResponse: Response },
+    "@/utils/sessionAuth": { getSessionUser: async () => ({ _id: { toString: () => USER_ID }, userData: "data", email: "qa@example.invalid" }) },
+    "@/models/UserData": esm({ findById: () => query({ friendCode: "KASA-1234", favouriteDurations: { dQw4w9WgXcQ: 213 } }) }),
+    "@/models/Playlist": esm({ find: () => query([]) }),
+    "@/models/Genre": esm({ find: () => query([]) }),
+    "@/models/SongRequest": esm({ find: () => query([]) }),
+    "@/models/JamRoom": esm({ find: (filter) => { jamQueries.push(filter); return query([
+      { name: "Friday", persistent: true, savedQueue: [{ id: "dQw4w9WgXcQ" }], savedTrack: { id: "dQw4w9WgXcQ" }, startedAt: Date.UTC(2026, 11, 1), hostSeenAt: new Date(Date.UTC(2026, 11, 2)) },
+    ]); } }),
+    "@/utils/apiResponse": { apiError: (code) => Response.json({ code }, { status: 500 }), handleApiError: (error) => { throw error; } },
+    "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
+    "@/utils/listeningInsights.mjs": { retainedListeningEvents: () => [] },
+  });
+  const body = await (await route.GET(new Request("https://heykasa.test/api/account/export"))).json();
+  assert.deepEqual(jamQueries, [{ hostId: USER_ID }], "Jam rooms keep account ids as strings");
+  assert.equal(body.profile.friendCode, "KASA-1234");
+  assert.deepEqual(body.profile.favouriteDurations, { dQw4w9WgXcQ: 213 });
+  assert.deepEqual(body.jamRooms, [{
+    name: "Friday", persistent: true, savedQueue: [{ id: "dQw4w9WgXcQ" }], savedTrack: { id: "dQw4w9WgXcQ" },
+    createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
+  }]);
+});
+
+test("Week on Kasa: one $inc upsert per play, retried once when a parallel first play inserted it", async () => {
+  const weekPulse = await import("../src/utils/weekPulse.mjs");
+  const videoIds = await import("../src/utils/youtubeVideoId.mjs");
+  assert.equal(weekPulse.weekPulseExpiresAt(new Date("2026-12-15T13:00:00Z")).toISOString(), "2026-12-28T00:00:00.000Z");
+  assert.equal(weekPulse.weekPulseExpiresAt(new Date("2026-12-20T23:59:00Z")).toISOString(), "2026-12-28T00:00:00.000Z");
+  assert.equal(weekPulse.weekPulseExpiresAt(new Date("2026-12-21T00:00:00Z")).toISOString(), "2027-01-04T00:00:00.000Z");
+  const calls = [];
+  let duplicate = true;
+  const store = loadServer("../src/utils/weekPulseStore.mjs", {
+    "@/utils/dbconnect": esm(async () => {}),
+    "@/models/WeekPulse": esm({ updateOne: async (...args) => {
+      calls.push(args);
+      if (duplicate) { duplicate = false; throw Object.assign(new Error("E11000"), { code: 11000 }); }
+    } }),
+    "@/utils/weekPulse.mjs": weekPulse, "@/utils/youtubeVideoId.mjs": videoIds,
+  });
+  await store.incrementWeekPulse("dQw4w9WgXcQ");
+  assert.equal(calls.length, 2);
+  const [[filter, update, options], [, , retryOptions]] = calls;
+  assert.deepEqual(Object.keys(filter), ["weekKey", "id"]);
+  assert.equal(filter.id, "dQw4w9WgXcQ");
+  assert.deepEqual(update.$inc, { plays: 1 });
+  assert.ok(update.$setOnInsert.expiresAt instanceof Date);
+  assert.deepEqual([options, retryOptions], [{ upsert: true }, undefined]);
+  await store.incrementWeekPulse("not a video");
+  assert.equal(calls.length, 2);
+  assert.deepEqual(weekPulse.publicPulseTracks([{ id: "dQw4w9WgXcQ", plays: 2 }, { id: "aaaaaaaaaaa", plays: 9 }]), [{ id: "aaaaaaaaaaa" }, { id: "dQw4w9WgXcQ" }]);
+});

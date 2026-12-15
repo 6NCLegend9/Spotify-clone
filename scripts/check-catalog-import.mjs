@@ -25,7 +25,40 @@ function dump(dir, tables) {
   }
 }
 
-function runImport() {
+// A stand-in for mongoose (not installed here): it keeps document ids per collection, records
+// what the import does, and writes that to fake-db.json when the import exits.
+const FAKE_MONGOOSE = `import { writeFileSync } from "node:fs";
+const start = JSON.parse(process.env.FAKE_DB || "{}");
+const collections = {};
+const ops = [];
+const state = (name) => (collections[name] ||= { untouched: new Set(start[name] || []), all: new Set(start[name] || []) });
+process.on("exit", () => writeFileSync("fake-db.json", JSON.stringify({ ops,
+  collections: Object.fromEntries(Object.entries(collections).map(([name, c]) => [name, [...c.all].sort()])) })));
+class Schema { index() {} }
+function model(name, schema, collectionName) {
+  const c = state(collectionName);
+  const touch = (id) => { c.untouched.delete(id); c.all.add(id); };
+  return {
+    collection: { collectionName, bulkWrite: async (writes) => { writes.forEach((w) => touch(w.updateOne.filter._id)); ops.push([collectionName, "upsert", writes.length]); } },
+    createIndexes: async () => {},
+    updateMany: async () => ({ modifiedCount: 0 }),
+    bulkWrite: async (writes) => { writes.forEach((w) => touch(w.replaceOne.filter._id)); ops.push([collectionName, "replace", writes.length]); },
+    countDocuments: async (filter = {}) => (filter.fetchedAt ? c.untouched.size : c.all.size),
+    deleteMany: async (filter = {}) => {
+      const gone = filter.fetchedAt ? [...c.untouched] : [...c.all].filter((id) => !filter._id.$nin.includes(id));
+      gone.forEach((id) => { c.all.delete(id); c.untouched.delete(id); });
+      ops.push([collectionName, "delete", gone.length]);
+      return { deletedCount: gone.length };
+    },
+  };
+}
+const search = { listSearchIndexes: () => ({ toArray: async () => [] }), createSearchIndex: async () => {} };
+const mongoose = { Schema, models: {}, model, connect: async () => {}, disconnect: async () => {}, connection: { db: { collection: () => search } } };
+mongoose.connection.useDb = () => mongoose;
+export default mongoose;
+`;
+
+function runImport({ env: extraEnv = {}, fakeDb, withSongs = true } = {}) {
   const work = mkdtempSync(path.join(tmpdir(), "catalog-import-"));
   try {
     dump(path.join(work, "core"), {
@@ -40,7 +73,7 @@ function runImport() {
         ["12", "u-12", "https://youtu.be/dQw4w9WgXcQ"],
         ["13", "u-13", "https://youtu.be/nirvanaLive"],
       ],
-      l_recording_url: [["1", "100", "1000", "10"], ["2", "101", "1001", "12"], ["3", "103", "1002", "13"]],
+      l_recording_url: withSongs ? [["1", "100", "1000", "10"], ["2", "101", "1001", "12"], ["3", "103", "1002", "13"]] : [],
       l_artist_url: [["1", "102", "500", "11"]],
       link: [
         ["100", "1", N, N, N, N, N, N, "1", "2020-01-01", "f"],
@@ -120,10 +153,19 @@ function runImport() {
       const mbids = JSON.parse(init.body).recording_mbids;
       return new Response(JSON.stringify(mbids.map((mbid, i) => ({ recording_mbid: mbid, total_user_count: 100 - i, total_listen_count: 1000 }))), { status: 200 });
     };\n`);
-    const env = { ...process.env };
-    delete env.MONGODB_URL;
+    const env = { ...process.env, ...extraEnv };
+    if (!("MONGODB_URL" in extraEnv)) delete env.MONGODB_URL;
+    if (fakeDb) {
+      writeFileSync(path.join(work, "fake-mongoose.mjs"), FAKE_MONGOOSE);
+      writeFileSync(path.join(work, "hooks.mjs"), `export async function resolve(specifier, context, next) {
+        return specifier === "mongoose" ? { url: ${JSON.stringify(pathToFileURL(path.join(work, "fake-mongoose.mjs")).href)}, shortCircuit: true } : next(specifier, context);
+      }\n`);
+      writeFileSync(stub, `import { register } from "node:module";\nregister(${JSON.stringify(pathToFileURL(path.join(work, "hooks.mjs")).href)});\n${readFileSync(stub, "utf8")}`);
+      Object.assign(env, { MONGODB_URL: "mongodb://fake.invalid/catalogtest", FAKE_DB: JSON.stringify(fakeDb) });
+    }
     const log = execFileSync(process.execPath, ["--import", pathToFileURL(stub).href, path.join(root, "scripts/catalog/import.mjs"), "core", "derived", "canonical", "acousticbrainz"], { cwd: work, env, stdio: "pipe" }).toString();
-    return { report: JSON.parse(readFileSync(path.join(work, "catalog-import.json"), "utf8")), log };
+    const db = fakeDb ? JSON.parse(readFileSync(path.join(work, "fake-db.json"), "utf8")) : null;
+    return { report: JSON.parse(readFileSync(path.join(work, "catalog-import.json"), "utf8")), log, db };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -156,4 +198,28 @@ test("import dry run: songs, album years from release dates, decade lists, tempo
   assert.equal(report.withKey, 2);
   assert.match(log, /\| With tempo \| 2 \|/);
   assert.match(log, /lowlevel\.csv skipped.*Header: mbid,submission_offset,average_loudness/);
+});
+
+test("an empty MONGODB_URL (push runs get none) is a clean dry run", () => {
+  const { report, log } = runImport({ env: { MONGODB_URL: "" } });
+  assert.equal(report.written, false);
+  assert.equal(report.songs, 2);
+  assert.match(log, /\| Written to the database \| no \(dry run\) \|/);
+});
+
+test("the shrink guard compares with the catalog as it was before this run's upserts", () => {
+  // Same size, all different songs: not a shrink, so the two stale songs and artists go.
+  const { report, db } = runImport({ fakeDb: { catalogSongs: ["oldSong0001", "oldSong0002"], catalogArtists: ["old-artist-1", "old-artist-2"] } });
+  assert.equal(report.written, true);
+  assert.deepEqual([report.removedSongs, report.removedArtists], [2, 2]);
+  assert.deepEqual(db.collections.catalogSongs, ["dQw4w9WgXcQ", "hTWKbfoikeg"]);
+});
+
+test("a run that builds no songs keeps the old catalog and the old lists", () => {
+  const { report, db, log } = runImport({ withSongs: false, fakeDb: { catalogSongs: ["oldSong0001"], catalogLists: ["top", "genre:rock"] } });
+  assert.equal(report.songs, 0);
+  assert.equal(report.removedSongs, 0, "the 10% shrink guard keeps the songs");
+  assert.deepEqual(db.collections.catalogLists, ["genre:rock", "top"]);
+  assert.ok(!db.ops.some(([name]) => name === "catalogLists"), "no list is replaced or deleted");
+  assert.match(log, /no lists built: the old lists are kept/);
 });

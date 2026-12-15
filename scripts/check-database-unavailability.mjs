@@ -48,6 +48,8 @@ function database({ env = {}, connect, resolve = async url => url } = {}) {
 function handlers(db, { queryFailure = false } = {}) {
   const rateLimit = load("../src/utils/rateLimit.js", {
     crypto: esm(crypto), "@/utils/dbconnect": esm(db),
+    "next-auth/jwt": { getToken: async () => null }, "@/utils/authToken": { tokenOptions: () => ({}) },
+    "@/utils/sessionIdentity.mjs": identities,
     "@/models/RateLimit": esm({ findOneAndUpdate() {
       if (queryFailure) throw new Error("LOCAL_PRIVATE_QUERY_DETAIL");
       return { select: () => ({ lean: async () => ({ count: 1 }) }) };

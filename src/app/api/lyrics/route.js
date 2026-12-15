@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientKey, isRateLimited } from "@/utils/rateLimit";
+import { getClientKey, isRateLimited, rateLimitUserId } from "@/utils/rateLimit";
 import { parseArtistAndTitle, parseLrc, pickBestLyrics, plainToLines } from "@/utils/lyricsLookup";
 import {
   ApiRouteError,
@@ -109,7 +109,8 @@ export async function GET(request) {
       return apiError("VALIDATION_ERROR", { message: "A title or artist is required." });
     }
 
-    const rateLimit = await isRateLimited(getClientKey(request), { windowMs: 60_000, max: 24 });
+    const userId = await rateLimitUserId(request);
+    const rateLimit = await isRateLimited(getClientKey(request, "", userId), { windowMs: 60_000, max: 24 });
     if (rateLimit.limited) {
       return apiError("RATE_LIMITED", {
         retryAfter: rateLimit.retryAfter,

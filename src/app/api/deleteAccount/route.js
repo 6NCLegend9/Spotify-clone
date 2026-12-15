@@ -5,6 +5,7 @@ import UserData from "@/models/UserData";
 import Playlist from "@/models/Playlist";
 import Genre from "@/models/Genre";
 import SongRequest from "@/models/SongRequest";
+import JamRoom from "@/models/JamRoom";
 import { ApiRouteError, apiError, apiSuccess, handleApiError, readRequestJson } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
 import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
@@ -62,6 +63,14 @@ export async function POST(request) {
       // The retired tags API stored personal rows separately from the user's profile.
       await User.db.collection("tags").deleteMany({ scope: "personal", ownerId: current._id }, { session });
       await SongRequest.deleteMany({ user: user._id }, { session });
+      // Jam rooms store account ids as strings.
+      const jamId = String(user._id);
+      await JamRoom.deleteMany({ hostId: jamId }, { session });
+      await JamRoom.updateMany(
+        { $or: [{ members: jamId }, { removedMembers: jamId }] },
+        { $pull: { members: jamId, removedMembers: jamId } },
+        { session },
+      );
       if (current.userData) await UserData.deleteOne({ _id: current.userData }, { session });
       await User.deleteOne({ _id: user._id }, { session });
     });

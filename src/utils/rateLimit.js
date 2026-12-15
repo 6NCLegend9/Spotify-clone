@@ -1,6 +1,9 @@
 import crypto from "crypto";
+import { getToken } from "next-auth/jwt";
 import RateLimit from "@/models/RateLimit";
 import dbConnect from "@/utils/dbconnect";
+import { tokenOptions } from "@/utils/authToken";
+import { hasSessionIdentity } from "@/utils/sessionIdentity.mjs";
 
 const buckets = new Map();
 const MAX_BUCKETS = 10_000;
@@ -112,14 +115,33 @@ function normalizeRateLimitScope(scope) {
     .slice(0, 64);
 }
 
-export function getClientKey(request, scope = "") {
-  const client =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+// Works with a Request (Headers) and with NextAuth's authorize() request (plain header object).
+export function clientAddress(request) {
+  const headers = request?.headers;
+  const header = (name) => (typeof headers?.get === "function" ? headers.get(name) : headers?.[name]);
+  return String(header("x-forwarded-for") || "").split(",")[0].trim()
+    || String(header("x-real-ip") || "").trim()
+    || "unknown";
+}
+
+// userId: a signed-in caller gets a bucket of their own, so people sharing one IP (a school,
+// an office, a mobile carrier) do not use up each other's limit. Guests share the IP bucket.
+export function getClientKey(request, scope = "", userId = "") {
+  const client = userId ? `user:${userId}` : clientAddress(request);
   const pathname = request.nextUrl?.pathname || "request";
   const safeScope = normalizeRateLimitScope(scope);
   return safeScope
     ? `${pathname}:${safeScope}:${client}`
     : `${pathname}:${client}`;
+}
+
+// The signed-in account id from the session cookie, without a database read, so the limiter
+// still runs before any database work. "" for guests and for unreadable cookies.
+export async function rateLimitUserId(request) {
+  try {
+    const token = await getToken(tokenOptions(request));
+    return hasSessionIdentity(token) ? token.id : "";
+  } catch {
+    return "";
+  }
 }

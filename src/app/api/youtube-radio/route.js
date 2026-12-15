@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchYouTubeMix, youtubeFetch } from "@/utils/youtubeApi";
 import { filterDiscoveryMusicResults, rankOfficialMusicResults, sanitizeMusicSearchQuery } from "@/utils/officialMusicSearch.mjs";
-import { getClientKey, isRateLimited } from "@/utils/rateLimit";
+import { getClientKey, isRateLimited, rateLimitUserId } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { cleanTitle } from "@/utils/text";
 import { catalogEnabled, getSongs, radio, searchCatalog } from "@/utils/catalog.mjs";
@@ -34,7 +34,8 @@ async function musicVideoSeed(query) {
 // Similar songs for autoplay, from YouTube's Mix for the seed track.
 export async function GET(request) {
   try {
-    const limit = await isRateLimited(getClientKey(request, "youtube-radio"), { windowMs: 60_000, max: 30 });
+    const userId = await rateLimitUserId(request);
+    const limit = await isRateLimited(getClientKey(request, "youtube-radio", userId), { windowMs: 60_000, max: 30 });
     if (limit.limited) return apiError("RATE_LIMITED", { retryAfter: limit.retryAfter });
     const id = request.nextUrl.searchParams.get("id")?.trim() || "";
     if (!VIDEO_ID.test(id)) {

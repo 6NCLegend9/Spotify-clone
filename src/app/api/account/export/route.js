@@ -4,6 +4,7 @@ import UserData from "@/models/UserData";
 import Playlist from "@/models/Playlist";
 import Genre from "@/models/Genre";
 import SongRequest from "@/models/SongRequest";
+import JamRoom from "@/models/JamRoom";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
 import { retainedListeningEvents } from "@/utils/listeningInsights.mjs";
@@ -25,11 +26,12 @@ export async function GET(request) {
       return apiError("RATE_LIMITED", { retryAfter: rateLimit.retryAfter });
     }
 
-    const [userData, playlists, personalGenres, songRequests] = await Promise.all([
+    const [userData, playlists, personalGenres, songRequests, jamRooms] = await Promise.all([
       user.userData ? UserData.findById(user.userData).lean() : Promise.resolve(null),
       Playlist.find({ user: user._id }).lean(),
       Genre.find({ scope: "personal", ownerId: user._id }).select("displayName parentId category createdAt updatedAt").lean(),
       SongRequest.find({ user: user._id }).select("query status songId createdAt -_id").lean(),
+      JamRoom.find({ hostId: String(user._id) }).select("name persistent savedQueue savedTrack startedAt hostSeenAt -_id").lean(),
     ]);
 
     const exportPayload = {
@@ -57,6 +59,8 @@ export async function GET(request) {
             listeningEvents: retainedListeningEvents(userData.listeningEvents),
             yearStats: userData.yearStats || [],
             friends: (userData.friends || []).map(String),
+            friendCode: userData.friendCode || "",
+            favouriteDurations: userData.favouriteDurations || {},
             searches: userData.searches,
             genres: userData.genres,
             followedArtists: userData.followedArtists,
@@ -71,6 +75,14 @@ export async function GET(request) {
           }
         : null,
       songRequests: songRequests || [],
+      jamRooms: (jamRooms || []).map((room) => ({
+        name: room.name || "",
+        persistent: room.persistent === true,
+        savedQueue: room.savedQueue || [],
+        savedTrack: room.savedTrack || null,
+        createdAt: Number.isFinite(room.startedAt) ? new Date(room.startedAt).toISOString() : null,
+        updatedAt: room.hostSeenAt || null,
+      })),
       playlists: (playlists || []).map((playlist) => ({
         id: playlist._id,
         name: playlist.name,

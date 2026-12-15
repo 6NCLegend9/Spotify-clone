@@ -8,6 +8,7 @@ import ts from "typescript";
 import Playlist from "../src/models/Playlist.js";
 import User from "../src/models/User.js";
 import UserData from "../src/models/UserData.js";
+import JamRoom from "../src/models/JamRoom.js";
 import * as items from "../src/utils/playlistItems.mjs";
 import * as durations from "../src/utils/playlistDuration.mjs";
 import * as mutation from "../src/utils/documentMutation.mjs";
@@ -156,7 +157,17 @@ after(async () => {
   } finally { await mongoose.disconnect(); }
 });
 
-test("account deletion removes only the owner's legacy personal tags", async () => {
+test("account deletion removes only the owner's legacy personal tags and their Jam rooms and memberships", async () => {
+  await JamRoom.deleteMany({});
+  const ownerId = String(owner._id), otherId = String(collaborator._id);
+  const room = (code, hostId, members, removedMembers = []) => ({
+    code, hostId, members, removedMembers, startedAt: Date.now(), expiresAt: new Date(Date.now() + 3_600_000),
+  });
+  await JamRoom.create([
+    room("HOSTED", ownerId, [ownerId, otherId]),
+    room("JOINED", otherId, [otherId, ownerId]),
+    room("REMOVED", otherId, [otherId], [ownerId]),
+  ]);
   const tags = User.db.collection("tags");
   await tags.insertMany([
     { scope: "personal", ownerId: owner._id, displayName: "Mine" },
@@ -169,6 +180,7 @@ test("account deletion removes only the owner's legacy personal tags", async () 
     "@/models/Playlist": esmDefault(Playlist),
     "@/models/Genre": esmDefault(User.db.collection("genres")),
     "@/models/SongRequest": esmDefault(User.db.collection("songRequests")),
+    "@/models/JamRoom": esmDefault(JamRoom),
     "@/utils/apiResponse": api,
     "@/utils/trustedOrigin": origin,
     "@/utils/sessionAuth": { getSessionUser: async () => owner },
@@ -179,6 +191,11 @@ test("account deletion removes only the owner's legacy personal tags", async () 
   assert.equal(result.status, 200);
   assert.equal(await User.exists({ _id: owner._id }), null);
   assert.deepEqual((await tags.distinct("displayName")).sort(), ["Everyone", "Theirs"]);
+  const rooms = await JamRoom.find({}).sort({ code: 1 }).lean();
+  assert.deepEqual(rooms.map(({ code, members, removedMembers }) => [code, members, removedMembers]), [
+    ["JOINED", [otherId], []],
+    ["REMOVED", [otherId], []],
+  ]);
 });
 
 test("legacy and mismatched data have stable occurrence IDs without writing on reads", async () => {
@@ -407,4 +424,34 @@ test("invalid boundary and command payloads are rejected without mutating the pl
   await read(await songs.DELETE(songRequest("DELETE", playlist, { song: A, expectedRevision: -1 })), 400);
   await read(await songs.PATCH(songRequest("PATCH", playlist, { entryId: "missing", beforeEntryId: null, expectedRevision: 0 })), 400);
   assert.deepEqual((await Playlist.findById(playlist._id)).songs, []);
+});
+
+test("adding a collaborator answers the same whether or not the email has an account", async () => {
+  const playlist = await fixture({ visibility: "private" });
+  const patch = (body) => main.PATCH(request("PATCH", "/api/userPlaylists", { playlistId: String(playlist._id), ...body }));
+  const known = await read(await patch({ action: "addCollaborator", email: "collaborator@example.test" }));
+  const unknown = await read(await patch({ action: "addCollaborator", email: "nobody@example.test" }));
+  assert.deepEqual(known, unknown);
+  assert.equal(JSON.stringify(known).includes("Collaborator"), false, "no user name, id or picture in the answer");
+  assert.deepEqual((await Playlist.findById(playlist._id).lean()).collaborators.map(String), [String(collaborator._id)]);
+});
+
+test("the owner removes any collaborator, a collaborator can only leave, an outsider can do neither", async () => {
+  const playlist = await fixture({ visibility: "private", collaborators: [collaborator._id, outsider._id] });
+  const patch = (collaboratorId) => main.PATCH(request("PATCH", "/api/userPlaylists", {
+    playlistId: String(playlist._id), action: "removeCollaborator", collaboratorId,
+  }));
+  const people = async () => (await Playlist.findById(playlist._id).lean()).collaborators.map(String);
+  actor = collaborator;
+  await read(await patch(String(outsider._id)), 403);
+  assert.deepEqual(await people(), [String(collaborator._id), String(outsider._id)]);
+  const left = await read(await patch(String(collaborator._id)));
+  assert.equal(left.data, undefined, "a leaving collaborator gets no playlist back");
+  assert.deepEqual(await people(), [String(outsider._id)]);
+  await read(await patch(String(collaborator._id)), 403);
+  actor = owner;
+  await read(await patch("not-an-id"), 400);
+  const removed = await read(await patch(String(outsider._id)));
+  assert.deepEqual(removed.data.playlist.collaborators, []);
+  assert.deepEqual(await people(), []);
 });

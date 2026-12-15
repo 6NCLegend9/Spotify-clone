@@ -163,6 +163,22 @@ test("actual password-reset operation revokes an earlier desktop grant", async (
   assert.equal((await consume(value)).status, 401);
 });
 
+test("a password reset verifies the email and clears an outstanding verification link", async () => {
+  const resetToken = crypto.randomBytes(32).toString("hex");
+  await User.updateOne({ _id: account._id }, { $set: {
+    isVerified: false, verificationToken: "pending-verification-hash", verificationTokenExpires: new Date(Date.now() + 60_000),
+    resetPasswordToken: tokenHash.hashToken(resetToken), resetPasswordExpires: new Date(Date.now() + 60_000),
+  } });
+  const password = "Local-QA-Password-42!";
+  const result = await reset.PUT(request("/api/forgotPassword", { token: resetToken, password, confirmPassword: password }, "PUT"));
+  assert.equal(result.status, 200);
+  const current = await User.findById(account._id).lean();
+  assert.equal(current.isVerified, true);
+  assert.equal(current.verificationToken, null);
+  assert.equal(current.verificationTokenExpires, null);
+  assert.equal(current.resetPasswordToken, null);
+});
+
 test("revocation after grant consumption but before account lookup cannot upgrade an old authorization", async () => {
   const value = await issue(); beforeLookup = revokeAll;
   assert.equal((await consume(value)).status, 401);

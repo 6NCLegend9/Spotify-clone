@@ -1,6 +1,5 @@
 import { isYoutubeVideoId } from "./youtubeVideoId.mjs";
 
-export const MAX_PULSE_TRACKS = 40;
 export const PUBLIC_PULSE_LIMIT = 12;
 
 export function utcWeekKey(now = new Date()) {
@@ -22,15 +21,14 @@ export function sanitizePulseTracks(tracks) {
   }
   return [...playsById.entries()]
     .map(([id, plays]) => ({ id, plays }))
-    .sort((first, second) => second.plays - first.plays || first.id.localeCompare(second.id))
-    .slice(0, MAX_PULSE_TRACKS);
+    .sort((first, second) => second.plays - first.plays || first.id.localeCompare(second.id));
 }
 
-export function recordPulsePlay(tracks, videoId) {
-  const current = sanitizePulseTracks(tracks);
-  const id = String(videoId || "").trim();
-  if (!isYoutubeVideoId(id)) return current;
-  return sanitizePulseTracks([...current, { id, plays: 1 }]);
+// A week's counts expire 7 days after that ISO week ends, so about two weeks are kept.
+export function weekPulseExpiresAt(now = new Date()) {
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const day = new Date(today).getUTCDay() || 7;
+  return new Date(today + (8 - day + 7) * 86_400_000);
 }
 
 export function publicPulseTracks(tracks, limit = PUBLIC_PULSE_LIMIT) {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchYouTubeArtistSections, searchChannelsViaInnertube } from "@/utils/youtubeApi";
-import { getClientKey, isRateLimited } from "@/utils/rateLimit";
+import { getClientKey, isRateLimited, rateLimitUserId } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { ARTIST_ID_PATTERN } from "@/utils/artistNavigation.mjs";
 import { catalogEnabled, searchArtists } from "@/utils/catalog.mjs";
@@ -11,7 +11,8 @@ export const maxDuration = 15;
 
 export async function GET(request) {
   try {
-    const limit = await isRateLimited(getClientKey(request), { windowMs: 60_000, max: 30 });
+    const userId = await rateLimitUserId(request);
+    const limit = await isRateLimited(getClientKey(request, "", userId), { windowMs: 60_000, max: 30 });
     if (limit.limited) return apiError("RATE_LIMITED", { retryAfter: limit.retryAfter });
     const id = request.nextUrl.searchParams.get("id")?.trim() || "";
     // A credit read from a song title has no channel: its picture comes from a channel search by name.

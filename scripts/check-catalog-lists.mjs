@@ -89,7 +89,7 @@ const stubs = {
   "@/models/CatalogArtist": esm(fakeModel(artists)),
   "@/models/CatalogList": esm(fakeModel(catalogLists)),
   "@/utils/youtubeApi": youtube,
-  "@/utils/rateLimit": { getClientKey: () => "test", isRateLimited: async () => ({ limited: false }) },
+  "@/utils/rateLimit": { getClientKey: () => "test", rateLimitUserId: async () => "", isRateLimited: async () => ({ limited: false }) },
   "@/utils/trustedOrigin": { isTrustedRequestOrigin: () => true },
   "@/utils/userAccount": { getAuthenticatedAccount: async () => state.account },
   "@/models/UserData": esm({ findById: () => ({ session: async () => ({ _id: "data", playlists: [] }) }), updateOne: async () => ({}) }),
