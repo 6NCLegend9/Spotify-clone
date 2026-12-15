@@ -50,7 +50,11 @@ test("web matches the phones' Song | Video switch, mini player and tab bar", () 
   const dock = read("src/components/MusicPlayer/PlayerDock.tsx");
   assert.match(dock, /<div className=\{styles\.mobile\}>\s*<div className=\{styles\.mobileFavourite\}>\{props\.favourite\}<\/div>/, "heart first in the phone row");
   assert.match(dock, /dy < -28[\s\S]*Math\.abs\(dx\) > 58/, "swipe thresholds from NowPlaying.kt");
-  assert.match(read("src/components/MusicPlayer/playerDock.module.css"), /@media \(max-width: 359px\) \{ \.mobilePrevious, \.mobileFavourite \{ display: none; \} \}/);
+  const dockCss = read("src/components/MusicPlayer/playerDock.module.css");
+  // The heart leaves the phone row under 430px so the title keeps room; Remote stays (owner's call).
+  assert.match(dockCss, /@media \(max-width: 429px\) \{ \.mobileFavourite \{ display: none; \} \}/);
+  assert.match(dockCss, /@media \(max-width: 359px\) \{ \.mobilePrevious \{ display: none; \} \}/);
+  assert.doesNotMatch(dockCss, /mobileRemote[^{]*\{[^}]*display: none/, "Remote stays in the phone row");
   const css = read("src/app/globals.css");
   assert.match(css, /\.app-tab \{[^}]*min-height: 55px;[^}]*font-size: 11px;\s*font-weight: 700;\s*color: var\(--muted\);/);
   assert.doesNotMatch(read("src/components/Layout/MobileTabBar.jsx"), /size=\{26\}/);

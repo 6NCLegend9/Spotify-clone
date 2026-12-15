@@ -54,6 +54,10 @@ const { default: LocalPlayer } = require("@/components/LocalFiles/LocalPlayer");
 const player = (state = { isPlaying: false, fullScreen: false }, action) => action.type === "qa/playPause" || action.type === "qa/youtube" ? { ...state, isPlaying: action.payload } : state;
 window.qaStore = createStore(combine({ settings, player }));
 window.qaStore.dispatch(setSettingsOwner("account:qa")); // EqualizerPanel saves only for the settings' own account
+// AccountPrivacyBoundary sets this in the app; Your files opens one database per account and waits for it.
+const { setActiveAccountOwner } = require("@/utils/accountStorage.mjs");
+window.qaSetOwner = (owner) => flushSync(() => setActiveAccountOwner(owner));
+setActiveAccountOwner("account:qa");
 const root = createRoot(document.getElementById("root"));
 window.qaRender = () => flushSync(() => root.render(React.createElement(React.Fragment, null, React.createElement(LocalPlayer), window.qaPath === "/library/files" ? React.createElement(LocalFilesView) : null)));
 window.qaRender();`,
@@ -95,6 +99,14 @@ window.qaRender();`,
     await page.locator("input[type=file]").setInputFiles(files.slice(0, 1));
     await page.getByText("Nothing new to add", { exact: true }).waitFor();
     results.push("add WAVs, file-name titles, durations, duplicate skipped");
+
+    // Switching account on this page shows that account's (empty) list, and switching back shows these files again.
+    await page.evaluate(() => window.qaSetOwner("account:other"));
+    await page.getByRole("heading", { name: "Add music from this device", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Play Generated tone", exact: true }).count(), 0, "Another account doesn't see these files");
+    await page.evaluate(() => window.qaSetOwner("account:qa"));
+    await page.getByRole("button", { name: "Play Generated tone", exact: true }).waitFor();
+    results.push("the list reloads on an account switch without leaving the page");
 
     // Play: YouTube was playing and is paused first; the file plays through one <audio> wired into the equalizer.
     await page.evaluate(() => window.qaStore.dispatch({ type: "qa/youtube", payload: true }));

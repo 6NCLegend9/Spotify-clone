@@ -120,14 +120,14 @@ createRoot(document.getElementById("root")).render(React.createElement("div", { 
       userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" }, idle);
     const desktopName = "Browser on Linux", phoneName = "Browser on iPhone or iPad";
     // The phone announced itself when it connected; the desktop announces again when it becomes visible.
-    await desktop.getByRole("button", { name: "Remote: 1 other device", exact: true }).waitFor();
+    await desktop.getByRole("button", { name: "Your devices: 1 other device", exact: true }).waitFor();
     await desktop.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    const phoneRemote = phone.getByRole("button", { name: "Remote: 1 other device", exact: true });
+    const phoneRemote = phone.getByRole("button", { name: "Your devices: 1 other device", exact: true });
     await phoneRemote.waitFor();
     results.push("both devices list each other");
     // App CSS is not loaded here, so this proves the button renders and is reachable, not its size or dock placement.
     for (const [page, viewport] of [[desktop, 1440], [phone, 390]]) {
-      const box = await page.getByRole("button", { name: /^Remote/ }).boundingBox();
+      const box = await page.getByRole("button", { name: /^Your devices/ }).boundingBox();
       assert(box && box.width > 0 && box.x >= 0 && box.x + box.width <= viewport, `Remote button is visible inside ${viewport}px`);
     }
     const band = phone.getByRole("region", { name: "Playing on another device", exact: true });
@@ -135,7 +135,7 @@ createRoot(document.getElementById("root")).render(React.createElement("div", { 
     results.push("phone shows the Playing on band");
 
     // Move: desktop hands its queue to the phone; the desktop pauses once the phone really plays.
-    await desktop.getByRole("button", { name: "Remote: 1 other device", exact: true }).click();
+    await desktop.getByRole("button", { name: "Your devices: 1 other device", exact: true }).click();
     const desktopDialog = desktop.getByRole("dialog");
     await desktopDialog.getByRole("heading", { name: "Your devices", exact: true }).waitFor();
     await desktopDialog.getByText(phoneName, { exact: true }).waitFor();

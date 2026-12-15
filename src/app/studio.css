@@ -185,7 +185,7 @@ html:not([data-a11y-contrast="high"]) .app-shell[data-route] {
 .app-shell[data-phone="true"] .kasa-sidebar .kasa-sidebar-nav { padding-top: max(16px,env(safe-area-inset-top)); }
 .app-shell[data-phone="true"] .kasa-sidebar .kasa-library-scroll { flex: 1 0 auto; }
 .app-shell[data-phone="true"] .guest-library { min-height: auto; }
-.app-shell[data-phone="true"] .app-tabbar .app-tab.is-active { color: var(--mint); }
+.app-shell[data-phone="true"] .app-tabbar .app-tab.is-active { color: var(--accent); }
 .app-shell[data-phone] .app-tabbar { border-top: 1px solid var(--hairline); }
 
 /* Home adapts to the space between the two resizable panels. */

@@ -88,7 +88,7 @@ const playFromSearch = async (page) => {
   await page.locator("[data-testid='player-dock']").getByRole("button", { name: "Expand player: Blue song 1", exact: true }).waitFor();
 };
 const openRemote = async (page, dock, viewport) => {
-  const button = dock.getByRole("button", { name: "Remote", exact: true }).filter({ visible: true }).first();
+  const button = dock.getByRole("button", { name: "Your devices", exact: true }).filter({ visible: true }).first();
   const box = await button.boundingBox();
   assert(box && box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, `Remote is a reachable 44px target in the ${viewport.width}px dock: ${JSON.stringify(box)}`);
   await button.click();
@@ -175,7 +175,8 @@ const openRemote = async (page, dock, viewport) => {
     for (let i = 0; i < 40 && !(await cached()).includes("/api/favourite"); i++) await pause(250);
     assert((await cached()).includes("/api/favourite"), "Liked songs are in the offline cache");
     state.offline = true; await context.setOffline(true);
-    const banner = page.getByRole("alert").filter({ hasText: OFFLINE_BANNER });
+    // A polite status (not an alert); the region stays mounted, so "detached" below means the text left it.
+    const banner = page.getByRole("status").filter({ hasText: OFFLINE_BANNER });
     await banner.waitFor();
     await page.reload({ waitUntil: "domcontentloaded" });
     await rows.filter({ hasText: "Blue song 1" }).first().waitFor();
