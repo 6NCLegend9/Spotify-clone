@@ -8,7 +8,7 @@ export const metadata = {
   alternates: { canonical: `${SITE_URL}/privacy` },
 };
 
-const linkClass = "text-[#3CC8D8] underline underline-offset-4";
+const linkClass = "text-[var(--accent)] underline underline-offset-4";
 const bodyClass = "mt-4 text-sm leading-7 text-[#c9d4de]";
 const listClass = "mt-4 list-disc space-y-2 pl-5 text-sm leading-7 text-[#c9d4de]";
 
@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         <header className="border-b border-white/10 pb-6">
           <p className="eyebrow">Legal</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Privacy Policy</h1>
-          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: December 12, 2026</p>
+          <p className="mt-3 text-sm text-[var(--muted)]">Last updated: December 15, 2026</p>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-[#c9d4de]">
             This policy covers the {SITE_NAME} website, the {SITE_NAME} app for Windows and the
             {" "}{SITE_NAME} app for Android. It explains what we collect, why, how long we keep it,
@@ -67,13 +67,15 @@ export default function PrivacyPage() {
             the genres you choose.</p>
           <p className={bodyClass}><strong>Song requests.</strong> When you use &quot;Request this song&quot;,
             we keep the text you typed, your account, when you asked and whether we found the song.</p>
-          <p className={bodyClass}><strong>Settings.</strong> Playback, sound, crossfade, lyrics,
-            appearance, data-saving, explicit-content and notification choices.</p>
+          <p className={bodyClass}><strong>Settings.</strong> Playback, sound, crossfade and saved song-to-song transitions,
+            playlist mix and Kasa Mix choices, lyrics, appearance, data-saving, explicit-content and
+            notification choices.</p>
           <p className={bodyClass}><strong>Jam and shared listening.</strong> When you start or join
             a Jam or a shared radio, the people in that session see your display name, profile image
             and what is playing, and the host can remove listeners. Session details are kept only
             while the session is active, plus a short list of removed listeners so they cannot
-            rejoin the same session.</p>
+            rejoin the same session. A named Jam you save keeps its name, queue and members for up
+            to 400 days after you last open it, or until you delete it or your account.</p>
           <p className={bodyClass}><strong>Optional listening insights.</strong> Only if you turn
             them on in Settings: track and event identifiers, timestamps, playback outcomes and
             seconds played. Private sessions are never recorded. Turning insights off deletes them.
@@ -93,7 +95,8 @@ export default function PrivacyPage() {
             timing and error or security logs, to deliver and protect the service. Our own error
             logs use correlation identifiers rather than the content of your requests. Support
             diagnostics stay in your browser&apos;s memory, exclude account identifiers, search
-            terms, track titles and tokens, and are only shared if you download and send them.</p>
+            terms, track titles and tokens, and are only shared if you download and send them. To limit abuse we store keyed hashes of IP
+            addresses or account identifiers for the length of each rate-limit window (minutes to a day).</p>
           <p className={bodyClass}><strong>Short-lived security data.</strong> Email verification
             links (valid for 1 hour), password-reset links (15 minutes) and signed sign-in sessions
             (up to 30 days).</p>
@@ -107,9 +110,10 @@ export default function PrivacyPage() {
           <ul className={listClass}>
             <li><strong>Windows app.</strong> Stores your app settings (such as start with Windows,
               tray behaviour, appearance and update channel) on your computer. It checks for updates
-              by downloading release information from GitHub, which sees your IP address. If you
-              connect Discord, the app shows what you are listening to on your Discord profile;
-              Discord receives that status, and you can disconnect at any time in Settings.</li>
+              by downloading release information from GitHub, which sees your IP address. If you turn
+              on Discord listening activity, the app sends the song title, artist, artwork and,
+              during a Jam, its join code to the Discord app on your computer, which shows them on
+              your profile; turn it off in Settings at any time.</li>
             <li><strong>Android app.</strong> Uses the Internet, network-state, wake-lock and
               foreground media-playback permissions so music keeps playing with the screen off and
               shows playback controls. It does not request location, contacts, storage, microphone
@@ -127,7 +131,7 @@ export default function PrivacyPage() {
             <li><strong>To personalise and improve it</strong> (legitimate interests): recommendations,
               radio, search results and fixing errors. You can object at any time (see section 9).</li>
             <li><strong>Optional features</strong> (your consent): listening insights, browser
-              notifications and the Discord connection. You can withdraw consent in Settings at any
+              notifications and Discord listening activity. You can withdraw consent in Settings at any
               time; this does not affect earlier processing.</li>
             <li><strong>Safety and security</strong> (legitimate interests and legal obligations):
               preventing abuse, fraud and excessive automated requests, enforcing our Terms and
@@ -143,7 +147,10 @@ export default function PrivacyPage() {
             feature that depends on them. Each gets only what that feature needs.</p>
           <ul className={listClass}>
             <li><strong>YouTube API Services (Google).</strong> {SITE_NAME} uses YouTube API Services
-              to search for music, to play it and to look up songs you request. Playback happens in YouTube&apos;s embedded player, which may
+              to search for music, to play it and to look up songs you request. When a song is not in our open-data
+              catalog, we may look up its title, channel and length with the YouTube API; we refresh
+              or delete that information within 30 days. We do not access your YouTube or Google
+              account through the YouTube API. Playback happens in YouTube&apos;s embedded player, which may
               set its own cookies and receive your IP address and device information. By using
               {" "}{SITE_NAME} you also agree to the{" "}
               <External href="https://www.youtube.com/t/terms">YouTube Terms of Service</External>,
@@ -159,7 +166,13 @@ export default function PrivacyPage() {
               not your identity.</li>
             <li><strong>MusicBrainz</strong> and <strong>YouTube search</strong> receive the text of
               songs you request, not your identity.</li>
-            <li><strong>Discord</strong>, only if you connect it in the Windows app.</li>
+            <li id="sources"><strong>Song information sources.</strong> Song, artist and genre information comes
+              from MusicBrainz, ListenBrainz, AcousticBrainz, Wikidata and Discogs. Genre tags are from
+              MusicBrainz (<External href="https://metabrainz.org">metabrainz.org</External>) under{" "}
+              <External href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</External>;
+              the rest is{" "}
+              <External href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</External>.</li>
+            <li><strong>Discord</strong>, only if you turn on Discord listening activity in the Windows app.</li>
             <li><strong>GitHub</strong> hosts the Windows and Android app downloads and update files.</li>
             <li><strong>Our email provider</strong> sends verification, password-reset and account emails.</li>
           </ul>
@@ -173,8 +186,12 @@ export default function PrivacyPage() {
           <p className={bodyClass}>We use a sign-in session cookie and security cookies that are
             strictly necessary for the service. Your browser&apos;s local storage keeps your
             settings, player state and recent searches on your device so the app loads quickly.
-            Music files you add under &ldquo;Your files&rdquo; are kept only in your browser&apos;s
-            storage on that device; they are never uploaded to us or shared, and &ldquo;Remove&rdquo; deletes them there.
+            Files you add under &ldquo;Your files&rdquo; stay in this browser on this device; they
+            are kept separately for each account and for guests, are never uploaded to us or shared,
+            and &ldquo;Remove&rdquo; deletes them there. To let you browse your library offline, the
+            app keeps a copy of your liked songs, playlists, history, followed artists and recently
+            seen artwork in your browser&apos;s cache on that device, for up to 30 days. Signing out
+            or deleting your account clears it.
             We do not use advertising or third-party analytics cookies. YouTube&apos;s embedded
             player may set its own cookies when music plays (see section 5).</p>
         </Section>
@@ -194,7 +211,11 @@ export default function PrivacyPage() {
             <li>Your Year totals: the current and previous year only, and deleted when you turn insights off.</li>
             <li>Snoozed tracks: 7 days.</li>
             <li>Verification links: 1 hour. Password-reset links: 15 minutes. Sign-in sessions: up to 30 days.</li>
-            <li>Jam and shared-radio sessions: while the session is active.</li>
+            <li>Jam and shared-radio sessions: while the session is active. A named Jam you save keeps its
+              name, queue and members for up to 400 days after you last open it, or until you delete it
+              or your account.</li>
+            <li>Offline copy of your library in your browser: up to 30 days, and cleared when you sign out or delete your account.</li>
+            <li>Rate-limit records: for the length of each rate-limit window (minutes to a day).</li>
             <li>Server and security logs: only as long as our hosting provider keeps them for operating the service.</li>
             <li>Backups: deleted data can remain in routine backups until they rotate out, and is not restored into the service.</li>
           </ul>
@@ -221,7 +242,7 @@ export default function PrivacyPage() {
           <p className={bodyClass}>
             While signed in, use the control below, confirm that you understand deletion is permanent and
             type <strong>DELETE</strong> to send a permanent deletion request. The request deletes your account profile and password record, account data,
-            favorites, history, searches, song requests, preferences, and playlists you own. It also removes your account
+            favorites, history, searches, song requests, preferences, saved Jams, and playlists you own. It also removes your account
             from other playlists&apos; collaborator and like lists, removes references to your deleted
             playlists, and deletes personal genres you created.
             Account-related data cached in this browser is cleared, and you will be signed out after the

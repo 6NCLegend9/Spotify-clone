@@ -7,8 +7,8 @@ import Link from "next/link";
 import ArtistNameLink from "@/components/ArtistNameLink";
 import { artistPageHref, trackArtistCredits } from "@/utils/artistNavigation.mjs";
 import { useDispatch, useSelector } from "react-redux";
-import { ChevronDown, ListMusic, Maximize2, Mic2, Minimize2, Music2, Pause, Play, Settings2, Video } from "lucide-react";
-import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent } from "react";
+import { ChevronDown, ListMusic, Maximize2, Mic2, Minimize2, Music2, Pause, Play, Settings2 } from "lucide-react";
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, TouchEvent } from "react";
 import type { PlayerDockProps } from "./player.types";
 import { PlayerIconButton, Transport } from "./PlayerDock";
 import SleepTimerButton from "./SleepTimerButton";
@@ -529,11 +529,17 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
     if (!controlsVisibleRef.current) controlsRevealedByPointerMoveRef.current = true;
     showTheaterControls();
   };
-  const modeButton = canVideo ? <button type="button" className={styles.modeButton}
-    onClick={() => persistVideoMode(!video)}
-    aria-label={showingVideo ? "Switch to audio" : "Switch to video"}>
-    {showingVideo ? <Music2 size={17} /> : <Video size={17} />}{showingVideo ? "Switch to audio" : "Switch to video"}
-  </button> : null;
+  // The phones' Song | Video capsule, as a WAI-ARIA radio group: one tab stop, arrows move the choice.
+  const modeKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    persistVideoMode(!video);
+    event.currentTarget.querySelector<HTMLElement>(`[data-mode="${video ? "song" : "video"}"]`)?.focus();
+  };
+  const modeButton = canVideo ? <div role="radiogroup" aria-label="Show" className={styles.modeSwitch} onKeyDown={modeKey}>
+    {([["song", false], ["video", true]] as const).map(([name, value]) => <button key={name} type="button" role="radio" data-mode={name}
+      aria-checked={video === value} tabIndex={video === value ? 0 : -1} onClick={() => persistVideoMode(value)}>{name === "song" ? "Song" : "Video"}</button>)}
+  </div> : null;
   const upcomingIndex = props.queue.findIndex((track) =>
     props.track.queueEntryId && track.queueEntryId
       ? track.queueEntryId === props.track.queueEntryId
@@ -562,7 +568,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
   const content = <>
     {overlay && <header className={`${styles.overlayHeader} ${expanded ? styles.theaterChrome : ""} ${mobile && !expanded && compactHeader && view === "player" ? styles.compactHeader : ""}`} onTouchStart={startGesture} onTouchMove={moveGesture} onTouchEnd={endGesture} onTouchCancel={cancelGesture} data-sheet-handle>
       <PlayerIconButton label={view !== "player" ? "Back to player" : expanded ? (showingVideo ? "Collapse video" : "Collapse player") : "Close player"} onClick={close}>{expanded ? <Minimize2 size={21} /> : <ChevronDown size={25} />}</PlayerIconButton>
-      <span className={styles.source}><small>{mobile && compactHeader && !expanded && view === "player" ? (props.track.channel ? <ArtistNameLink track={props.track} onNavigate={dismiss} className={styles.compactArtist} /> : "NOW PLAYING") : sourceLabel}</small><strong>{mobile && compactHeader && !expanded && view === "player" ? props.track.title : sourceName}</strong></span>
+      {canVideo && !expanded && view === "player" && !(mobile && compactHeader) ? <div className={styles.headerMode}>{modeButton}</div> : <span className={styles.source}><small>{mobile && compactHeader && !expanded && view === "player" ? (props.track.channel ? <ArtistNameLink track={props.track} onNavigate={dismiss} className={styles.compactArtist} /> : "NOW PLAYING") : sourceLabel}</small><strong>{mobile && compactHeader && !expanded && view === "player" ? props.track.title : sourceName}</strong></span>}
       {mobile && compactHeader && !expanded && view === "player" ? <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.disabled} onClick={props.onPlayPause}>{props.playing ? <Pause size={21} /> : <Play size={21} />}</PlayerIconButton> : expanded ? <div className={styles.topTools}>{modeButton}
         <Link href="/settings" onClick={dismiss} aria-label="Playback settings" className={styles.modeButton}><Settings2 size={17} /><span>Playback settings</span></Link>
       </div> : <PlayerIconButton label="Queue" onClick={openQueue}><ListMusic size={21} /></PlayerIconButton>}
@@ -581,7 +587,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
             aria-label="Expand video" title="Expand video" className={styles.expandButton} onClick={openExpanded}><Maximize2 size={19} /></button>}
         </div>
         {!expanded && <>
-          <div className={styles.mediaTools}>{modeButton}{!mobile && <div className={styles.panelActions}>
+          <div className={styles.mediaTools}>{!overlay && modeButton}{!mobile && <div className={styles.panelActions}>
             <PlayerIconButton label="Expand player" onClick={openExpanded}><Maximize2 size={18} /></PlayerIconButton>{props.trackActions}
           </div>}</div>{metadata}
           {mobile && mobileTransport}
@@ -597,7 +603,13 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
               <span><strong>{artist.name}</strong><small>Visit artist</small></span>
             </Link>)}
           </section>}
-          <section className={styles.queue} aria-label="Next in queue"><header><h3>Up next</h3><button type="button" onClick={openQueue}>Show all</button></header>
+          {mobile && upcoming.length > 0 ? <section className={styles.queue} aria-label="Next in queue">
+            <button type="button" className={styles.nextCard} onClick={openQueue} aria-label={`Up next: ${upcoming[0].title}. Show queue`}>
+              <img src={upcoming[0].thumbnail || "/icon-192x192.png"} alt="" width={45} height={45} />
+              <span><small>Up next</small><strong>{upcoming[0].title}</strong>{upcoming[0].channel && <span>{upcoming[0].channel}</span>}</span>
+            </button>
+            <TransitionButton from={props.track} to={upcoming[0]} />
+          </section> : <section className={styles.queue} aria-label="Next in queue"><header><h3>Up next</h3><button type="button" onClick={openQueue}>Show all</button></header>
             {upcoming.length > 0 && <TransitionButton from={props.track} to={upcoming[0]} />}
             {upcoming.length ? upcoming.map((track, index) => <div key={track.queueEntryId || `${track.id}-${index}`} className={styles.queueRow}>
               <button type="button" disabled={props.disabled} onClick={() => props.onSelect(track)} className={styles.queueArt} aria-label={`Play ${track.title}`}>
@@ -608,7 +620,7 @@ const MediaPresentation = forwardRef<MediaPresentationHandle, Props>(function Me
                 <ArtistNameLink track={track} onNavigate={dismiss} className={styles.queueArtist} />
               </div>
             </div>) : <p className={styles.empty}>Your queue is empty. Use a song’s menu to add it.</p>}
-          </section>
+          </section>}
           {mobile && props.track.channel && <section className={styles.detailCard} aria-label="Explore artist">
             <div><h3>Explore {props.track.channel}</h3><Music2 size={20} /></div>
             <p>Find more music from this artist.</p>

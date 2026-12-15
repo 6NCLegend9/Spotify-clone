@@ -5,6 +5,7 @@ import AccessibleDialog from "@/components/AccessibleDialog";
 import EmptyState from "@/components/EmptyState";
 import UserMessage from "@/components/UserMessage";
 import EqualizerPanel from "@/components/Equalizer/EqualizerPanel";
+import FxEq from "@/components/FxEq";
 import {
   LOCAL_AUDIO_ACCEPT,
   clearLocalFiles,
@@ -25,7 +26,7 @@ const plural = (count, word) => `${count.toLocaleString()} ${word}${count === 1 
 function Artwork({ file, className = "" }) {
   return file?.artwork
     ? <img src={file.artwork} alt="" className={`object-cover ${className}`} />
-    : <span className={`grid place-items-center bg-gradient-to-br from-[#122749] to-[#0E7385] ${className}`}><Music size="1em" aria-hidden="true" className="h-1/2 w-1/2 text-white/80" /></span>;
+    : <span className={`grid place-items-center bg-gradient-to-br from-[var(--navy-raised)] to-[var(--ocean)] ${className}`}><Music size="1em" aria-hidden="true" className="h-1/2 w-1/2 text-white/80" /></span>;
 }
 
 // Own component so the 4-per-second time updates don't re-render the whole list.
@@ -34,7 +35,7 @@ function SeekBar() {
   const duration = localPlayer.useLocalPlayer((state) => state.duration);
   const time = (seconds) => (formatDuration(seconds) === "—" ? "0:00" : formatDuration(seconds));
   return (
-    <div className="mt-3 flex items-center gap-3 text-xs tabular-nums text-[#9aa8b5]">
+    <div className="mt-3 flex items-center gap-3 text-xs tabular-nums text-[var(--muted)]">
       <span className="w-10 text-right">{time(position)}</span>
       <input
         type="range"
@@ -175,8 +176,8 @@ export default function LocalFilesView() {
       <header className="page-hero">
         <div>
           <p className="eyebrow">Your Library</p>
-          <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Your files</h1>
-          <p className="mt-2 max-w-xl text-sm text-[#9aa8b5]">Your files stay on this device. HeyKasa never uploads or shares them.</p>
+          <h1 className="mt-2">Your files</h1>
+          <p className="mt-2 max-w-xl text-sm text-[var(--muted)]">Your files stay on this device. HeyKasa never uploads or shares them.</p>
         </div>
         <button type="button" onClick={() => inputRef.current?.click()} disabled={!supported || Boolean(adding)} className="btn-primary h-11 px-5 text-sm disabled:opacity-60">
           <Upload size="1em" aria-hidden="true" /> Add files
@@ -185,13 +186,13 @@ export default function LocalFilesView() {
       </header>
 
       {supported ? (
-        <div aria-hidden="true" className={`mb-6 hidden rounded-xl border-2 border-dashed px-5 py-5 text-center text-sm transition-colors [@media(pointer:fine)]:block ${dragging ? "border-[#3CC8D8] bg-[#0E7385]/15 text-white" : "border-white/15 text-[#9aa8b5]"}`}>
+        <div aria-hidden="true" className={`mb-6 hidden rounded-xl border-2 border-dashed px-5 py-5 text-center text-sm transition-colors [@media(pointer:fine)]:block ${dragging ? "border-[var(--accent)] bg-[color-mix(in_srgb,var(--ocean)_15%,transparent)] text-white" : "border-white/15 text-[var(--muted)]"}`}>
           {dragging ? "Drop to add these files" : "Drag music files anywhere onto this page to add them."}
         </div>
       ) : null}
 
       <div aria-live="polite" className="empty:hidden mb-6 space-y-3">
-        {adding ? <p className="text-sm text-[#9aa8b5]">Adding file {adding.done + 1} of {adding.total}…</p> : null}
+        {adding ? <p className="text-sm text-[var(--muted)]">Adding file {adding.done + 1} of {adding.total}…</p> : null}
         {notice ? <UserMessage tone={notice.tone || "error"} title={notice.title} message={notice.message} /> : null}
         {failedId ? <UserMessage title="This file can't play here" message="This browser can't play this file's format. Try an MP3 or M4A copy." /> : null}
         {eqUnavailable ? <UserMessage tone="info" title="Equalizer unavailable" message="This browser can't process audio, so your files play without the equalizer." /> : null}
@@ -203,7 +204,7 @@ export default function LocalFilesView() {
             <Artwork file={current} className="hidden h-14 w-14 shrink-0 rounded sm:grid" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{current.title}</p>
-              <p className="truncate text-sm text-[#9aa8b5]">{current.artist || "Unknown artist"}</p>
+              <p className="truncate text-sm text-[var(--muted)]">{current.artist || "Unknown artist"}</p>
             </div>
             <button type="button" aria-label="Previous" title="Previous" onClick={() => localPlayer.step(-1)} className="icon-btn"><SkipBack size="1em" /></button>
             <button type="button" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} onClick={() => localPlayer.toggle(current.id)} className="btn-primary grid h-11 w-11 shrink-0 place-items-center rounded-full p-0">
@@ -220,7 +221,7 @@ export default function LocalFilesView() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id="your-files-heading" ref={listHeadingRef} tabIndex={-1} className="text-xl font-bold outline-none">On this device</h2>
-              {files.length ? <p className="mt-1 text-sm text-[#9aa8b5]">{plural(files.length, "file")}, {formatBytes(totalBytes)} used</p> : null}
+              {files.length ? <p className="mt-1 text-sm text-[var(--muted)]">{plural(files.length, "file")}, {formatBytes(totalBytes)} used</p> : null}
             </div>
             {files.length ? (
               <button type="button" onClick={() => setConfirmClear(true)} className="btn-ghost min-h-11 px-4 text-sm">
@@ -243,17 +244,22 @@ export default function LocalFilesView() {
                 const label = isCurrent && playing ? `Pause ${file.title}` : `Play ${file.title}`;
                 return (
                   <li key={file.id} className={`grid min-h-[64px] grid-cols-[44px_minmax(0,1fr)_auto_44px] items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-white/[0.06] ${isCurrent ? "bg-white/[0.06]" : ""}`}>
-                    <button type="button" aria-label={label} title={label} onClick={() => localPlayer.toggle(file.id)} className="relative grid h-11 w-11 place-items-center overflow-hidden rounded">
+                    <button type="button" aria-label={label} title={label} onClick={() => localPlayer.toggle(file.id)} className="group relative grid h-11 w-11 place-items-center overflow-hidden rounded">
                       <Artwork file={file} className="absolute inset-0 h-full w-full" />
                       <span className="relative grid h-full w-full place-items-center bg-black/35 text-white">
-                        {isCurrent && playing ? <Pause size="1em" aria-hidden="true" /> : <Play size="1em" aria-hidden="true" />}
+                        {isCurrent && playing ? (
+                          <>
+                            <FxEq className="!mr-0 group-hover:hidden group-focus-visible:hidden" />
+                            <Pause size="1em" aria-hidden="true" className="hidden group-hover:block group-focus-visible:block" />
+                          </>
+                        ) : <Play size="1em" aria-hidden="true" />}
                       </span>
                     </button>
                     <div className="min-w-0">
-                      <p className={`truncate text-sm font-semibold ${isCurrent ? "text-[#3CC8D8]" : "text-white"}`}>{file.title}</p>
-                      <p className="truncate text-xs text-[#9aa8b5]">{[file.artist || "Unknown artist", file.album].filter(Boolean).join(", ")}</p>
+                      <p className={`truncate text-sm font-semibold ${isCurrent ? "text-[var(--accent)]" : "text-white"}`}>{file.title}</p>
+                      <p className="truncate text-xs text-[var(--muted)]">{[file.artist || "Unknown artist", file.album].filter(Boolean).join(", ")}</p>
                     </div>
-                    <span className="text-xs tabular-nums text-[#9aa8b5]">{formatDuration(file.duration)}</span>
+                    <span className="text-xs tabular-nums text-[var(--muted)]">{formatDuration(file.duration)}</span>
                     <button type="button" aria-label={`Remove ${file.title}`} title="Remove" onClick={() => remove(file)} className="icon-btn"><Trash2 size="1em" /></button>
                   </li>
                 );
@@ -264,7 +270,7 @@ export default function LocalFilesView() {
 
         <section aria-labelledby="your-files-eq" className="glass-panel min-w-0 rounded-xl p-4 sm:p-5">
           <h2 id="your-files-eq" className="text-xl font-bold">Equalizer</h2>
-          <p className="mb-3 mt-1 text-xs text-[#9aa8b5]">The same equalizer as in Settings. It applies to your files; songs from YouTube play as YouTube sends them.</p>
+          <p className="mb-3 mt-1 text-xs text-[var(--muted)]">The same equalizer as in Settings. It applies to your files; songs from YouTube play as YouTube sends them.</p>
           <EqualizerPanel />
         </section>
       </div>

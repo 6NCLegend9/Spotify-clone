@@ -659,8 +659,8 @@ html[data-a11y-contrast="high"] .selects-art { display: none; }
 .lyrics-line:disabled { color: var(--paper); }
 .lyrics-line--active { color: var(--mint); }
 .lyrics-live-dot { background: var(--mint); box-shadow: 0 0 0 0 #3cc8d8b3; }
-.lyrics-credit { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-.lyrics-credit:hover { color: var(--paper); }
+.lyrics-credit { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 13px; color: var(--muted); text-decoration: none; text-underline-offset: 3px; }
+.lyrics-credit:hover { color: var(--paper); text-decoration: underline; }
 
 /* Playback error card (phones' feedback): raised, 12px radius, bold message, lagoon Retry. */
 .app-shell[data-route] .yt-dock-feedback { border: 1px solid var(--hairline); border-radius: 12px; background: var(--navy-raised); }

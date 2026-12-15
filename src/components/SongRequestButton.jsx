@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { requestJson } from "@/services/http";
 import { toUserError } from "@/utils/userError";
 import { loginPath } from "@/utils/appOrigin.mjs";
+import EmptyState from "@/components/EmptyState";
 
 const SENT = "Requested. We look for new songs every night, so check back in a day or two.";
 
@@ -20,6 +21,7 @@ export default function SongRequestButton({ query, empty = false }) {
   const sent = state === "sent";
 
   const send = async () => {
+    if (state === "sending") return;
     setState("sending");
     setError("");
     try {
@@ -48,16 +50,17 @@ export default function SongRequestButton({ query, empty = false }) {
 
   if (empty) {
     return (
-      <div className="glass-panel rounded-2xl px-5 py-10 text-center text-white sm:px-8">
-        <h2 className="text-xl font-bold sm:text-2xl">We don’t have “{query}” yet</h2>
-        <p role="status" className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#9aa8b5]">
-          {sent ? SENT : "Check the spelling, or ask us to add it."}
-        </p>
-        {logIn && <div className="mt-4 text-sm text-[#9aa8b5]">{logIn}</div>}
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {button}
-          <Link href="/search" className="btn-ghost">Browse music</Link>
-        </div>
+      <div className="text-center">
+        <EmptyState
+          title={`We don’t have “${query}” yet`}
+          message={sent ? SENT : signedIn ? "Check the spelling, or ask us to add it." : "Check the spelling, or log in to ask us to add it."}
+          actionLabel={signedIn ? (state === "sending" ? "Requesting…" : "Request this song") : "Log in to request it"}
+          onAction={signedIn && !sent ? send : undefined}
+          href={signedIn ? undefined : loginPath(window.location.href, window.location.origin)}
+          secondaryHref="/search"
+          secondaryLabel="Browse music"
+        />
+        <p role="status" className="sr-only">{state === "sending" ? "Requesting…" : sent ? SENT : ""}</p>
         {failed}
       </div>
     );

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ListMusic, Mic2, PanelRight, Pause, PictureInPicture2, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-react";
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, TouchEvent } from "react";
 import ArtistNameLink from "@/components/ArtistNameLink";
 import { useNav } from "@/components/Layout/AppShell";
 import type { PlayerDockProps } from "./player.types";
@@ -42,6 +42,22 @@ export default function PlayerDock(props: PlayerDockProps) {
   }, []);
   const openPresentation = () => presentationRef.current?.open();
   const openLyrics = () => presentationRef.current?.showLyrics();
+  // The phones' mini player swipes (NowPlaying.kt): up opens the player, sideways skips. Touch only.
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const startSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    const sheetOpen = document.querySelector('[data-kasa-media-view="drawer"], [data-kasa-media-view="expanded"]');
+    swipeStart.current = event.touches.length === 1 && event.currentTarget.querySelector<HTMLElement>(`.${styles.mobile}`)?.offsetParent && !sheetOpen && !(event.target as HTMLElement).closest("input")
+      ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+  };
+  const endSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    const start = swipeStart.current; const touch = event.changedTouches[0]; swipeStart.current = null;
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x; const dy = touch.clientY - start.y;
+    if (dy < -28 && -dy > Math.abs(dx)) openPresentation();
+    else if (Math.abs(dx) > 58 && Math.abs(dx) > Math.abs(dy) && !props.disabled) {
+      if (dx < 0) { if (!(props.nextDisabled ?? false)) props.onNext(); } else props.onPrevious();
+    }
+  };
 
   useEffect(() => {
     const onPresentationCommand = (event: Event) => {
@@ -60,7 +76,8 @@ export default function PlayerDock(props: PlayerDockProps) {
     : 0;
 
   return <>
-    <div className={`${styles.dock} ${sanitizerStyles.scope}`} data-testid="player-dock" data-playback-entry-id={props.track.queueEntryId || props.track.id}>
+    <div className={`${styles.dock} ${sanitizerStyles.scope}`} data-testid="player-dock" data-playback-entry-id={props.track.queueEntryId || props.track.id}
+      onTouchStart={startSwipe} onTouchEnd={endSwipe} onTouchCancel={() => { swipeStart.current = null; }}>
       <div className={styles.mobileProgress} aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
       <div className={styles.track}>
         <button type="button" aria-label={`Expand player: ${props.track.title}`} onClick={openPresentation} className={styles.trackButton}>
@@ -87,6 +104,7 @@ export default function PlayerDock(props: PlayerDockProps) {
         <div className={styles.volume}>{props.qualityControl}{props.volume}</div>
       </div>
       <div className={styles.mobile}>
+        <div className={styles.mobileFavourite}>{props.favourite}</div>
         <PlayerIconButton label="Previous song" disabled={props.disabled} onClick={props.onPrevious} className={`${styles.mobileButton} ${styles.mobilePrevious}`}><SkipBack size={20} /></PlayerIconButton>
         <PlayerIconButton label={props.playing ? "Pause" : "Play"} disabled={props.playDisabled ?? props.disabled} onClick={props.onPlayPause} className={`${styles.mobileButton} ${styles.playButton}`}>
           {props.playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}

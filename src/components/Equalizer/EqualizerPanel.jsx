@@ -64,7 +64,7 @@ export default function EqualizerPanel() {
           <select
             value={preset}
             onChange={(event) => setPreset(event.target.value)}
-            className="min-h-11 min-w-0 flex-1 rounded-md border border-white/15 bg-[#101b29] px-3 py-2 text-sm text-white outline-none focus:border-[#0E7385]"
+            className="min-h-11 min-w-0 flex-1 rounded-md border border-white/15 bg-[var(--navy-surface)] px-3 py-2 text-sm text-white outline-none focus:border-[var(--ocean)]"
           >
             {EQ_PRESETS.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
@@ -81,7 +81,7 @@ export default function EqualizerPanel() {
             const gain = Number(bands[index]) || 0;
             return (
               <div key={frequency} className="flex min-w-0 flex-col items-center">
-                <span className="h-5 text-xs tabular-nums text-[#3CC8D8]">{formatGain(gain)}</span>
+                <span className="h-5 text-xs tabular-nums text-[var(--accent)]">{formatGain(gain)}</span>
                 <span className="eq-fader-slot">
                   <input
                     type="range"
@@ -102,7 +102,7 @@ export default function EqualizerPanel() {
           })}
         </div>
       </div>
-      <p className="mt-3 text-xs leading-5 text-[#9aa8b5]" role="status">
+      <p className="mt-3 text-xs leading-5 text-[var(--muted)]" role="status">
         {saveFailed
           ? "Your equalizer works on this device, but it couldn't be saved to your account. It will try again with your next change."
           : flat ? "Flat: your files play as they are. Pick a preset or move a band." : "Boosts lower the overall level a little so loud songs don't distort."}
