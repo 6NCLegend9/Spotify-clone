@@ -131,15 +131,28 @@ test("login lockout: a stranger cannot lock the owner out; per-email and failed-
 });
 
 test("unexpected API errors log their name, code and message without connection-string credentials", () => {
-  const error = Object.assign(new Error(`connect failed for mongodb+srv://admin:s3cr3t@cluster0.example.net/app and mongodb://u:p@10.0.0.2:27017 ${"x".repeat(400)}`), { name: "MongoServerSelectionError", code: "ECONNREFUSED" });
+  const error = Object.assign(new Error(`connect failed for mongodb+srv://admin:s3cr3t@cluster0.example.net/app and mongodb://u:p@10.0.0.2:27017 ${"x ".repeat(200)}`), { name: "MongoServerSelectionError", code: "ECONNREFUSED" });
   const details = errorLogDetails(error, "get playlists");
   assert.equal(details.context, "get playlists");
   assert.equal(details.name, "MongoServerSelectionError");
   assert.equal(details.errorCode, "ECONNREFUSED");
-  assert.equal(details.message.length, 300);
+  assert.equal(details.message.length, 200);
   assert.match(details.message, /mongodb\+srv:\/\/cluster0\.example\.net\/app/);
   assert.doesNotMatch(JSON.stringify(details), /s3cr3t|admin:|u:p@/);
   assert.equal(errorLogDetails("plain", "x").message, "plain");
+});
+
+test("unexpected API error logs hide emails, tokens and user input", () => {
+  const message = (text) => errorLogDetails(new Error(text), "x").message;
+  assert.equal(message("no user for Jane.Doe+kasa@mail.example.co.uk, retry"), "no user for [email], retry");
+  assert.equal(message(`bad token ${"aB3_-".repeat(7)}x end`), "bad token [token] end");
+  assert.equal(message(`id ${"a".repeat(31)} kept`), `id ${"a".repeat(31)} kept`, "shorter runs (ids, words) stay");
+  assert.equal(message('E11000 duplicate key error collection: app.users index: email_1 dup key: { email: "qa@example.invalid" }'),
+    "E11000 duplicate key error collection: app.users index: email_1 dup key: [redacted]");
+  assert.equal(message('Cast to ObjectId failed for value "my secret note" (type string) at path "_id" for model "Playlist"'),
+    'Cast to ObjectId failed for value [redacted] (type string) at path "_id" for model "Playlist"');
+  assert.equal(message("Cast to Number failed for value \"{ a: 'b c' }\" at path \"plays\""), 'Cast to Number failed for value [redacted] at path "plays"');
+  assert.equal(message("y".repeat(10) + " ".repeat(300)).length, 200);
 });
 
 test("account export includes the friend code, saved song lengths and the hosted Jam rooms", async () => {

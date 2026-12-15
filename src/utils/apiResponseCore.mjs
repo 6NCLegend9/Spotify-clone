@@ -156,16 +156,21 @@ export async function readRequestJson(request, options = {}) {
   return body;
 }
 
-// Server log fields for an unexpected error. Credentials in connection strings
-// (mongodb+srv://user:pass@host) are removed before anything is logged.
+// Server log fields for an unexpected error. Removed before anything is logged: credentials in
+// connection strings (mongodb+srv://user:pass@host), emails, token-like runs, the values in
+// MongoDB duplicate-key and Mongoose cast errors (user input).
 export function errorLogDetails(error, context) {
   const clean = (value, max) => String(value ?? "")
     .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, "$1")
+    .replace(/dup key: \{[^}]*\}?/g, "dup key: [redacted]")
+    .replace(/(Cast to \S+ failed for value ).*?(?= \(type | at path |$)/g, "$1[redacted]")
+    .replace(/[^\s@"'<>()[\]{},;:/]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, "[email]")
+    .replace(/[A-Za-z0-9_-]{32,}/g, "[token]")
     .slice(0, max);
   return {
     context: clean(context, 100),
     name: clean(error?.name, 100),
     errorCode: clean(error?.code, 100),
-    message: clean(error?.message ?? error, 300),
+    message: clean(error?.message ?? error, 200),
   };
 }
