@@ -74,16 +74,6 @@ const fileSchema = new mongoose.Schema(
                 ref: "genre"
             }
         ],
-        tags: {
-            type: [String],
-            default: []
-        },
-        tagIds: [
-            {
-                type: mongoose.Schema.Types.ObjectId,
-                ref: "tag"
-            }
-        ],
         followedArtists: {
             type: [String],
             default: []

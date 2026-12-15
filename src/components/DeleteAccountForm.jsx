@@ -11,7 +11,7 @@ const DELETED_ITEMS = [
   "Your account, sign-in and email address",
   "Every playlist you made, including public ones other people saved",
   "Liked songs, followed artists, listening history and searches",
-  "Your settings, recommendations and personal genres and tags",
+  "Your settings, recommendations and personal genres",
 ];
 
 async function clearLocalAccountData() {

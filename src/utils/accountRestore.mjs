@@ -141,7 +141,6 @@ export function planAccountRestore(file) {
     followedArtistsMeta,
     notInterested: videoIds(profile.notInterested, RESTORE_LIMITS.notInterested),
     genres: labels(profile.genres),
-    tags: labels(profile.tags),
     explicitContent: typeof profile.explicitContent === "boolean" ? profile.explicitContent : undefined,
     settings: restoredSettings(profile.settings),
     // Saved song transitions from the export; bad or extra entries are dropped.

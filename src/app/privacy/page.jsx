@@ -64,7 +64,7 @@ export default function PrivacyPage() {
             when you added them, listening history and completed plays, recent searches, skipped
             tracks, followed artists, items marked &quot;not interested&quot;, snoozed tracks,
             playlists (names, tracks, dates, visibility and collaborators) and
-            the genres and tags you choose.</p>
+            the genres you choose.</p>
           <p className={bodyClass}><strong>Song requests.</strong> When you use &quot;Request this song&quot;,
             we keep the text you typed, your account, when you asked and whether we found the song.</p>
           <p className={bodyClass}><strong>Settings.</strong> Playback, sound, crossfade, lyrics,
@@ -223,7 +223,7 @@ export default function PrivacyPage() {
             type <strong>DELETE</strong> to send a permanent deletion request. The request deletes your account profile and password record, account data,
             favorites, history, searches, song requests, preferences, and playlists you own. It also removes your account
             from other playlists&apos; collaborator and like lists, removes references to your deleted
-            playlists, and deletes personal genres and tags you created.
+            playlists, and deletes personal genres you created.
             Account-related data cached in this browser is cleared, and you will be signed out after the
             request succeeds. Signing in later with the same Google account creates a new empty account; it
             does not restore deleted data. If you downloaded your data first, you can add your playlists,

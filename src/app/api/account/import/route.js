@@ -71,7 +71,6 @@ export async function POST(request) {
           room(current.followedArtistsMeta, RESTORE_LIMITS.followedArtists), (artist) => artist?.channelId || lower(artist?.name || "")),
         notInterested: mergeUnique(current.notInterested, plan.notInterested, room(current.notInterested, RESTORE_LIMITS.notInterested)),
         genres: mergeUnique(current.genres, plan.genres, room(current.genres, RESTORE_LIMITS.labels), lower),
-        tags: mergeUnique(current.tags, plan.tags, room(current.tags, RESTORE_LIMITS.labels), lower),
         settings: { ...(current.settings || {}), ...plan.settings },
         // Current saves win over the file: only pairs the account lacks are added.
         transitions: plan.transitions.filter((entry) => !(current.transitions || []).some((item) => item.from === entry.from && item.to === entry.to))

@@ -1,44 +1,9 @@
 import Genre from "@/models/Genre";
-import Tag from "@/models/Tag";
 import { MAJOR_GENRES, normalizeGenreName, slugifyGenre } from "@/utils/genreTaxonomy";
-
-const SYSTEM_TAGS = [
-  ["Chill", "mood", ["relaxed"]],
-  ["Energetic", "mood", ["high energy"]],
-  ["Melancholic", "mood", ["sad"]],
-  ["Romantic", "mood", ["love"]],
-  ["Focus", "mood", ["study"]],
-  ["Party", "mood", []],
-  ["Workout", "mood", ["fitness"]],
-  ["Late Night", "mood", []],
-  ["1960s", "era", ["60s"]],
-  ["1970s", "era", ["70s"]],
-  ["1980s", "era", ["80s"]],
-  ["1990s", "era", ["90s"]],
-  ["2000s", "era", ["00s"]],
-  ["2010s", "era", ["10s"]],
-  ["2020s", "era", ["20s"]],
-  ["Underground", "scene", []],
-  ["Mainstream", "scene", []],
-  ["DIY", "scene", ["independent"]],
-  ["Live", "production", []],
-  ["Acoustic", "production", []],
-  ["Lo-fi", "production", ["lofi"]],
-  ["Instrumental", "instrumentation", []],
-  ["Remix", "production", []],
-  ["Explicit", "theme", []],
-  ["English", "language", []],
-  ["Spanish", "language", []],
-  ["Arabic", "language", []],
-  ["Hindi", "language", []],
-  ["Korean", "language", []],
-  ["Japanese", "language", []],
-];
 
 const globalCache = globalThis;
 const cache = globalCache.__HeyKasaGenreCatalog || {
   genreSeedPromise: null,
-  tagSeedPromise: null,
 };
 
 globalCache.__HeyKasaGenreCatalog = cache;
@@ -100,30 +65,6 @@ async function seedSystemGenres() {
   return Genre.find({ scope: "system" }).sort({ depth: 1, displayName: 1 }).lean();
 }
 
-async function seedSystemTags() {
-  await Tag.bulkWrite(SYSTEM_TAGS.map(([displayName, category, aliases]) => ({
-    updateOne: {
-      filter: { slug: `tag-${slugifyGenre(displayName)}` },
-      update: {
-        $setOnInsert: {
-          displayName,
-          normalizedName: normalizeGenreName(displayName),
-          slug: `tag-${slugifyGenre(displayName)}`,
-          category,
-          aliases,
-          aliasKeys: aliases.map(normalizeGenreName),
-          translations: { en: displayName },
-          scope: "system",
-          ownerId: null,
-        },
-      },
-      upsert: true,
-    },
-  })), { ordered: false });
-
-  return Tag.find({ scope: "system" }).sort({ category: 1, displayName: 1 }).lean();
-}
-
 export async function ensureSystemGenres() {
   if (!cache.genreSeedPromise) {
     cache.genreSeedPromise = seedSystemGenres().catch((error) => {
@@ -132,16 +73,6 @@ export async function ensureSystemGenres() {
     });
   }
   return cache.genreSeedPromise;
-}
-
-export async function ensureSystemTags() {
-  if (!cache.tagSeedPromise) {
-    cache.tagSeedPromise = seedSystemTags().catch((error) => {
-      cache.tagSeedPromise = null;
-      throw error;
-    });
-  }
-  return cache.tagSeedPromise;
 }
 
 export function catalogDisplayName(document, locale) {
