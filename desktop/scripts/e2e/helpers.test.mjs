@@ -35,3 +35,14 @@ test("waitFor times out naming the label and last value", async () => {
     /waiting for never\. Last value: 0/,
   );
 });
+
+test("waitFor stops at once when abortIf reports a failure", async () => {
+  let calls = 0;
+  const started = Date.now();
+  await assert.rejects(
+    waitFor("server", () => { calls++; return false; }, { timeout: 10_000, interval: 1, abortIf: () => (calls >= 2 ? "exited with 1" : "") }),
+    /Stopped waiting for server: exited with 1/,
+  );
+  assert.equal(calls, 2);
+  assert(Date.now() - started < 5_000);
+});

@@ -776,18 +776,17 @@ function sendPlaybackCommand(command) {
 // shortcut: other apps don't get media keys while HeyKasa has a song loaded; move to a
 // frame-level media session if that becomes a problem.
 const MEDIA_KEYS = { MediaPlayPause: "play-pause", MediaNextTrack: "skip", MediaPreviousTrack: "prev" };
-// True while any media key is ours: another app may hold one of them, so register() can fail per key.
-let mediaKeysHeld = false;
+// The keys we hold. Another app may hold one when the first song starts, so each sync while a
+// song is loaded retries the missing ones (register() just returns false while it is taken).
+const heldMediaKeys = new Set();
 function syncMediaKeys() {
-  const wanted = playbackState.hasTrack === true;
-  if (wanted === mediaKeysHeld) return;
-  if (!wanted) {
-    for (const key of Object.keys(MEDIA_KEYS)) globalShortcut.unregister(key);
-    mediaKeysHeld = false;
+  if (playbackState.hasTrack !== true) {
+    for (const key of heldMediaKeys) globalShortcut.unregister(key);
+    heldMediaKeys.clear();
     return;
   }
   for (const [key, command] of Object.entries(MEDIA_KEYS)) {
-    if (globalShortcut.register(key, () => sendPlaybackCommand(command))) mediaKeysHeld = true;
+    if (!heldMediaKeys.has(key) && globalShortcut.register(key, () => sendPlaybackCommand(command))) heldMediaKeys.add(key);
   }
 }
 

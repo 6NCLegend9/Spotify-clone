@@ -207,6 +207,36 @@ for (const crash of [false, true]) {
   assert.equal(keys.size, 0, "Next/Previous are released although Play/Pause was never ours");
 }
 {
+  // Another app holds MediaPlayPause at the first song and lets it go later: the next sync takes it,
+  // keys already ours are not registered again, and the end of playback releases all three.
+  const keys = new Map(), attempts = [];
+  let taken = true;
+  const context = vm.createContext({
+    globalShortcut: {
+      register: (key, run) => {
+        attempts.push(key);
+        if (keys.has(key) || (key === "MediaPlayPause" && taken)) return false;
+        keys.set(key, run); return true;
+      },
+      unregister: key => keys.delete(key),
+    },
+    sendPlaybackCommand() {},
+  });
+  const start = source.indexOf("const MEDIA_KEYS");
+  vm.runInContext(`let playbackState = { hasTrack: false }; ${source.slice(start, source.indexOf("function broadcastPlayback(", start))}`, context);
+  vm.runInContext("playbackState.hasTrack = true; syncMediaKeys()", context);
+  assert.equal(keys.has("MediaPlayPause"), false);
+  taken = false; attempts.length = 0;
+  vm.runInContext("syncMediaKeys()", context);
+  assert.deepEqual([...keys.keys()].sort(), ["MediaNextTrack", "MediaPlayPause", "MediaPreviousTrack"], "Play/Pause comes back once free");
+  assert.deepEqual(attempts, ["MediaPlayPause"], "only the missing key is retried");
+  attempts.length = 0;
+  vm.runInContext("syncMediaKeys()", context);
+  assert.deepEqual(attempts, [], "nothing is registered again while all three are ours");
+  vm.runInContext("playbackState.hasTrack = false; syncMediaKeys()", context);
+  assert.equal(keys.size, 0);
+}
+{
   // Windows menus treat "&" as an accelerator marker; the tray's now-playing line must keep it.
   let template, tooltip;
   const context = vm.createContext({

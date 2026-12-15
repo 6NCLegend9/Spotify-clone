@@ -40,10 +40,14 @@ try {
     stdio: ["ignore", serverLog, serverLog],
     windowsHide: true,
   });
-  await waitFor("the site on 127.0.0.1:3003", async () => {
-    if (server.exitCode !== null) throw new Error(`next start exited with ${server.exitCode}; see web-server.log`);
-    return (await fetch(`${origin}/api/desktop/policy`, { signal: AbortSignal.timeout(5_000) })).ok;
-  }, { timeout: 90_000, interval: 1_000 });
+  await waitFor("the site on 127.0.0.1:3003", async () => (
+    (await fetch(`${origin}/api/desktop/policy`, { signal: AbortSignal.timeout(5_000) })).ok
+  ), {
+    timeout: 90_000,
+    interval: 1_000,
+    abortIf: () => (server.exitCode !== null || server.signalCode !== null
+      ? `next start exited with ${server.exitCode ?? server.signalCode}; see web-server.log` : ""),
+  });
 
   // In plain Node the electron package exports the path of its binary.
   const electronPath = createRequire(path.join(root, "desktop", "package.json"))("electron");

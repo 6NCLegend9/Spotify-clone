@@ -182,7 +182,7 @@ async function run() {
     throw error;
   }
   const wavPath = path.join(probe.userData, FILE_NAME);
-  fs.writeFileSync(wavPath, sineWav({ seconds: 60 }));
+  fs.writeFileSync(wavPath, sineWav({ seconds: 120 }));
   const { root } = await cdp(main, "DOM.getDocument", { depth: 0 });
   const { nodeId } = await cdp(main, "DOM.querySelector", { nodeId: root.nodeId, selector: 'main.page-library input[type="file"]' });
   assert(nodeId, "file input found");
@@ -207,7 +207,10 @@ async function run() {
   await waitFor("tray tooltip", () => probe.tooltip === `Playing · ${TITLE} — ${ARTIST}`);
   assert.equal((await onlyAudio(main)).paused, false);
   assert(probe.shortcuts.has("MediaPlayPause"), "media keys registered while a track is loaded");
-  note("playing", { report: lastReport(), title: main.getTitle(), tooltip: probe.tooltip });
+  for (const key of ["MediaPlayPause", "MediaNextTrack", "MediaPreviousTrack"]) {
+    assert.equal(probe.registered.get(key), true, `${key}: Windows accepted the registration`);
+  }
+  note("playing", { report: lastReport(), title: main.getTitle(), tooltip: probe.tooltip, registered: Object.fromEntries(probe.registered) });
 
   // 4. Mini player, opened by the tray menu's own item.
   trayItem("Show mini player").click();

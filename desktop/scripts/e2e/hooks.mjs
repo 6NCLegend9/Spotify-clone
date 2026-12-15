@@ -20,6 +20,8 @@ export const probe = {
   trayMenu: null,
   thumbar: null,
   shortcuts: new Map(),
+  // accelerator -> what globalShortcut.register() returned (false: another app holds the key).
+  registered: new Map(),
   external: [],
   errorBoxes: [],
   mainErrors: [],
@@ -61,7 +63,9 @@ if (role === "first") {
   const register = globalShortcut.register.bind(globalShortcut);
   globalShortcut.register = (accelerator, callback) => {
     probe.shortcuts.set(accelerator, callback);
-    return register(accelerator, callback);
+    const result = register(accelerator, callback);
+    probe.registered.set(accelerator, result);
+    return result;
   };
 
   shell.openExternal = async (url) => { probe.external.push(String(url)); };
