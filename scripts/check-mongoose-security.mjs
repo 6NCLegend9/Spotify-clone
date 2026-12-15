@@ -46,4 +46,8 @@ test("lookup fields used by friends, account deletion and likes have indexes (au
   assert.ok(keys(User).includes('{"userData":1}'));
   assert.ok(keys(UserData).includes('{"friends":1}'));
   assert.ok(keys(Playlist).includes('{"likedBy":1}'));
+  const { default: JamRoom } = await import("../src/models/JamRoom.js");
+  for (const key of ['{"hostId":1}', '{"members":1}', '{"removedMembers":1}']) assert.ok(keys(JamRoom).includes(key), key);
+  const { WeekPulseListener } = await import("../src/models/WeekPulse.js");
+  assert.ok(keys(WeekPulseListener).includes('{"weekKey":1,"id":1,"listener":1}'));
 });

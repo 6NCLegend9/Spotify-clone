@@ -17,6 +17,10 @@ const schema = new mongoose.Schema({
   hostSeenAt: { type: Date },
 });
 schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// Account export/deletion look rooms up by host and membership; the partial index below can't serve them.
+schema.index({ hostId: 1 });
+schema.index({ members: 1 });
+schema.index({ removedMembers: 1 }); // deleteAccount's $or needs every branch indexed.
 schema.index({ hostId: 1, nameKey: 1 }, {
   name: "jam_named_room_host_name_unique",
   unique: true,
