@@ -1,21 +1,19 @@
 name: Desktop Internal Auto Release
 
-# Until a Windows code-signing certificate is configured, a push to main that
-# changes the desktop app publishes an unsigned internal build, and the website
-# download always serves the newest one. Website-only pushes need no new build:
-# the app loads the live site. Signed stable releases are unaffected.
+# Until a Windows code-signing certificate is configured, every push to main that passes
+# Desktop CI (unit checks, Windows thumbar and end-to-end jobs) publishes an unsigned internal
+# build of exactly that commit, and the website download serves the newest one. Desktop CI's
+# push paths cover everything that goes into the app (plus a few website files its end-to-end
+# job exercises); other website-only pushes need no new build because the app loads the live
+# site. Signed stable releases are unaffected.
 on:
-  push:
+  workflow_run:
+    workflows:
+      - Desktop CI
+    types:
+      - completed
     branches:
       - main
-    paths:
-      - "desktop/**"
-      - "src/generated/desktopContract.mjs"
-      - "src/app/api/desktop/**"
-      - "public/icon-256x256.png"
-      - "LICENSE"
-      - ".github/workflows/desktop-internal-auto.yml"
-      - ".github/workflows/desktop-release.yml"
   workflow_dispatch:
 
 permissions:
@@ -29,34 +27,33 @@ concurrency:
 jobs:
   dispatch:
     name: Start unsigned internal release
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.head_branch == 'main' &&
+           github.event.workflow_run.head_repository.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit Desktop CI tested (a manual run uses the current main).
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Dispatch Desktop Release (internal channel)
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
-          base="$(node -p "require('./desktop/package.json').version.split('-')[0]")"
-          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "desktop/package.json version is not semantic: $base" >&2
-            exit 1
-          fi
-          # Start above the hand-published test builds (up to internal.9003): the app never
-          # installs a lower version, so a small run number would look like a downgrade.
-          number=$((GITHUB_RUN_NUMBER + 10000))
-          # A hand-published build may already use a higher number; always go above the newest tag.
           git fetch --quiet --tags origin
-          newest="$(git tag --list "desktop-internal-v${base}-internal.*" | sed -E 's/.*-internal\.([0-9]+)$/\1/' | grep -E '^[0-9]+$' | sort -n | tail -1 || true)"
-          if [[ -n "$newest" && "$newest" -ge "$number" ]]; then number=$((newest + 1)); fi
-          version="${base}-internal.${number}"
-          echo "Publishing unsigned internal desktop build $version from $GITHUB_SHA"
+          version="$(node desktop/scripts/next-internal-version.mjs)"
+          echo "Publishing unsigned internal desktop build $version from $SOURCE_SHA"
           gh workflow run desktop-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            -f channel=internal -f version="$version" -f minimum_version=1.0.0
+            -f channel=internal -f version="$version" -f minimum_version=1.0.0 -f source_sha="$SOURCE_SHA"
           {
             echo "### Unsigned desktop build requested"
             echo "- Version: \`$version\`"
-            echo "- Source: \`$GITHUB_SHA\`"
+            echo "- Source: \`$SOURCE_SHA\`"
           } >> "$GITHUB_STEP_SUMMARY"
