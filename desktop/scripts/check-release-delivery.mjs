@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { desktopAppDownloadUrl, DESKTOP_INSTALLER_PUBLIC_NAME, DESKTOP_INSTALLER_LEGACY_NAME } from "../../src/utils/desktopInstaller.mjs";
 import { desktopGithubReleaseDownloadUrl, isSafeDesktopReleaseFile, normalizeDesktopReleaseChannel, DESKTOP_RELEASES_API_URL } from "../../src/utils/desktopRelease.mjs";
-import { fetchVerifiedDesktopGithubRelease, verifyDesktopReleaseEnvelope } from "../../src/utils/desktopReleaseTrust.mjs";
+import { fetchVerifiedDesktopGithubRelease, githubFetch, verifyDesktopReleaseEnvelope } from "../../src/utils/desktopReleaseTrust.mjs";
 import { desktopRolloutPercent } from "../../src/utils/desktopRollout.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -75,7 +75,7 @@ try {
     Response, URL, console: { error() {} }, process: { env: {} },
     fetchManualDesktopDownload: async () => null, fetchLatestDesktopPreview: async () => previewDownload, CURRENT_DESKTOP_API_VERSION: 1,
     desktopAppDownloadUrl, normalizeDesktopReleaseChannel, desktopRolloutPercent,
-    fetchVerifiedDesktopGithubRelease: trust, verifyDesktopReleaseEnvelope,
+    fetchVerifiedDesktopGithubRelease: trust, verifyDesktopReleaseEnvelope, githubFetch,
   });
   vm.runInContext(`${code}\nglobalThis.getManifest = GET;`, route);
   const getManifest = async () => (await route.getManifest(new Request("https://example.invalid/api/desktop/manifest?channel=stable"))).json();
@@ -154,8 +154,7 @@ try {
   let preview = async () => { throw new Error("GitHub desktop releases returned 403."); };
   const env = {};
   const download = vm.createContext({
-    Response, URL, console: { error() {} }, process: { env },
-    fetch: async (url, options) => { sent.push([url, options.headers?.authorization]); return new Response("[]"); },
+    Response, URL, console: { error() {} }, process: { env }, githubFetch,
     fetchVerifiedDesktopGithubRelease: (channel, options) => stable(channel, options),
     fetchLatestDesktopPreview: verify => preview(verify),
   });
@@ -175,14 +174,23 @@ try {
   const redirected = await download.routeGet();
   assert.equal(redirected.status, 302);
   assert.match(redirected.headers.get("location"), /desktop-internal-v1\.1\.0-internal\.10001/);
-  // The fetch the route hands to the release lookup: token on the API only, and only when set.
+  // The fetch the route hands to the release lookup is the shared githubFetch: token on the API only, and only when set.
   let fetchImpl;
   stable = async (_channel, options) => { fetchImpl = options.fetchImpl; return null; };
   await download.routeGet();
-  await fetchImpl("https://api.github.com/repos/x/releases", { headers: { accept: "application/json" } });
-  env.GITHUB_TOKEN = "fixture-token";
-  await fetchImpl("https://api.github.com/repos/x/releases", { headers: { accept: "application/json" } });
-  await fetchImpl("https://github.com/x/releases/download/t/latest.yml", { headers: {} });
+  assert.equal(fetchImpl, githubFetch);
+  const realFetch = globalThis.fetch, savedToken = process.env.GITHUB_TOKEN;
+  globalThis.fetch = async (url, options) => { sent.push([url, options.headers?.authorization]); return new Response("[]"); };
+  try {
+    delete process.env.GITHUB_TOKEN;
+    await githubFetch("https://api.github.com/repos/x/releases", { headers: { accept: "application/json" } });
+    process.env.GITHUB_TOKEN = "fixture-token";
+    await githubFetch("https://api.github.com/repos/x/releases", { headers: { accept: "application/json" } });
+    await githubFetch("https://github.com/x/releases/download/t/latest.yml", { headers: {} });
+  } finally {
+    globalThis.fetch = realFetch;
+    if (savedToken === undefined) delete process.env.GITHUB_TOKEN; else process.env.GITHUB_TOKEN = savedToken;
+  }
   assert.deepEqual(sent, [["https://api.github.com/repos/x/releases", undefined], ["https://api.github.com/repos/x/releases", "Bearer fixture-token"], ["https://github.com/x/releases/download/t/latest.yml", undefined]]);
   const manifestCode = fs.readFileSync(path.join(root, "src/app/api/desktop/manifest/route.js"), "utf8");
   assert.doesNotMatch(manifestCode, /fetchManualDesktopDownload/, "the manifest offers no legacy installer either");

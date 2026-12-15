@@ -92,6 +92,14 @@ export function verifyDesktopReleaseEnvelope(envelope, secretValue) {
   return envelope.payload;
 }
 
+// Without a token GitHub allows 60 API requests an hour per server IP; the optional
+// GITHUB_TOKEN raises that. Only api.github.com gets it, never the download hosts.
+export function githubFetch(url, options = {}) {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token || new URL(url).origin !== "https://api.github.com") return globalThis.fetch(url, options);
+  return globalThis.fetch(url, { ...options, headers: { ...options.headers, authorization: `Bearer ${token}` } });
+}
+
 export async function fetchVerifiedDesktopGithubRelease(channelValue, {
   fetchImpl = globalThis.fetch,
   manifestSecret = process.env.HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET,

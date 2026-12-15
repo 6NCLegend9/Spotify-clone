@@ -1,18 +1,11 @@
 import { fetchLatestDesktopPreview } from "../../../../utils/desktopManualDownload.mjs";
-import { fetchVerifiedDesktopGithubRelease } from "../../../../utils/desktopReleaseTrust.mjs";
+import { fetchVerifiedDesktopGithubRelease, githubFetch } from "../../../../utils/desktopReleaseTrust.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const RETRY_AFTER_SECONDS = "180";
 
-// Without a token GitHub allows 60 API requests an hour per server IP; the optional
-// GITHUB_TOKEN raises that. Only api.github.com gets it, never the download hosts.
-function githubFetch(url, options = {}) {
-  const token = process.env.GITHUB_TOKEN;
-  if (!token || new URL(url).origin !== "https://api.github.com") return fetch(url, options);
-  return fetch(url, { ...options, headers: { ...options.headers, authorization: `Bearer ${token}` } });
-}
 const verifiedRelease = (channel) => fetchVerifiedDesktopGithubRelease(channel, { fetchImpl: githubFetch });
 
 // { installer } when a build is available; { failed: true } when GitHub could not be asked
