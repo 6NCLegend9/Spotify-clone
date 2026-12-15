@@ -1,37 +1,15 @@
 import mongoose from "mongoose";
 
-const trackSchema = new mongoose.Schema(
-  {
-    id: {
-      type: String,
-      required: true,
-      validate: (value) => /^[A-Za-z0-9_-]{11}$/.test(value),
-    },
-    plays: {
-      type: Number,
-      min: 0,
-      max: 1_000_000_000,
-      default: 0,
-    },
-  },
-  { _id: false },
-);
+// Week on Kasa: anonymous completed-play counts, one document per (ISO week, song).
+// The older weekPulses collection (one capped list per week) is no longer read; it can be dropped.
+const schema = new mongoose.Schema({
+  weekKey: { type: String, required: true, match: /^\d{4}-W\d{2}$/ },
+  id: { type: String, required: true, match: /^[A-Za-z0-9_-]{11}$/ },
+  plays: { type: Number, min: 0, default: 0 },
+  expiresAt: { type: Date, required: true },
+});
+schema.index({ weekKey: 1, id: 1 }, { unique: true });
+schema.index({ weekKey: 1, plays: -1, id: 1 });
+schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-const schema = new mongoose.Schema(
-  {
-    weekKey: {
-      type: String,
-      required: true,
-      unique: true,
-      match: /^\d{4}-W\d{2}$/,
-    },
-    tracks: {
-      type: [trackSchema],
-      default: [],
-      validate: (values) => values.length <= 40,
-    },
-  },
-  { timestamps: true },
-);
-
-export default mongoose.models.weekPulse || mongoose.model("weekPulse", schema, "weekPulses");
+export default mongoose.models.weekPulseTrack || mongoose.model("weekPulseTrack", schema, "weekPulseTracks");

@@ -154,3 +154,32 @@ test("account export includes the friend code, saved song lengths and the hosted
     createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
   }]);
 });
+
+test("Week on Kasa: one $inc upsert per play, retried once when a parallel first play inserted it", async () => {
+  const weekPulse = await import("../src/utils/weekPulse.mjs");
+  const videoIds = await import("../src/utils/youtubeVideoId.mjs");
+  assert.equal(weekPulse.weekPulseExpiresAt(new Date("2026-12-15T13:00:00Z")).toISOString(), "2026-12-28T00:00:00.000Z");
+  assert.equal(weekPulse.weekPulseExpiresAt(new Date("2026-12-20T23:59:00Z")).toISOString(), "2026-12-28T00:00:00.000Z");
+  assert.equal(weekPulse.weekPulseExpiresAt(new Date("2026-12-21T00:00:00Z")).toISOString(), "2027-01-04T00:00:00.000Z");
+  const calls = [];
+  let duplicate = true;
+  const store = loadServer("../src/utils/weekPulseStore.mjs", {
+    "@/utils/dbconnect": esm(async () => {}),
+    "@/models/WeekPulse": esm({ updateOne: async (...args) => {
+      calls.push(args);
+      if (duplicate) { duplicate = false; throw Object.assign(new Error("E11000"), { code: 11000 }); }
+    } }),
+    "@/utils/weekPulse.mjs": weekPulse, "@/utils/youtubeVideoId.mjs": videoIds,
+  });
+  await store.incrementWeekPulse("dQw4w9WgXcQ");
+  assert.equal(calls.length, 2);
+  const [[filter, update, options], [, , retryOptions]] = calls;
+  assert.deepEqual(Object.keys(filter), ["weekKey", "id"]);
+  assert.equal(filter.id, "dQw4w9WgXcQ");
+  assert.deepEqual(update.$inc, { plays: 1 });
+  assert.ok(update.$setOnInsert.expiresAt instanceof Date);
+  assert.deepEqual([options, retryOptions], [{ upsert: true }, undefined]);
+  await store.incrementWeekPulse("not a video");
+  assert.equal(calls.length, 2);
+  assert.deepEqual(weekPulse.publicPulseTracks([{ id: "dQw4w9WgXcQ", plays: 2 }, { id: "aaaaaaaaaaa", plays: 9 }]), [{ id: "aaaaaaaaaaa" }, { id: "dQw4w9WgXcQ" }]);
+});
