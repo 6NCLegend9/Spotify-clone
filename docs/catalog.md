@@ -89,7 +89,7 @@ Both jobs fill only the database named here.
 ### 2.5 When the jobs can run
 
 GitHub shows the **Run workflow** button only for workflows that are on the default branch (`main`).
-Scheduled runs also start only from `main`. Until PR #42 is merged there is no **Run workflow** button; a push to `feat/pr42-ytdlp-migration` that changes `scripts/catalog/import.mjs`, `catalogBuild.mjs`, `youtubeLinks.mjs` or the workflow file still starts a full import, so do not edit those files casually.
+Scheduled runs also start only from `main`. Until PR #42 is merged there is no **Run workflow** button; a push to `feat/pr42-ytdlp-migration` that changes `scripts/catalog/import.mjs`, `catalogBuild.mjs`, `youtubeLinks.mjs` or the workflow file still starts a full import, so do not edit those files casually. Remove that `push:` trigger after the merge ([release runbook, part 2](release-runbook.md#2-merge-pr-42)).
 
 Set the secrets and variables first. A run uses the values that exist when it starts.
 
@@ -173,13 +173,15 @@ Production runs this code only after PR #42 is merged to `main`.
 1. Vercel: add `CATALOG_SOURCE` = `database` for **Production**. Production needs no `CATALOG_DB_NAME`: the catalog is already in its database.
 2. Redeploy the newest Production deployment. Repeat the tests from 4.2 on the live site.
 
+The full step-by-step, with checks and rollback, is in [From PR #42 to production](release-runbook.md).
+
 ### 4.4 Roll back
 
 1. Vercel > **Environment Variables**: set `CATALOG_SOURCE` to `youtube`, or delete it, for that environment.
 2. Redeploy.
 
 Nothing is deleted. The catalog stays and the jobs keep running.
-YouTube mode needs the website's `YOUTUBE_API_KEY` in Vercel to search, as before.
+YouTube mode works without a key, and is more reliable with the website's `YOUTUBE_API_KEY` in Vercel.
 One exception: after the cleanup in 5.1, history and saved Jams show no titles in YouTube mode, because the titles are gone.
 
 ## 5. After the switch
@@ -190,6 +192,7 @@ One exception: after the cleanup in 5.1, history and saved Jams show no titles i
 
 - `userData` song history keeps only `id`, `source` and `playedAt`.
 - `jamRooms` saved queues and saved tracks keep only `id`, `queueEntryId` and `queueSource`.
+- `userData` followed artists keep their name, ID and date; the picture is emptied (pictures come from the catalog).
 
 Run it only after **Production** runs with `CATALOG_SOURCE=database` and you are happy with it.
 If Preview and Production share a database, running it earlier strips titles that Production still shows.
@@ -207,7 +210,7 @@ $env:MONGODB_URL='<connection string>'; $env:DB_NAME='<database>'
 node scripts/catalog/strip-stored-metadata.mjs
 ```
 
-The dry run prints `userData: N to clean (dry run, add --apply)` and the same for `jamRooms`.
+The dry run prints `userData: N to clean (dry run, add --apply)` twice (history, then followed artists) and once for `jamRooms`.
 If the numbers look right, run the same command with `--apply` at the end. It prints `cleaned N of M`.
 Running it again is safe: it then finds 0 to clean.
 
