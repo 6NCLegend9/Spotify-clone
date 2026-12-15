@@ -43,9 +43,9 @@ export default function useDesktopPlaybackBridge() {
   useEffect(() => {
     const api = desktopPlaybackApi();
     if (!api) return undefined;
-    // shortcut: local artwork is a data: URL the desktop drops (https only), so none is sent.
+    // A local cover is a small data: JPEG (utils/localFiles.mjs); the desktop validates and caps it.
     const base = owner === "local"
-      ? { hasTrack: true, playing: localPlaying, canPlay: true, canSkip: localCanSkip, canPrev: true, title: localFile?.title || "", artist: localFile?.artist || "", artwork: "" }
+      ? { hasTrack: true, playing: localPlaying, canPlay: true, canSkip: localCanSkip, canPrev: true, title: localFile?.title || "", artist: localFile?.artist || "", artwork: localFile?.artwork || "" }
       : { hasTrack: Boolean(video?.id), playing: Boolean(isPlaying && video?.id), canPlay, canSkip, canPrev, title: video?.title || "", artist: video?.channel || "", artwork: video?.thumbnail || "" };
     return reportDesktopProgress(api, base, owner === "local" ? localClock : youtubePlaybackClock);
   }, [canPlay, canPrev, canSkip, isPlaying, localCanSkip, localFile, localPlaying, owner, video]);

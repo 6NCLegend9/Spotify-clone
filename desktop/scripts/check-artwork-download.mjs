@@ -23,7 +23,7 @@ function harness({ chunks = 7, chunkBytes = 1024 * 1024, type = "image/jpeg", le
   });
   vm.runInContext(code, context);
   return { get reads() { return reads; }, get requests() { return requests; }, get cancelled() { return cancelled; }, get decoded() { return decoded; },
-    run: () => context.accentFromArtwork("https://i.ytimg.com/vi/test/default.jpg") };
+    run: (url = "https://i.ytimg.com/vi/test/default.jpg") => context.accentFromArtwork(url) };
 }
 
 test("unannounced oversized artwork is cancelled before the remaining body is read", async () => {
@@ -102,6 +102,15 @@ test("artwork URLs reject credentials and nonstandard ports", () => {
     assert.equal(artwork.isAllowedArtworkUrl(url), false, url);
   }
   assert.equal(artwork.isAllowedArtworkUrl("https://i.ytimg.com:443/image.jpg"), true);
+});
+
+test("a local file's data: cover is never fetched or decoded for the accent", async () => {
+  const h = harness({ chunks: 1, chunkBytes: 20 });
+  for (const url of ["data:image/jpeg;base64,/9j/4AAQ", "data:image/png;base64,iVBORw0KGgo=", "data:image/svg+xml;base64,PHN2Zy8+", "data:text/html,<b>"]) {
+    assert.equal(await h.run(url), "", url);
+  }
+  assert.equal(h.requests, 0);
+  assert.equal(h.decoded, 0);
 });
 
 test("an artwork redirect is rejected before contacting its destination", async () => {

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { EventEmitter } from "node:events";
-import { onlyProgressChanged, sanitizePlaybackState } from "../src/playback.mjs";
+import { LOCAL_ARTWORK_MAX_LENGTH, onlyProgressChanged, sanitizePlaybackState } from "../src/playback.mjs";
 import { catalogTrack } from "../../src/utils/catalogShape.mjs";
 
 // Execute the actual Electron lifecycle functions with controlled window events.
@@ -227,4 +227,37 @@ for (const crash of [false, true]) {
   assert.match(html, /if \(key === renderedKey && line\) \{ line\.style\.width = progressWidth\(state\); return; \}/);
   for (const id of ["prev", "play", "skip", "open", "hide"]) assert.match(html, new RegExp(`id="${id}"`), `keeps #${id}`);
 }
-console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure, renderer crash, catalog song state and progress reports");
+{
+  // A "Your files" cover is a small base64 data: image; nothing else gets past https.
+  const artwork = (value) => sanitizePlaybackState({ hasTrack: true, title: "A", artwork: value }).artwork;
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  for (const ok of [png, "data:image/jpeg;base64,/9j/4AAQ", "data:image/webp;base64,UklGRg=="]) assert.equal(artwork(ok), ok);
+  // The largest whole base64 payload under the cap; one more group goes over it.
+  const atCap = `data:image/jpeg;base64,${"A".repeat(Math.floor((LOCAL_ARTWORK_MAX_LENGTH - 23) / 4) * 4)}`;
+  assert(atCap.length <= LOCAL_ARTWORK_MAX_LENGTH && atCap.length + 4 > LOCAL_ARTWORK_MAX_LENGTH);
+  assert(artwork(atCap) === atCap, "a cover at the cap is accepted");
+  for (const [bad, why] of [
+    [`${atCap}AAAA`, "oversized"],
+    ["data:image/svg+xml;base64,PHN2Zy8+", "SVG"],
+    ["data:image/svg+xml,<svg onload=alert(1)>", "inline SVG"],
+    ["data:text/html;base64,PGI+", "HTML"],
+    ["data:image/gif;base64,R0lGODlh", "other image type"],
+    ["data:image/png,AAAA", "not base64"],
+    ["data:image/png;base64,", "empty"],
+    ["data:image/png;base64,AAA", "bad base64 length"],
+    ["data:image/png;base64,AA=A", "padding inside"],
+    ["data:image/png;base64,AAAA\" onerror=\"x", "markup after the image"],
+    ["data:image/png;base64,AAAA\nAAAA", "line break"],
+    ["data:image/png;charset=utf-8;base64,AAAA", "extra parameter"],
+    ["DATA:image/png;base64,AAAA", "upper-case scheme"],
+    [` ${png}`, "leading space"],
+    ["javascript:alert(1)", "javascript:"],
+    ["http://i.ytimg.com/vi/x/hqdefault.jpg", "http:"],
+    ["file:///C:/cover.png", "file:"],
+    ["blob:https://heykasa.app/1", "blob:"],
+    [{ toString: () => png }, "non-string"],
+  ]) assert.equal(artwork(bad), "", `rejects ${why}`);
+  assert.equal(artwork(" https://i.ytimg.com/vi/x/hqdefault.jpg "), "https://i.ytimg.com/vi/x/hqdefault.jpg");
+  assert.equal(artwork(`https://i.ytimg.com/${"a".repeat(900)}`).length, 500, "https artwork stays capped at 500");
+}
+console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure, renderer crash, catalog song state, progress reports and local artwork");

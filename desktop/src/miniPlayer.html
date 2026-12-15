@@ -78,7 +78,8 @@
         const line = document.getElementById("progress");
         if (key === renderedKey && line) { line.style.width = progressWidth(state); return; }
         renderedKey = key;
-        const art = /^https:\/\//.test(state.artwork || "")
+        // https covers, or the small base64 cover of a "Your files" track (the main process caps its size).
+        const art = /^https:\/\//.test(state.artwork || "") || /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(state.artwork || "")
           ? `<img src="${esc(state.artwork)}" alt="">`
           : `<div class="art" aria-hidden="true"></div>`;
         const icon = {
