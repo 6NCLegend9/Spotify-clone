@@ -57,6 +57,7 @@ on:
       - 'src/utils/homeDiscovery.mjs'
       - 'src/utils/recommendationSeeds.mjs'
       - 'src/app/api/recommendations/**'
+      - 'src/app/api/catalog/**'
       - 'docs/qa/home-discovery/**'
       - 'docs/qa/desktop-panels/**'
       - 'docs/qa/search/**'
@@ -92,6 +93,11 @@ jobs:
       - run: node docs/qa/desktop-panels/browser.cjs
       - run: node docs/qa/search/browser.cjs
       - run: node docs/qa/android/player-browser.cjs
+      - name: Broken video (error 100/101/150) swaps to the catalog's other video of the song
+        run: node docs/qa/android/player-browser.cjs
+        env:
+          CATALOG_SOURCE: database
+          HAYKASA_PLAYER_BROWSER_EVIDENCE: artifacts/android-player-browser-catalog
       - run: node docs/qa/android/auth-session-browser.cjs
       - run: node docs/qa/android/iframe-api-browser.cjs
       - run: node docs/qa/android-installation/browser.cjs
@@ -118,6 +124,7 @@ jobs:
             artifacts/desktop-panels/
             artifacts/search/
             artifacts/android-player-browser/
+            artifacts/android-player-browser-catalog/
             artifacts/android-installation/
             artifacts/auth-session/
             artifacts/android-iframe-api/

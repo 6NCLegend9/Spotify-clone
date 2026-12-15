@@ -146,3 +146,42 @@ jobs:
           done
           docker exec haykasa-playlist-qa mongosh --quiet --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'
           node --test scripts/check-playlist-items.mjs
+
+  website-browser:
+    name: New website features in Chromium
+    # Playwright 1.56.1 has no Ubuntu 26.04 browser build.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Placeholders (not credentials) so this build renders Remote; the tests answer /api/remote with 401,
+      # and the .invalid host is outside the CSP, so nothing can connect anywhere.
+      NEXT_PUBLIC_SUPABASE_URL: https://heykasa-qa.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: qa-placeholder-not-a-key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Play on any device between a desktop and a phone context
+        run: node docs/qa/remote/browser.cjs
+      - name: Your files with generated WAVs, equalizer, IndexedDB and media session
+        run: node docs/qa/local-files/browser.cjs
+      - name: Transition editor and playlist Mix chip
+        run: node docs/qa/transitions/browser.cjs
+      - run: npm run build
+      - name: Clear added tracks, Remote in the docks, offline library and phone layout on the production build
+        run: node docs/qa/new-features/browser.cjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: website-browser-results
+          path: |
+            artifacts/remote/
+            artifacts/local-files/
+            artifacts/transitions/
+            artifacts/new-features/
+          retention-days: 7
