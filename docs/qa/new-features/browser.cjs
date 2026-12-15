@@ -166,7 +166,16 @@ const openRemote = async (page, dock, viewport) => {
     await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30000 });
     await page.reload({ waitUntil: "domcontentloaded" }); // Now the worker answers and caches the library.
     const rows = page.locator(".playlist-track-row");
-    await rows.filter({ hasText: "Blue song 1" }).first().waitFor();
+    await rows.filter({ hasText: "Blue song 1" }).first().waitFor().catch(async (error) => {
+      // Say what the worker-controlled page showed, so a CI failure names its cause.
+      const seen = await page.evaluate(async () => ({
+        controller: Boolean(navigator.serviceWorker?.controller),
+        caches: await Promise.all((await caches.keys()).map(async (name) => [name, (await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname).slice(0, 12)])),
+        text: (document.querySelector("main")?.innerText || document.body.innerText || "").replace(/\s+/g, " ").slice(0, 600),
+      })).catch((reason) => ({ unavailable: String(reason) }));
+      console.error("[offline] liked page did not list songs:", JSON.stringify({ seen, errors: errors.slice(-5) }, null, 2));
+      throw error;
+    });
     await page.locator("#app-sidebar").getByText("Evening mix", { exact: true }).waitFor();
     const cached = () => page.evaluate(async () => {
       const cache = await caches.open("library-api");

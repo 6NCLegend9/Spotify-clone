@@ -94,13 +94,12 @@ const results = [];
     await sidebar.getByRole("button", { name: "Use grid view" }).click();
     await sidebar.getByRole("button", { name: "Use list view" }).waitFor();
     assert.equal(await sidebar.getByText("No playlists yet", { exact: true }).count(), 0);
-    const gridCard = sidebar.locator("[data-library-playlist]").first().locator("..");
     await page.waitForFunction(() => {
       const card = document.querySelector("#app-sidebar [data-library-playlist]")?.parentElement;
       const menu = card?.querySelector("[data-item-menu-trigger]");
       return card && menu && menu.getBoundingClientRect().top < card.getBoundingClientRect().top + 10;
     });
-    assert((await gridCard.locator("[data-item-menu-trigger]").boundingBox()).y < (await gridCard.boundingBox()).y + 10, "Grid actions overlay the artwork instead of adding a row");
+    // The wait above already proves the menu sits on the artwork (no extra row); measuring again races the grid's re-layout.
     if (device !== "mobile") {
       await page.getByRole("button", { name: "Collapse your library", exact: true }).click();
       await sidebar.getByRole("link", { name: "Open playlist Evening mix", exact: true }).waitFor();
