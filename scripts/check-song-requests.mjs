@@ -8,7 +8,7 @@ import ts from "typescript";
 import SongRequest from "../src/models/SongRequest.js";
 import CatalogSong from "../src/models/CatalogSong.js";
 import * as catalogShape from "../src/utils/catalogShape.mjs";
-import WeekPulse from "../src/models/WeekPulse.js";
+import WeekPulse, { WeekPulseListener } from "../src/models/WeekPulse.js";
 import * as weekPulse from "../src/utils/weekPulse.mjs";
 import * as videoIds from "../src/utils/youtubeVideoId.mjs";
 
@@ -121,7 +121,8 @@ test("a reported video is marked dead only when YouTube confirms it, and the son
 // Week on Kasa on the real server: concurrent $inc upserts, then the route's top-12 read.
 test("Week on Kasa counts every concurrent play and a new song can overtake an old leader", async () => {
   const Weeks = connection.model("WeekPulseRegression", WeekPulse.schema, "weekPulseTracks");
-  await Weeks.init();
+  const Listeners = connection.model("WeekPulseListenerRegression", WeekPulseListener.schema, "weekPulseListeners");
+  await Promise.all([Weeks.init(), Listeners.init()]);
   const loadReal = (file, dependencies) => {
     const source = new URL(file, import.meta.url);
     const output = { exports: {} };
@@ -129,8 +130,10 @@ test("Week on Kasa counts every concurrent play and a new song can overtake an o
     new Function("require", "module", "exports", compiled)((name) => dependencies[name] || createRequire(source)(name), output, output.exports);
     return output.exports;
   };
-  const shared = { "@/utils/dbconnect": { default: async () => {} }, "@/models/WeekPulse": { default: Weeks }, "@/utils/weekPulse.mjs": weekPulse };
-  const { incrementWeekPulse } = loadReal("../src/utils/weekPulseStore.mjs", { ...shared, "@/utils/youtubeVideoId.mjs": videoIds });
+  const shared = { "@/utils/dbconnect": { default: async () => {} }, "@/models/WeekPulse": { default: Weeks, WeekPulseListener: Listeners }, "@/utils/weekPulse.mjs": weekPulse };
+  const { incrementWeekPulse } = loadReal("../src/utils/weekPulseStore.mjs", {
+    ...shared, "@/utils/youtubeVideoId.mjs": videoIds, "@/utils/catalog.mjs": { catalogEnabled: () => false, getSongs: async () => [] },
+  });
   const { GET } = loadReal("../src/app/api/week-on-kasa/route.js", {
     ...shared,
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
@@ -142,8 +145,11 @@ test("Week on Kasa counts every concurrent play and a new song can overtake an o
   await Weeks.insertMany(Array.from({ length: 40 }, (_, i) => ({
     weekKey, id: `old${String(i).padStart(8, "0")}`, plays: i === 0 ? 5 : 1, expiresAt: weekPulse.weekPulseExpiresAt(),
   })));
-  await Promise.all(Array.from({ length: 30 }, () => incrementWeekPulse("newSong0001")));
+  const accounts = Array.from({ length: 30 }, () => String(new mongoose.Types.ObjectId()));
+  await Promise.all(accounts.map((account) => incrementWeekPulse("newSong0001", account)));
   assert.equal((await Weeks.findOne({ weekKey, id: "newSong0001" }).lean()).plays, 30, "no concurrent play is lost");
+  await Promise.all(Array.from({ length: 10 }, () => incrementWeekPulse("newSong0001", accounts[0])));
+  assert.equal((await Weeks.findOne({ weekKey, id: "newSong0001" }).lean()).plays, 30, "one account counts a song once a week");
   const body = await (await GET(new Request("http://localhost/api/week-on-kasa"))).json();
   assert.deepEqual(Object.keys(body).sort(), ["success", "tracks", "weekKey"]);
   assert.equal(body.weekKey, weekKey);

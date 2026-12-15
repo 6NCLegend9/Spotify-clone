@@ -182,7 +182,7 @@ test("account export includes the friend code, saved song lengths and the hosted
   }]);
 });
 
-test("Week on Kasa: one $inc upsert per play, retried once when a parallel first play inserted it", async () => {
+test("Week on Kasa: one $inc upsert per account and song each week (catalog songs only in database mode), retried once on a parallel first insert", async () => {
   const weekPulse = await import("../src/utils/weekPulse.mjs");
   const videoIds = await import("../src/utils/youtubeVideoId.mjs");
   assert.equal(weekPulse.weekPulseExpiresAt(new Date("2026-12-15T13:00:00Z")).toISOString(), "2026-12-28T00:00:00.000Z");
@@ -190,15 +190,25 @@ test("Week on Kasa: one $inc upsert per play, retried once when a parallel first
   assert.equal(weekPulse.weekPulseExpiresAt(new Date("2026-12-21T00:00:00Z")).toISOString(), "2027-01-04T00:00:00.000Z");
   const calls = [];
   let duplicate = true;
+  const markers = new Set();
+  const listeners = { create: async (doc) => {
+    const key = `${doc.weekKey}|${doc.id}|${doc.listener}`;
+    if (markers.has(key)) throw Object.assign(new Error("E11000"), { code: 11000 });
+    markers.add(key);
+  } };
+  let catalogOn = false;
+  const catalogIds = new Set(["dQw4w9WgXcQ"]);
   const store = loadServer("../src/utils/weekPulseStore.mjs", {
+    "node:crypto": crypto,
     "@/utils/dbconnect": esm(async () => {}),
-    "@/models/WeekPulse": esm({ updateOne: async (...args) => {
+    "@/models/WeekPulse": { __esModule: true, WeekPulseListener: listeners, default: { updateOne: async (...args) => {
       calls.push(args);
       if (duplicate) { duplicate = false; throw Object.assign(new Error("E11000"), { code: 11000 }); }
-    } }),
+    } } },
+    "@/utils/catalog.mjs": { catalogEnabled: () => catalogOn, getSongs: async (ids) => ids.filter((id) => catalogIds.has(id)).map((id) => ({ id })) },
     "@/utils/weekPulse.mjs": weekPulse, "@/utils/youtubeVideoId.mjs": videoIds,
   });
-  await store.incrementWeekPulse("dQw4w9WgXcQ");
+  await store.incrementWeekPulse("dQw4w9WgXcQ", USER_ID);
   assert.equal(calls.length, 2);
   const [[filter, update, options], [, , retryOptions]] = calls;
   assert.deepEqual(Object.keys(filter), ["weekKey", "id"]);
@@ -206,7 +216,26 @@ test("Week on Kasa: one $inc upsert per play, retried once when a parallel first
   assert.deepEqual(update.$inc, { plays: 1 });
   assert.ok(update.$setOnInsert.expiresAt instanceof Date);
   assert.deepEqual([options, retryOptions], [{ upsert: true }, undefined]);
-  await store.incrementWeekPulse("not a video");
+  await store.incrementWeekPulse("not a video", USER_ID);
   assert.equal(calls.length, 2);
+  // The same account replaying a song (with fresh event ids) counts once a week; another account counts.
+  for (let i = 0; i < 5; i += 1) await store.incrementWeekPulse("dQw4w9WgXcQ", USER_ID);
+  assert.equal(calls.length, 2, "repeat plays by one account are not counted again");
+  assert.ok([...markers].every((key) => !key.includes(USER_ID)), "markers never store the raw account id");
+  await store.incrementWeekPulse("dQw4w9WgXcQ", "fedcba9876543210fedcba98");
+  assert.equal(calls.length, 3);
+  await store.incrementWeekPulse("dQw4w9WgXcQ");
+  assert.equal(calls.length, 3, "no account, no count");
+  // Database catalog: ids that are not catalog songs never reach the chart (or create documents).
+  catalogOn = true;
+  await store.incrementWeekPulse("zzzzzzzzzzz", USER_ID);
+  assert.equal(calls.length, 3);
+  assert.equal(markers.size, 2);
+  catalogIds.add("zzzzzzzzzzz");
+  await store.incrementWeekPulse("zzzzzzzzzzz", USER_ID);
+  assert.equal(calls.length, 4);
+  catalogOn = false;
+  await store.incrementWeekPulse("yyyyyyyyyyy", USER_ID);
+  assert.equal(calls.length, 5, "YouTube mode keeps only the once-per-account rule");
   assert.deepEqual(weekPulse.publicPulseTracks([{ id: "dQw4w9WgXcQ", plays: 2 }, { id: "aaaaaaaaaaa", plays: 9 }]), [{ id: "aaaaaaaaaaa" }, { id: "dQw4w9WgXcQ" }]);
 });

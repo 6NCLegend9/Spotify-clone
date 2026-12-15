@@ -75,7 +75,7 @@ export async function POST(request) {
     }, { "settings.privateSession": { $ne: true }, ...(observation ? { "settings.listeningInsights": true } : {}) });
     if (addedObservation && shouldRecordWeekPulse(observation, userData.settings)) {
       try {
-        await incrementWeekPulse(observation.id);
+        await incrementWeekPulse(observation.id, String(user._id));
       } catch {
         // Weekly pulse is anonymous and best-effort.
       }
