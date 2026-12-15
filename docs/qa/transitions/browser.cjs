@@ -115,14 +115,19 @@ createRoot(document.getElementById("root")).render(React.createElement("div", { 
 
     // Playlist Mix chip: set, PATCH, mirrored into the playing context, refused change rolls back.
     const chip = page.getByRole("button", { name: /^Mix: / });
-    assert.equal(await chip.innerText(), "Mix: Off");
+    assert.equal(await chip.innerText(), "Mix: Default");
     await chip.click();
     // Closed sheets can stay mounted while they animate out, so pick the Mix sheet by its text.
     dialog = page.getByRole("dialog").filter({ hasText: "How songs in this playlist change over" });
+    await dialog.getByText("Uses your Settings transition", { exact: true }).waitFor();
+    // Radios stay enabled while a save runs and changes are ignored, so wait for the save before the next pick.
+    const saved = () => page.waitForFunction(() => !document.querySelector('[role="dialog"] fieldset[aria-busy="true"]'));
     await pick(dialog, /^Fade/);
     await chip.filter({ hasText: /^Mix: Fade · \d bars?$/ }).waitFor();
+    await saved();
     await pick(dialog, /^1 bar/);
     await chip.filter({ hasText: "Mix: Fade · 1 bar" }).waitFor();
+    await saved();
     await page.waitForFunction(() => window.qaRequests.filter((request) => request.method === "PATCH").length === 2);
     const patches = await requests("PATCH");
     assert.deepEqual(patches.at(-1), { url: "/api/userPlaylists", method: "PATCH", body: { playlistId, action: "mix", value: { style: "fade", bars: 1 } } }, "The mix saves with one PATCH per change");
