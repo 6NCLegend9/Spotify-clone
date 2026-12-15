@@ -13,6 +13,7 @@ import { useDismissOnOutside } from "@/hooks/useDismissOnOutside";
 import { requestJson } from "@/services/http";
 import { startYoutubePlayback } from "@/redux/features/playerSlice";
 import { FOLLOWS_CHANGED_EVENT } from "@/utils/accountNotifications.mjs";
+import { notifyPlaylistChanged } from "@/utils/playlistEvents.mjs";
 import { browserNotificationPermission, browserNotificationsEnabled } from "@/utils/browserNotifications.mjs";
 
 const GUEST_SEEN_KEY = "heykasa.notifications.seen";
@@ -115,6 +116,7 @@ function AccountUpdatesBell({ scope }) {
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [answeringId, setAnsweringId] = useState("");
   const panelRef = useRef(null);
   const buttonRef = useRef(null);
   const knownUnreadRef = useRef(new Set());
@@ -238,6 +240,37 @@ function AccountUpdatesBell({ scope }) {
     }
   };
 
+  const answerInvite = async (item, accept) => {
+    if (!authenticated || !isCurrent() || answeringId || !item?.invite?.playlistId) return;
+    setAnsweringId(item.id);
+    const name = item.invite.playlistName;
+    try {
+      const response = await requestJson("/api/userPlaylists", {
+        signal: requestControllerRef.current.signal,
+        method: "PATCH",
+        retry: false,
+        body: { playlistId: item.invite.playlistId, action: accept ? "acceptInvite" : "declineInvite" },
+        fallbackTitle: accept ? "Invite not accepted" : "Invite not declined",
+        fallbackMessage: "Please try again in a moment.",
+      });
+      if (!isCurrent()) return;
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      if (accept) {
+        notifyPlaylistChanged({ owner: scopeRef.current.owner, playlist: response?.data?.playlist });
+        toast.success(`You joined “${name}”. It’s in your library now.`);
+      } else {
+        toast.success(`Invite to “${name}” declined.`);
+      }
+    } catch (error) {
+      if (!isCurrent() || error?.name === "AbortError") return;
+      // An expired or withdrawn invite cannot be answered again.
+      if (error?.code === "NOT_FOUND") setItems((current) => current.filter((entry) => entry.id !== item.id));
+      toast.error(error?.message || "Please try again in a moment.");
+    } finally {
+      if (mountedRef.current) setAnsweringId("");
+    }
+  };
+
   const playItem = (item) => {
     if (!isCurrent() || !item?.playable?.id) return;
     dispatch(startYoutubePlayback({
@@ -333,6 +366,28 @@ function AccountUpdatesBell({ scope }) {
                           <button type="button" className="updates-action updates-action--play" onClick={() => playItem(item)}>
                             Play
                           </button>
+                        ) : null}
+                        {item.type === "invite" && item.invite ? (
+                          <>
+                            <button
+                              type="button"
+                              className="updates-action updates-action--play"
+                              disabled={Boolean(answeringId)}
+                              aria-label={`Accept invite to ${item.invite.playlistName}`}
+                              onClick={() => void answerInvite(item, true)}
+                            >
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              className="updates-action updates-action--link"
+                              disabled={Boolean(answeringId)}
+                              aria-label={`Decline invite to ${item.invite.playlistName}`}
+                              onClick={() => void answerInvite(item, false)}
+                            >
+                              Decline
+                            </button>
+                          </>
                         ) : null}
                         {item.href ? (
                           <Link href={item.href} className="updates-action updates-action--link" onClick={() => setOpen(false)}>

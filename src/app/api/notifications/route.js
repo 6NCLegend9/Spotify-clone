@@ -4,6 +4,8 @@ import { isRateLimited } from "@/utils/rateLimit";
 import { getAuthenticatedAccount } from "@/utils/userAccount";
 import { buildNotificationItems, followedAtByChannel } from "@/utils/accountNotifications.mjs";
 import { loadFollowedReleases } from "@/utils/followedReleases.mjs";
+import Playlist from "@/models/Playlist";
+import { invitedPlaylistFilter, invitesForUser } from "@/utils/playlistAccess.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -17,7 +19,7 @@ export async function GET(request) {
       });
     }
 
-    const { userData, email } = account;
+    const { user, userData, email } = account;
     const rateLimit = await isRateLimited(`notifications:${email}`, {
       windowMs: 15 * 60_000,
       max: 40,
@@ -29,7 +31,11 @@ export async function GET(request) {
       });
     }
 
-    const releases = await loadFollowedReleases(userData);
+    const [releases, invited] = await Promise.all([
+      loadFollowedReleases(userData),
+      Playlist.find(invitedPlaylistFilter(user._id)).select("name user pendingCollaborators")
+        .populate("user", "userName").sort({ updatedAt: -1 }).limit(20).lean(),
+    ]);
     const followedCount = Math.max(
       Array.isArray(userData.followedArtists) ? userData.followedArtists.length : 0,
       Array.isArray(userData.followedArtistsMeta) ? userData.followedArtistsMeta.length : 0,
@@ -37,6 +43,7 @@ export async function GET(request) {
     const payload = buildNotificationItems({
       authenticated: true,
       releases,
+      invites: invitesForUser(invited, user._id),
       followedCount,
       seenIds: userData.seenNotificationIds,
       followedAtByChannel: followedAtByChannel(userData),

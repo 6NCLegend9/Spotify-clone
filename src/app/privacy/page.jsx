@@ -64,7 +64,8 @@ export default function PrivacyPage() {
             when you added them, listening history and completed plays, recent searches, skipped
             tracks, followed artists, items marked &quot;not interested&quot;, snoozed tracks,
             playlists (names, tracks, dates, visibility and collaborators) and
-            the genres you choose.</p>
+            the genres you choose. Someone becomes a collaborator on a playlist only after they
+            accept the owner&apos;s invite; until then the owner is not told whether the email has an account.</p>
           <p className={bodyClass}><strong>Song requests.</strong> When you use &quot;Request this song&quot;,
             we keep the text you typed, your account, when you asked and whether we found the song.</p>
           <p className={bodyClass}><strong>Settings.</strong> Playback, sound, crossfade and saved song-to-song transitions,
@@ -243,7 +244,7 @@ export default function PrivacyPage() {
             While signed in, use the control below, confirm that you understand deletion is permanent and
             type <strong>DELETE</strong> to send a permanent deletion request. The request deletes your account profile and password record, account data,
             favorites, history, searches, song requests, preferences, saved Jams, and playlists you own. It also removes your account
-            from other playlists&apos; collaborator and like lists, removes references to your deleted
+            from other playlists&apos; collaborator, invite and like lists, removes references to your deleted
             playlists, and deletes personal genres you created.
             Account-related data cached in this browser is cleared, and you will be signed out after the
             request succeeds. Signing in later with the same Google account creates a new empty account; it

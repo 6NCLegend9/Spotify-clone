@@ -190,14 +190,20 @@ test("unexpected API error logs hide emails, tokens and user input", () => {
   assert.equal(message("y".repeat(10) + " ".repeat(300)).length, 200);
 });
 
-test("account export includes the friend code, saved song lengths and the hosted Jam rooms", async () => {
+test("account export includes the friend code, saved song lengths, hosted Jam rooms and open playlist invites", async () => {
   const query = (rows, seen) => ({ select: (fields) => { seen?.push(fields); return { lean: async () => rows }; }, lean: async () => rows });
   const jamQueries = [];
   const route = loadServer("../src/app/api/account/export/route.js", {
     "next/server": { NextResponse: Response },
     "@/utils/sessionAuth": { getSessionUser: async () => ({ _id: { toString: () => USER_ID }, userData: "data", email: "qa@example.invalid" }) },
     "@/models/UserData": esm({ findById: () => query({ friendCode: "KASA-1234", favouriteDurations: { dQw4w9WgXcQ: 213 } }) }),
-    "@/models/Playlist": esm({ find: () => query([]) }),
+    "@/models/Playlist": esm({ find: (filter) => {
+      if (!filter.pendingCollaborators) return query([]);
+      const invited = [{ _id: "64b000000000000000000009", name: "Road trip", user: { userName: "Sam" },
+        pendingCollaborators: [{ user: USER_ID, invitedAt: new Date(Date.now() - 1000) }] }];
+      const chain = { select: () => chain, populate: () => chain, limit: () => chain, lean: async () => invited };
+      return chain;
+    } }),
     "@/models/Genre": esm({ find: () => query([]) }),
     "@/models/SongRequest": esm({ find: () => query([]) }),
     "@/models/JamRoom": esm({ find: (filter) => { jamQueries.push(filter); return query([
@@ -206,8 +212,11 @@ test("account export includes the friend code, saved song lengths and the hosted
     "@/utils/apiResponse": { apiError: (code) => Response.json({ code }, { status: 500 }), handleApiError: (error) => { throw error; } },
     "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
     "@/utils/listeningInsights.mjs": { retainedListeningEvents: () => [] },
+    "@/utils/playlistAccess.mjs": await import("../src/utils/playlistAccess.mjs"),
   });
   const body = await (await route.GET(new Request("https://heykasa.test/api/account/export"))).json();
+  assert.deepEqual(body.playlistInvites.map(({ playlistId, playlistName, ownerName }) => [playlistId, playlistName, ownerName]),
+    [["64b000000000000000000009", "Road trip", "Sam"]]);
   assert.deepEqual(jamQueries, [{ hostId: USER_ID }], "Jam rooms keep account ids as strings");
   assert.equal(body.profile.friendCode, "KASA-1234");
   assert.deepEqual(body.profile.favouriteDurations, { dQw4w9WgXcQ: 213 });
