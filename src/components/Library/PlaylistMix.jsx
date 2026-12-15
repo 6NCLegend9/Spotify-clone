@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { toast } from "react-hot-toast";
 import { Waves, X } from "lucide-react";
@@ -21,7 +21,7 @@ const ABOUT = {
 
 export const mixLabel = (mix) => (mix.style === "off" ? "Mix: Default" : `Mix: ${NAMES[mix.style]} · ${mix.bars} ${mix.bars === 1 ? "bar" : "bars"}`);
 
-// Radios stay enabled while a save runs (disabling the focused one drops keyboard focus); changes are ignored instead.
+// Radios stay enabled while a save runs (disabling the focused one drops keyboard focus); changes then wait their turn.
 function Choice({ name, checked, onChange, children }) {
   return <label className="block cursor-pointer">
     <input type="radio" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
@@ -39,26 +39,34 @@ export default function PlaylistMix({ playlistId, mix: saved, onSaved }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const queued = useRef(null);
   const mix = pending || parsePlaylistMix(saved) || DEFAULT_MIX;
 
-  const save = async (next) => {
-    if (busy) return;
-    const previous = mix;
-    setPending(next);
+  // A change made while a save runs is shown at once and saved next (only the latest one), so the checked radio
+  // always matches what the owner picked and focus never lands on an unchecked one.
+  const save = async (first) => {
+    setPending(first);
+    if (saving.current) { queued.current = first; return; }
+    saving.current = true;
     setBusy(true);
-    dispatch(setPlaybackContextMix({ id: String(playlistId), mix: next }));
-    try {
-      const response = await updatePlaylist(playlistId, "mix", next);
-      if (!response?.success) throw response;
-      onSaved?.(response.data?.playlist);
-      setPending(null);
-    } catch (failure) {
-      setPending(null);
-      dispatch(setPlaybackContextMix({ id: String(playlistId), mix: previous }));
-      toast.error(toUserError(failure, { title: "Mix not saved", message: "We couldn’t save this mix. Please try again." }).message);
-    } finally {
-      setBusy(false);
+    let previous = mix;
+    for (let next = first; next; next = queued.current) {
+      queued.current = null;
+      dispatch(setPlaybackContextMix({ id: String(playlistId), mix: next }));
+      try {
+        const response = await updatePlaylist(playlistId, "mix", next);
+        if (!response?.success) throw response;
+        onSaved?.(response.data?.playlist);
+        previous = next;
+      } catch (failure) {
+        dispatch(setPlaybackContextMix({ id: String(playlistId), mix: previous }));
+        toast.error(toUserError(failure, { title: "Mix not saved", message: "We couldn’t save this mix. Please try again." }).message);
+      }
     }
+    setPending(null);
+    saving.current = false;
+    setBusy(false);
   };
 
   return <>
