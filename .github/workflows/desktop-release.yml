@@ -18,7 +18,7 @@ on:
       version:
         description: Desktop version to publish; must be newer than the installed version
         required: true
-        default: "1.1.0"
+        default: "1.1.0-internal.20000"
         type: string
       minimum_version:
         description: Minimum supported desktop version
@@ -60,6 +60,13 @@ jobs:
         env:
           DESKTOP_RELEASE_INPUTS: ${{ toJSON(inputs) }}
         run: node desktop/scripts/resolve-release-metadata.mjs
+      - name: Require internal versions to increase
+        if: steps.release.outputs.channel == 'internal'
+        env:
+          HEYKASA_DESKTOP_RELEASE_CHANNEL: internal
+          HEYKASA_DESKTOP_REQUESTED_VERSION: ${{ steps.release.outputs.version }}
+          HEYKASA_DESKTOP_MINIMUM_VERSION: ${{ steps.release.outputs.minimum_version }}
+        run: node desktop/scripts/validate-release-version.mjs
 
   signing-configuration:
     name: Check protected signing setup
@@ -94,11 +101,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Protect stable channel
+      - name: Protect release channels
         shell: bash
         run: |
-          if [ "${{ needs.prepare.outputs.channel }}" = "stable" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
-            echo "Stable desktop releases must run from main. Current ref: $GITHUB_REF_NAME" >&2
+          # Installed apps auto-install internal and beta builds too, so every channel must come from main.
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "Desktop releases must run from main. Current ref: $GITHUB_REF_NAME" >&2
             exit 1
           fi
       - name: Reject existing versioned release

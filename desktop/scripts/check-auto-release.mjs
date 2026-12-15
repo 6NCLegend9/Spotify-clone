@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { resolveReleaseMetadata } from "./resolve-release-metadata.mjs";
+import { newestInternalTagVersion, validateReleaseVersion } from "./validate-release-version.mjs";
 import { DesktopPolicy, installationEligibleForRollout } from "../src/policy.mjs";
 import { compareReleaseVersions, versionOlderThan } from "../src/version.mjs";
 
@@ -74,9 +75,32 @@ for (const changes of [
   { packageVersion: "1.1.0-internal" }, { tags: ["desktop-v1.2.99999999999999999999"] },
 ]) assert.throws(() => resolve(changes), JSON.stringify(changes));
 for (const channel of ["internal", "beta", "stable"]) {
-  const manual = resolve({ eventName: "workflow_dispatch", inputs: { channel, version: "3.0.0", minimum_version: "1.0.0", release_notes_url: "https://example.invalid/notes" } });
-  assert.equal(manual.channel, channel); assert.equal(manual.version, "3.0.0");
+  const version = channel === "internal" ? "3.0.0-internal.1" : "3.0.0";
+  const manual = resolve({ eventName: "workflow_dispatch", inputs: { channel, version, minimum_version: "1.0.0", release_notes_url: "https://example.invalid/notes" } });
+  assert.equal(manual.channel, channel); assert.equal(manual.version, version);
+  // Every channel auto-installs on someone's machine, so no channel may publish from a branch.
+  assert.throws(() => resolve({ eventName: "workflow_dispatch", ref: "refs/heads/feature", inputs: { channel, version, release_notes_url: "https://example.invalid/notes" } }), /main/, `${channel} from a branch`);
 }
+for (const version of ["1.1.0", "3.0.0-beta.1", "3.0.0-internal"]) {
+  assert.throws(() => resolve({ eventName: "workflow_dispatch", inputs: { channel: "internal", version } }), /-internal\./, `internal ${version}`);
+}
+assert.equal(newestInternalTagVersion(["desktop-internal-v1.1.0-internal.9003", "desktop-internal-v1.1.0-internal.10012", "desktop-internal-v1.1.0-internal.10002", "desktop-v9.9.9", "junk"]), "1.1.0-internal.10012", "numeric prerelease ordering");
+assert.equal(newestInternalTagVersion([]), "");
+const internalRun = changes => validateReleaseVersion({ channel: "internal", requested: "1.1.0-internal.10013", minimum: "1.0.0", current: "1.1.0-internal.10012", ...changes });
+assert.equal(internalRun({}).requested, "1.1.0-internal.10013");
+assert.equal(internalRun({ current: "" }).current, null, "first internal build has nothing to compare with");
+assert.equal(internalRun({ requested: "1.2.0-internal.10", current: "1.1.0-internal.10012" }).requested, "1.2.0-internal.10", "a newer base version wins");
+for (const changes of [
+  { requested: "1.1.0" }, { requested: "1.1.0-internal.10012" }, { requested: "1.1.0-internal.9999" },
+  { requested: "1.1.0-beta.99999" }, { minimum: "2.0.0" }, { channel: "nightly" },
+]) assert.throws(() => internalRun(changes), JSON.stringify(changes));
+assert.throws(() => validateReleaseVersion({ channel: "stable", requested: "2.0.0-beta.1", minimum: "1.0.0" }));
+assert.equal(validateReleaseVersion({ channel: "beta", requested: "2.0.0-beta.2", minimum: "1.0.0", current: "2.0.0-beta.1" }).channel, "beta");
+// The automatic internal build (desktop-internal-auto.yml) computes base-internal.(run+10000): it must pass.
+const autoWorkflow = fs.readFileSync(new URL("../../.github/workflows/desktop-internal-auto.yml", import.meta.url), "utf8");
+assert.match(autoWorkflow, /version="\$\{base\}-internal\.\$\(\(GITHUB_RUN_NUMBER \+ 10000\)\)"/);
+assert.match(autoWorkflow, /--ref main/);
+assert.equal(resolve({ eventName: "workflow_dispatch", inputs: { channel: "internal", version: "1.1.0-internal.10001", minimum_version: "1.0.0" } }).tag, "desktop-internal-v1.1.0-internal.10001");
 for (const inputs of [
   { channel: "unknown", version: "3.0.0" }, { channel: "stable", version: "3.0.0-beta" },
   { channel: "stable", version: "3.0.0" },
