@@ -18,6 +18,17 @@ export function localFilesDbName(owner) {
   return typeof owner === "string" && owner.startsWith("account:") ? `${DB_NAME}:${owner.slice("account:".length)}` : DB_NAME;
 }
 
+// After an account is deleted its files must not stay behind. The guest database is never deleted here.
+export function deleteLocalFilesDb(owner) {
+  const name = localFilesDbName(owner);
+  if (name === DB_NAME || typeof indexedDB === "undefined") return Promise.resolve();
+  return new Promise((resolve) => {
+    const request = indexedDB.deleteDatabase(name);
+    // Blocked (another tab holds it open) still deletes once that tab closes it; don't hold up sign-out for it.
+    request.onsuccess = request.onerror = request.onblocked = () => resolve();
+  });
+}
+
 // The owner is unknown while the session loads; wait for it so a signed-in person never sees the guest list.
 function knownOwner() {
   const owner = getActiveAccountOwner();

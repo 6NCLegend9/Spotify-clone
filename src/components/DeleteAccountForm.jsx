@@ -4,6 +4,8 @@ import { signOutWithPrivacy as signOut } from "@/utils/signOut";
 import { store, persistor, RESET_STORE } from "@/redux/store";
 import { requestJson } from "@/services/http";
 import { userErrorDetails } from "@/utils/userError";
+import { getActiveAccountOwner } from "@/utils/accountStorage.mjs";
+import { deleteLocalFilesDb } from "@/utils/localFiles.mjs";
 import UserMessage from "@/components/UserMessage";
 import ExportDataButton from "@/components/ExportDataButton";
 
@@ -15,6 +17,8 @@ const DELETED_ITEMS = [
 ];
 
 async function clearLocalAccountData() {
+  // The deleted account's "Your files" database first, while the owner is still known.
+  await deleteLocalFilesDb(getActiveAccountOwner());
   // Stop persistence, reset the live Redux store, then wipe all browser storage.
   persistor.pause();
   store.dispatch({ type: RESET_STORE });
