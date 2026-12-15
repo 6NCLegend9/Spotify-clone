@@ -67,3 +67,32 @@ test("failed offline recovery cannot recursively navigate or race another recove
   await context.showOfflineScreen(window);
   assert.equal(calls, 3);
 });
+
+test("offline Retry loads the configured app URL, not the production address in offline.html", () => {
+  const source = fs.readFileSync(new URL("../src/main.mjs", import.meta.url), "utf8");
+  const from = source.indexOf("function navigationUrl(");
+  const to = source.indexOf("// While the offline screen is up", from);
+  assert(from >= 0 && to > from);
+  const loads = [], external = [];
+  const context = vm.createContext({ localPageUrl, trustedOrigins: new Set(["https://heykasa.vercel.app", "http://127.0.0.1:3003"]),
+    shouldAllowRendererNavigation: (url, origins, { isMainFrame }) => !isMainFrame || origins.has(new URL(url).origin),
+    isSafeExternalUrl: url => url.startsWith("https://"), shell: { openExternal: url => external.push(url) },
+    loadApplication: window => loads.push(window) });
+  vm.runInContext(source.slice(from, to), context);
+  let currentUrl = localPageUrl("offline.html");
+  const listeners = {};
+  const window = { isDestroyed: () => false, webContents: { getURL: () => currentUrl, setWindowOpenHandler() {}, on: (name, fn) => { listeners[name] = fn; } } };
+  context.installNavigationGuards(window);
+  const navigate = (url, isMainFrame = true) => {
+    let prevented = false;
+    listeners["will-navigate"]({ url, isMainFrame, preventDefault: () => { prevented = true; } });
+    return prevented;
+  };
+  assert.equal(navigate("https://heykasa.vercel.app"), true, "Retry is taken over");
+  assert.deepEqual(loads, [window], "and loads the app through loadApplication (HEYKASA_DESKTOP_URL in dev)");
+  currentUrl = "http://127.0.0.1:3003/";
+  assert.equal(navigate("http://127.0.0.1:3003/library"), false, "normal in-app navigation is untouched");
+  assert.equal(navigate("https://evil.example/"), true, "untrusted navigation is still blocked");
+  assert.deepEqual(external, ["https://evil.example/"]);
+  assert.equal(loads.length, 1);
+});

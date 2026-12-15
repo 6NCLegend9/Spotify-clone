@@ -579,9 +579,15 @@ function installPopupGuard(contents, { allowTrustedInApp = false } = {}) {
   });
 }
 
-function guardRendererNavigation(event, deprecatedUrl, deprecatedIsMainFrame) {
+function guardRendererNavigation(event, deprecatedUrl, deprecatedIsMainFrame, window) {
   const url = navigationUrl(event, deprecatedUrl);
   const isMainFrame = isMainFrameNavigation(event, deprecatedIsMainFrame);
+  // offline.html's Retry hard-codes production; load the configured app URL (loopback in dev) instead.
+  if (isMainFrame && window && !window.isDestroyed() && window.webContents.getURL() === localPageUrl("offline.html")) {
+    event.preventDefault();
+    void loadApplication(window);
+    return;
+  }
   if (shouldAllowRendererNavigation(url, trustedOrigins, { isMainFrame })) return;
   event.preventDefault();
   if (isSafeExternalUrl(url)) void shell.openExternal(url);
@@ -591,8 +597,9 @@ function installNavigationGuards(window) {
   const contents = window.webContents;
   denyGuestContents(contents);
   installPopupGuard(contents, { allowTrustedInApp: true });
-  contents.on("will-navigate", guardRendererNavigation);
-  contents.on("will-redirect", guardRendererNavigation);
+  const guard = (event, url, isMainFrame) => guardRendererNavigation(event, url, isMainFrame, window);
+  contents.on("will-navigate", guard);
+  contents.on("will-redirect", guard);
 }
 
 // While the offline screen is up, retry the web app on its own (5s, 10s, 20s,
