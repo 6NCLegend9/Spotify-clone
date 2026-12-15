@@ -1,21 +1,30 @@
 // Browser side of Remote: one realtime connection per tab while the player is open.
 import { jamEnvelopeVerifier } from "./jamSignedChannel.mjs";
-import { deviceName, liveDevices } from "./remote.mjs";
+import { REMOTE_STALE_MS, answerDeviceIdQuestions, askDeviceIdTaken, deviceName, liveDevices } from "./remote.mjs";
 import { getSupabase, isSupabaseConfigured } from "./supabaseClient";
 
 const devices = new Map();
 const listeners = new Set();
 let connection = null;
 let selfId = "";
+const DEVICE_KEY = "heykasa:remote:device";
+const newDeviceId = () => { selfId = crypto.randomUUID(); try { sessionStorage.setItem(DEVICE_KEY, selfId); } catch {} };
 
 export function selfDeviceId() {
   if (selfId) return selfId;
-  try { selfId = sessionStorage.getItem("heykasa:remote:device") || ""; } catch {}
-  if (!/^[A-Za-z0-9-]{8,40}$/.test(selfId)) {
-    selfId = crypto.randomUUID();
-    try { sessionStorage.setItem("heykasa:remote:device", selfId); } catch {}
-  }
+  try { selfId = sessionStorage.getItem(DEVICE_KEY) || ""; } catch {}
+  if (!/^[A-Za-z0-9-]{8,40}$/.test(selfId)) newDeviceId();
   return selfId;
+}
+
+// Kept across reloads of this tab; a duplicated tab (same sessionStorage) gets a new id once another tab answers for it.
+let claim = null;
+function claimDeviceId() {
+  if (claim) return claim;
+  if (typeof BroadcastChannel !== "function") return (claim = Promise.resolve());
+  const channel = new BroadcastChannel("heykasa-remote");
+  answerDeviceIdQuestions(channel, selfDeviceId);
+  return (claim = askDeviceIdTaken(channel, selfDeviceId()).then((taken) => { if (taken) newDeviceId(); }));
 }
 
 let snapshot = [];
@@ -43,6 +52,7 @@ export async function connectRemote(onCommand) {
   if (!isSupabaseConfigured()) return () => {};
   const attempt = {};
   connection = attempt;
+  await claimDeviceId();
   const grant = await fetch("/api/remote").then((response) => (response.ok ? response.json() : null)).catch(() => null);
   const supabase = grant?.channel ? await getSupabase() : null;
   if (connection !== attempt || !supabase) return () => {};
@@ -58,8 +68,12 @@ export async function connectRemote(onCommand) {
     const data = await verify(payload, "command");
     if (connection === attempt && data?.payload?.target === selfDeviceId()) onCommand(data.payload);
   }).subscribe((state) => { attempt.ready = state === "SUBSCRIBED"; if (attempt.ready) attempt.onReady?.(); });
-  // Drop devices that went quiet.
-  const sweep = setInterval(() => { if (snapshot.length !== liveDevices(devices, selfDeviceId()).length) notify(); }, 15_000);
+  // Drop devices that went quiet, and forget them.
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    devices.forEach((device, id) => { if (now - device.seenAt >= REMOTE_STALE_MS) devices.delete(id); });
+    if (snapshot.length !== liveDevices(devices, selfDeviceId()).length) notify();
+  }, 15_000);
   return () => {
     clearInterval(sweep);
     if (connection === attempt) { connection = null; devices.clear(); notify(); }
@@ -69,8 +83,8 @@ export async function connectRemote(onCommand) {
 
 export function whenRemoteReady(callback) { if (connection) connection.onReady = callback; }
 
-export function publishPresence({ playing, track, position = 0, duration = 0 }) {
-  return send("presence", { deviceId: selfDeviceId(), name: deviceName(navigator.userAgent), playing: Boolean(playing), position, duration,
+export function publishPresence({ playing, track, position = 0, duration = 0, jam = false }) {
+  return send("presence", { deviceId: selfDeviceId(), name: deviceName(navigator.userAgent), playing: Boolean(playing), position, duration, ...(jam ? { jam: true } : {}),
     track: track ? { id: track.id, title: track.title, channel: track.channel || track.artist || "", thumbnail: track.thumbnail || "" } : null }).catch(() => false);
 }
 

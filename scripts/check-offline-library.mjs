@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  LIBRARY_API_CACHE, SONG_DETAILS_CACHE, LIBRARY_PAGES, OFFLINE_BANNER, THUMBNAIL_HOST, THUMBNAIL_MAX_ENTRIES, offlineStrategy,
+  LIBRARY_API_CACHE, LIBRARY_PAGE_CACHE, SONG_DETAILS_CACHE, THUMBNAIL_CACHE, LIBRARY_PAGES, OFFLINE_BANNER, THUMBNAIL_HOST, THUMBNAIL_MAX_ENTRIES, offlineStrategy,
 } from "../src/utils/offlineLibrary.mjs";
 
 const api = (path, method = "GET") => offlineStrategy({ url: `https://heykasa.app${path}`, method });
@@ -63,6 +63,21 @@ test("the worker uses the shared rules, keeps its old rules and clears the libra
   assert.match(worker, /statuses: \[200\]/, "a 401 or error body is never cached as library data");
   assert.match(worker, /LIBRARY_PAGES\.map/, "page shells are warmed on activate");
   const storage = readFileSync(new URL("../src/utils/accountStorage.mjs", import.meta.url), "utf8");
-  for (const name of [LIBRARY_API_CACHE, SONG_DETAILS_CACHE]) assert.ok(storage.includes(`"${name}"`), `sign-out clears ${name}, the cache the worker fills`);
+  for (const name of [LIBRARY_API_CACHE, SONG_DETAILS_CACHE, LIBRARY_PAGE_CACHE, THUMBNAIL_CACHE]) assert.ok(storage.includes(`"${name}"`), `sign-out clears ${name}, the cache the worker fills`);
   assert.match(OFFLINE_BANNER, /^You’re offline\./);
+});
+
+test("sign-out deletes every cache the worker fills", async () => {
+  const deleted = [];
+  const events = [];
+  const store = { length: 0, key: () => null, removeItem() {} };
+  globalThis.window = { localStorage: store, sessionStorage: store, caches: { delete: async (name) => { deleted.push(name); return true; } }, dispatchEvent: (event) => events.push(event.type) };
+  try {
+    const { clearLocalAccountCaches, ACCOUNT_DATA_CLEARED } = await import("../src/utils/accountStorage.mjs");
+    clearLocalAccountCaches();
+    assert.deepEqual(deleted.sort(), [LIBRARY_API_CACHE, LIBRARY_PAGE_CACHE, SONG_DETAILS_CACHE, THUMBNAIL_CACHE].sort());
+    assert.deepEqual(events, [ACCOUNT_DATA_CLEARED]);
+  } finally {
+    delete globalThis.window;
+  }
 });

@@ -1669,7 +1669,7 @@ function YouTubePlayer() {
     return player;
   };
 
-  const { completeCrossfade, runCrossfadeRamp, startCrossfade, preloadNext } = createDeckCrossfade({
+  const { completeCrossfade, startCrossfade, preloadNext } = createDeckCrossfade({
     INCOMING_STALL_MS,
     activeDeckRef,
     activeRecoveryRef,
@@ -2634,7 +2634,6 @@ function YouTubePlayer() {
     const time = dur > 1 ? Math.min(raw, dur - 0.25) : raw;
     hushIdleDeck();
     preloadedIdRef.current = null;
-    const requestedFadeSeconds = Number(crossfadeSeconds) || 0;
     markSeek(time, dragging);
     syncPlaybackClock(time, dur);
     const want = videoRef.current?.id;
@@ -2929,16 +2928,6 @@ function YouTubePlayer() {
   const seekBy = (amount) => {
     const base = seekGuardRef.current.target ?? playbackClock.read().position;
     seekOnCurrentTrack(Math.max(0, base + amount));
-  };
-
-  const handleSeek = (event) => {
-    seekOnCurrentTrack(Number(event.target.value), { dragging: seekGuardRef.current.seeking });
-  };
-
-  const endSeekDrag = (event) => {
-    seekOnCurrentTrack(Number(event.currentTarget.value));
-    seekGuardRef.current.seeking = false;
-    seekGuardRef.current.until = performance.now() + SEEK_GUARD_MS;
   };
 
   const toggleShortcutMute = () => {

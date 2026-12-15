@@ -20,8 +20,11 @@ export function remotePresence(value) {
     thumbnail: allowlistedMediaUrl(value.track.thumbnail),
   } : null;
   return { deviceId: value.deviceId, name: text(value.name, 40) || "Device", playing: value.playing === true, track: track?.title ? track : null,
-    position: seconds(value.position), duration: seconds(value.duration) };
+    position: seconds(value.position), duration: seconds(value.duration), ...(value.jam === true ? { jam: true } : {}) };
 }
+
+// A device in a Jam ignores transfer and pull (the Jam owns its queue), so music can't move to or from it.
+export const canMoveMusic = (device) => device?.jam !== true;
 
 // A transfer carries only video IDs (the receiver loads the songs itself), where to start and whether to play.
 function transferState(state) {
@@ -78,6 +81,21 @@ export function remotePosition(device, now = Date.now()) {
 export function liveDevices(devices, selfId, now = Date.now()) {
   return [...devices.values()].filter((device) => device.deviceId !== selfId && now - device.seenAt < REMOTE_STALE_MS)
     .sort((first, second) => second.seenAt - first.seenAt);
+}
+
+// A duplicated tab copies sessionStorage, so before using its device id a tab asks the others whether one already uses it.
+export function askDeviceIdTaken(channel, id, timeoutMs = 150) {
+  return new Promise((resolve) => {
+    const onMessage = ({ data }) => { if (data?.type === "taken" && data.id === id) done(true); };
+    const done = (taken) => { clearTimeout(timer); channel.removeEventListener("message", onMessage); resolve(taken); };
+    const timer = setTimeout(() => done(false), timeoutMs);
+    channel.addEventListener("message", onMessage);
+    channel.postMessage({ type: "who", id });
+  });
+}
+
+export function answerDeviceIdQuestions(channel, currentId) {
+  channel.addEventListener("message", ({ data }) => { if (data?.type === "who" && data.id === currentId()) channel.postMessage({ type: "taken", id: data.id }); });
 }
 
 export function deviceName(userAgent = "") {

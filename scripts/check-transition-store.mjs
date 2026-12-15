@@ -194,6 +194,78 @@ test("a late failure does not undo a newer change or reach another account", asy
   assert.deepEqual(getState().transitions.byPair, {}, "the old account's pair stays out of the new account");
 });
 
+test("a failed load retries when back online or shown, at most 5 times, and stops on account change", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const { api, server, dispatch, getState, flush } = loadClient();
+  const listeners = {};
+  const doc = { visibilityState: "visible", addEventListener: (type, fn) => { listeners[type] = fn; }, removeEventListener: (type) => { delete listeners[type]; } };
+  const env = { document: doc, addEventListener: (type, fn) => { listeners[type] = fn; }, removeEventListener: (type) => { delete listeners[type]; } };
+  const controller = new AbortController();
+  const done = dispatch(api.keepTransitionsLoaded("account:1", controller.signal, env));
+  await flush();
+  server.pending.shift().reject(new Error("offline"));
+  await done;
+  assert.equal(server.calls.length, 1);
+  assert.equal(typeof listeners.online, "function", "listens for online after a failure");
+
+  listeners.online();
+  assert.equal(server.calls.length, 2, "online retries at once");
+  await flush();
+  server.pending.shift().reject(new Error("still offline"));
+  await flush();
+  doc.visibilityState = "hidden";
+  listeners.visibilitychange();
+  t.mock.timers.tick(10_000);
+  assert.equal(server.calls.length, 2, "a hidden tab does not retry");
+  doc.visibilityState = "visible";
+  listeners.visibilitychange();
+  assert.equal(server.calls.length, 3, "shown again after the 2 s gap retries");
+  listeners.online();
+  assert.equal(server.calls.length, 3, "one request at a time");
+  await flush();
+  server.pending.shift().resolve({ success: true, data: [{ from: A, to: B, style: "fade", bars: 1 }] });
+  await flush(); await flush();
+  assert.equal(getState().transitions.loaded, true);
+  t.mock.timers.tick(60_000);
+  listeners.online();
+  assert.equal(server.calls.length, 3, "no retry once loaded");
+
+  // Bounded: a load that keeps failing stops after TRANSITION_RETRIES tries.
+  const other = loadClient();
+  const failing = new AbortController();
+  const ls = {};
+  const env2 = { addEventListener: (type, fn) => { ls[type] = fn; }, removeEventListener: (type) => { delete ls[type]; } };
+  const first = other.dispatch(other.api.keepTransitionsLoaded("account:2", failing.signal, env2));
+  await flush();
+  other.server.pending.shift().reject(new Error("x"));
+  await first;
+  for (let n = 0; n < 10; n += 1) {
+    t.mock.timers.tick(120_000);
+    ls.online?.();
+    await flush();
+    other.server.pending.shift()?.reject(new Error("x"));
+    await flush();
+  }
+  assert.equal(other.server.calls.length, 1 + api.TRANSITION_RETRIES);
+
+  // Account change aborts: listeners go and a late answer is dropped.
+  const third = loadClient();
+  const switching = new AbortController();
+  const l3 = {};
+  const env3 = { addEventListener: (type, fn) => { l3[type] = fn; }, removeEventListener: (type) => { delete l3[type]; } };
+  const loading = third.dispatch(third.api.keepTransitionsLoaded("account:3", switching.signal, env3));
+  await flush();
+  third.server.pending.shift().reject(new Error("x"));
+  await loading;
+  t.mock.timers.tick(120_000);
+  l3.online();
+  switching.abort();
+  assert.equal(l3.online, undefined, "listeners removed on account change");
+  third.server.pending.shift().resolve({ success: true, data: [{ from: A, to: B, style: "fade", bars: 1 }] });
+  await flush(); await flush();
+  assert.equal(third.getState().transitions.loaded, false, "the old account's late list is not loaded");
+});
+
 test("the editor is a dialog, hidden for signed-out users, reachable from both queue views", () => {
   const editor = read("src/components/MusicPlayer/TransitionEditor.jsx");
   assert.match(editor, /<BottomSheet open=\{open\} onClose=\{onClose\} titleId=\{titleId\}/, "BottomSheet gives role=dialog, focus trap and Escape");
@@ -202,5 +274,5 @@ test("the editor is a dialog, hidden for signed-out users, reachable from both q
   for (const style of transitions.TRANSITION_STYLES) assert.ok(editor.includes(`${style}:`), `copy for ${style}`);
   assert.match(read("src/components/MusicPlayer/MediaPresentation.tsx"), /<TransitionButton from=\{props\.track\} to=\{upcoming\[0\]\} \/>/);
   assert.match(read("src/components/MusicPlayer/QueueEditor.tsx"), /\{index >= boundary && <TransitionButton from=\{index === boundary \? props\.track : props\.queue\[index - 1\]\} to=\{track\} \/>\}/);
-  assert.match(read("src/components/SettingsSync.jsx"), /dispatch\(syncTransitions\(owner, controller\.signal\)\)/);
+  assert.match(read("src/components/SettingsSync.jsx"), /dispatch\(keepTransitionsLoaded\(owner, controller\.signal\)\)/);
 });

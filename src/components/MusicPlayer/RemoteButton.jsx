@@ -14,7 +14,7 @@ import { startYoutubePlayback } from "@/redux/features/playerSlice";
 import { hydrateYouTubeTracks } from "@/services/libraryApi";
 import { DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_PREV_EVENT, DESKTOP_SKIP_EVENT } from "@/utils/jam.mjs";
 import { knownDuration } from "@/utils/playlistDuration.mjs";
-import { playbackTransfer, receivedQueue, remotePosition } from "@/utils/remote.mjs";
+import { canMoveMusic, playbackTransfer, receivedQueue, remotePosition } from "@/utils/remote.mjs";
 import {
   connectRemote, publishPresence, remoteAvailable, remoteClock, remoteDevices, sendRemoteCommand, setRemoteClock, subscribeRemoteDevices, whenRemoteReady,
 } from "@/utils/remoteClient.mjs";
@@ -28,6 +28,8 @@ const START_MS = 15_000;
 let handoff = null;
 // A target reports nothing while a handed-over song starts, so the sender hears only a real start.
 let arriving = null;
+// This device is in a Jam: the others hide "Play here" and "Move to", which it would ignore.
+let inJam = false;
 
 // The player already listens for these (the Windows app's media keys use them).
 function control(action) {
@@ -42,7 +44,7 @@ function announce(store) {
   const track = youtubeVideo?.id ? decodeTrackFields(youtubeVideo) : null;
   const clock = track && remoteClock()?.id === track.id ? remoteClock() : null;
   void publishPresence({ playing: Boolean(track && isPlaying && !localHold), track,
-    position: clock ? clock.position : track ? position : 0, duration: clock?.duration || knownDuration(track?.duration) });
+    position: clock ? clock.position : track ? position : 0, duration: clock?.duration || knownDuration(track?.duration), jam: inJam });
 }
 
 // Sends this device's queue, position and play state to `target`. Returns the send, or null with nothing to send.
@@ -144,7 +146,8 @@ export function RemoteWatcher() {
   }, [enabled, scope.key, store]);
 
   // Tell the other devices straight away when the song or play state changes.
-  useEffect(() => { if (enabled) announce(store); }, [enabled, playing, trackId, store]);
+  const jamCode = jam?.code || "";
+  useEffect(() => { inJam = Boolean(jamCode); if (enabled) announce(store); }, [enabled, playing, trackId, jamCode, store]);
   useEffect(() => { if (playing) { setWaiting(""); setPulling(""); } }, [playing]);
 
   // The sender pauses once the target says it plays the handed-over song.
@@ -185,9 +188,9 @@ export function RemoteWatcher() {
   return <div className={styles.bar} role="region" aria-label="Playing on another device">
     <FeatureIcon name="remote" size={18} className={styles.icon} />
     <p className={styles.text}>Playing on {elsewhere.name} · {title}</p>
-    <button type="button" className={styles.action} disabled={busy} aria-label={busy ? undefined : `Play here: ${title}, now on ${elsewhere.name}`}
+    {canMoveMusic(elsewhere) && <button type="button" className={styles.action} disabled={busy} aria-label={busy ? undefined : `Play here: ${title}, now on ${elsewhere.name}`}
       onClick={() => { setPulling(elsewhere.deviceId); void pull(elsewhere).then((ok) => setTimeout(() => setPulling(""), ok ? 10_000 : 0)); }}>
-      {busy ? "Moving…" : "Play here"}</button>
+      {busy ? "Moving…" : "Play here"}</button>}
     <Progress device={elsewhere} now={now} />
   </div>;
 }
@@ -198,8 +201,9 @@ export default function RemoteButton({ className = "" }) {
   const devices = useDevices();
   if (scope.status !== "authenticated" || !remoteAvailable()) return null;
   return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label={devices.length ? `Remote: ${devices.length} other ${devices.length === 1 ? "device" : "devices"}` : "Remote"}
-      className={`icon-btn h-11 w-11 ${devices.length ? "text-[#3CC8D8]" : ""} ${className}`}><FeatureIcon name="remote" size={19} /></button>
+    <button type="button" onClick={() => setOpen(true)} title="Your devices"
+      aria-label={devices.length ? `Your devices: ${devices.length} other ${devices.length === 1 ? "device" : "devices"}` : "Your devices"}
+      className={`icon-btn h-11 w-11 ${devices.length ? "text-[var(--accent)]" : ""} ${className}`}><FeatureIcon name="remote" size={19} /></button>
     <RemoteDialog open={open} onClose={() => setOpen(false)} />
   </>;
 }
@@ -221,23 +225,24 @@ export function RemoteDialog({ open, onClose }) {
   };
   return <AccessibleDialog open={open} onClose={onClose} titleId="remote-title" panelClassName="w-full max-w-md rounded-xl bg-[var(--navy-panel)] p-5 text-white shadow-2xl sm:p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 id="remote-title" className="text-2xl font-bold">Your devices</h2>
+        <h2 id="remote-title" className="font-[family-name:var(--font-righteous)] text-2xl font-bold">Your devices</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="icon-btn h-11 w-11"><X size="1em" /></button>
       </div>
       {!devices.length && <p role="status" className="text-sm leading-6 text-[var(--muted)]">Open HeyKasa on another phone, computer or browser with the same account. It will show up here so you can control it or move your music to it. That usually takes a few seconds.</p>}
       <ul className="space-y-3">{devices.map((device) => <li key={device.deviceId} className="rounded-lg bg-[var(--navy-raised)] p-3">
         <p className="text-sm font-semibold">{device.name}</p>
         <p className="mt-1 truncate text-xs text-[var(--muted)]">{device.track ? `${device.playing ? "Playing" : "Paused"}: ${cleanTitle(device.track.title)} · ${cleanArtist(device.track.channel)}` : "Nothing playing"}</p>
-        <Progress device={device} now={now} className="mt-2 text-[#3CC8D8]" />
+        <Progress device={device} now={now} className="mt-2 text-[var(--accent)]" />
         {device.track && <div className="mt-2 flex gap-1" role="group" aria-label={`Control ${device.name}`}>
           <button type="button" onClick={() => command(device, "previous")} aria-label={`Previous song on ${device.name}`} className="icon-btn h-11 w-11"><SkipBack size="1.1em" /></button>
           <button type="button" onClick={() => command(device, device.playing ? "pause" : "play")} aria-label={`${device.playing ? "Pause" : "Play"} on ${device.name}`} className="icon-btn h-11 w-11">{device.playing ? <Pause size="1.1em" fill="currentColor" /> : <Play size="1.1em" fill="currentColor" />}</button>
           <button type="button" onClick={() => command(device, "next")} aria-label={`Next song on ${device.name}`} className="icon-btn h-11 w-11"><SkipForward size="1.1em" /></button>
         </div>}
-        {canMove && (hasTrack || (device.playing && device.track)) && <div className="mt-2 flex flex-wrap gap-2">
+        {canMove && !canMoveMusic(device) && <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{device.name} is in a Jam. Leave the Jam there to move the music.</p>}
+        {canMove && canMoveMusic(device) && (hasTrack || (device.playing && device.track)) && <div className="mt-2 flex flex-wrap gap-2">
           {device.playing && device.track && <button type="button" onClick={() => { onClose(); void pull(device); }} className="btn-primary min-h-11 px-4 text-sm"
             aria-label={`Play here: move ${cleanTitle(device.track.title)} from ${device.name} to this device`}>Play here</button>}
-          {hasTrack && <button type="button" onClick={() => moveTo(device)} className="min-h-11 rounded-md bg-white/10 px-4 text-sm font-semibold hover:bg-white/20">Move to {device.name}</button>}
+          {hasTrack && <button type="button" onClick={() => moveTo(device)} className="btn-ghost min-h-11 rounded-full px-4 text-sm">Move to {device.name}</button>}
         </div>}
       </li>)}</ul>
     </AccessibleDialog>;

@@ -1,13 +1,29 @@
 // "Your files": music the person adds from their own device. The files live only in
 // this browser's IndexedDB; nothing here talks to HeyKasa's servers.
+import { getActiveAccountOwner, subscribeActiveAccountOwner } from "./accountStorage.mjs";
 
 // audio/* first: Android WebView builds its file picker from the first type.
 export const LOCAL_AUDIO_ACCEPT = "audio/*,.mp3,.m4a,.aac,.flac,.ogg,.oga,.opus,.wav";
 const AUDIO_EXTENSION = /\.(?:mp3|m4a|aac|flac|ogg|oga|opus|wav)$/i;
-// shortcut: bigger files skip tag reading (whole file goes into wasm memory); raise if people miss tags on long mixes.
-const TAG_READ_LIMIT = 100 * 1024 * 1024;
+// shortcut: bigger files skip tag reading (each of the three taglib calls copies the whole file into wasm memory);
+// one opened taglib handle would read it once, but its full API can't be checked here (not installed locally).
+// Phones get a lower limit. Raise if people miss tags on long mixes.
+export const tagReadLimit = (phone = Boolean(globalThis.matchMedia?.("(pointer: coarse)").matches)) => (phone ? 40 : 100) * 1024 * 1024;
 const DB_NAME = "heykasa-your-files";
 const STORE = "files";
+
+// One database per account. Guests keep the old unnamed database, so files added before
+// per-account databases stay where they were (no migration that could hand them to the wrong account).
+export function localFilesDbName(owner) {
+  return typeof owner === "string" && owner.startsWith("account:") ? `${DB_NAME}:${owner.slice("account:".length)}` : DB_NAME;
+}
+
+// The owner is unknown while the session loads; wait for it so a signed-in person never sees the guest list.
+function knownOwner() {
+  const owner = getActiveAccountOwner();
+  if (owner !== undefined) return Promise.resolve(owner);
+  return new Promise((resolve) => { const stop = subscribeActiveAccountOwner((next) => { if (next !== undefined) { stop(); resolve(next); } }); });
+}
 
 export function isAudioFile(file) {
   return Boolean(file) && (String(file.type || "").startsWith("audio/") || AUDIO_EXTENSION.test(String(file.name || "")));
@@ -36,9 +52,10 @@ export function isQuotaError(error) {
   return error?.name === "QuotaExceededError" || error?.code === 22;
 }
 
-function openDatabase() {
+async function openDatabase() {
+  const name = localFilesDbName(await knownOwner());
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(name, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -97,7 +114,7 @@ async function artworkDataUrl(blob, size = 160) {
 // Title, artist, album, duration and a small cover from the file's tags; the file name when tags can't be read.
 export async function readLocalFileDetails(file) {
   const details = { ...tagsFromFileName(file.name), album: "", duration: 0, artwork: "" };
-  if (file.size <= TAG_READ_LIMIT) {
+  if (file.size <= tagReadLimit()) {
     try {
       const taglib = await import("taglib-wasm/simple");
       const bytes = new Uint8Array(await file.arrayBuffer());

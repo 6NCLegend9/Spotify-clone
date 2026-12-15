@@ -10,21 +10,22 @@ import { updatePlaylist } from "@/services/playlistApi";
 import { BAR_CHOICES, DEFAULT_MIX, MIX_STYLES, parsePlaylistMix } from "@/utils/transitions.mjs";
 import { toUserError } from "@/utils/userError";
 
-const NAMES = { off: "Off", auto: "Auto", fade: "Fade", rise: "Rise", blend: "Blend" };
+const NAMES = { off: "Default", auto: "Auto", fade: "Fade", rise: "Rise", blend: "Blend" };
 const ABOUT = {
-  off: "Your global transition setting",
+  off: "Uses your Settings transition",
   auto: "Chosen for each pair of songs",
   fade: "One fades out as the next fades in",
   rise: "The next song comes in early",
   blend: "Both play full, then swap",
 };
 
-export const mixLabel = (mix) => (mix.style === "off" ? "Mix: Off" : `Mix: ${NAMES[mix.style]} · ${mix.bars} ${mix.bars === 1 ? "bar" : "bars"}`);
+export const mixLabel = (mix) => (mix.style === "off" ? "Mix: Default" : `Mix: ${NAMES[mix.style]} · ${mix.bars} ${mix.bars === 1 ? "bar" : "bars"}`);
 
-function Choice({ name, checked, onChange, disabled, children }) {
+// Radios stay enabled while a save runs (disabling the focused one drops keyboard focus); changes are ignored instead.
+function Choice({ name, checked, onChange, children }) {
   return <label className="block cursor-pointer">
-    <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange} className="peer sr-only" />
-    <span className="flex h-full min-h-11 flex-col justify-center rounded-lg border border-[var(--hairline)] px-3 py-2 text-[var(--muted)] transition-colors hover:border-white/25 peer-checked:border-[var(--teal-mid)] peer-checked:bg-white/10 peer-checked:text-[var(--text)] peer-checked:shadow-[inset_0_0_0_1px_var(--teal-mid)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#178EA2] peer-disabled:opacity-50">
+    <input type="radio" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
+    <span className="flex h-full min-h-11 flex-col justify-center rounded-lg border border-[var(--hairline)] px-3 py-2 text-[var(--muted)] transition-colors hover:border-white/25 peer-checked:border-[var(--accent)] peer-checked:bg-[var(--accent)] peer-checked:text-[var(--navy-deep)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)]">
       {children}
     </span>
   </label>;
@@ -41,6 +42,7 @@ export default function PlaylistMix({ playlistId, mix: saved, onSaved }) {
   const mix = pending || parsePlaylistMix(saved) || DEFAULT_MIX;
 
   const save = async (next) => {
+    if (busy) return;
     const previous = mix;
     setPending(next);
     setBusy(true);
@@ -60,9 +62,12 @@ export default function PlaylistMix({ playlistId, mix: saved, onSaved }) {
   };
 
   return <>
+    {/* The home-chip capsule (36px) inside a 44px tap area. */}
     <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} title="How this playlist's songs change over"
-      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold hover:bg-white/10 ${mix.style !== "off" ? "text-[var(--accent)] ring-1 ring-[var(--accent)]" : "text-gray-300"}`}>
-      <Waves size="1em" aria-hidden="true" /><span>{mixLabel(mix)}</span>
+      className="group inline-flex min-h-11 items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+      <span className={`inline-flex min-h-9 items-center gap-2 whitespace-nowrap rounded-full px-[15px] text-sm font-bold ${mix.style !== "off" ? "bg-[var(--accent)] text-[var(--navy-deep)]" : "bg-[rgb(255_255_255_/_9%)] text-[var(--text)] group-hover:bg-[rgb(255_255_255_/_14%)]"}`}>
+        <Waves size="1em" aria-hidden="true" />{mixLabel(mix)}
+      </span>
     </button>
     <BottomSheet open={open} onClose={() => setOpen(false)} titleId={titleId} label="Playlist mix" overlayClassName="!z-[130]" className="sm:!max-w-md">
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -70,19 +75,19 @@ export default function PlaylistMix({ playlistId, mix: saved, onSaved }) {
         <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="icon-btn text-[var(--muted)] hover:text-white"><X size={22} aria-hidden="true" /></button>
       </div>
       <div className="space-y-3">
-        <fieldset>
+        <fieldset aria-busy={busy}>
           <legend className="mb-2 text-xs text-[var(--muted)]">How songs in this playlist change over</legend>
           <div className="grid grid-cols-2 gap-2">
-            {MIX_STYLES.map((choice) => <Choice key={choice} name={`${titleId}-style`} checked={mix.style === choice} disabled={busy} onChange={() => save({ ...mix, style: choice })}>
+            {MIX_STYLES.map((choice) => <Choice key={choice} name={`${titleId}-style`} checked={mix.style === choice} onChange={() => save({ ...mix, style: choice })}>
               <span className="text-sm font-semibold">{NAMES[choice]}</span>
-              <span className="text-xs text-[var(--muted)]">{ABOUT[choice]}</span>
+              <span className="text-xs">{ABOUT[choice]}</span>
             </Choice>)}
           </div>
         </fieldset>
-        {mix.style !== "off" && <fieldset>
+        {mix.style !== "off" && <fieldset aria-busy={busy}>
           <legend className="mb-2 text-xs text-[var(--muted)]">Length</legend>
           <div className="grid grid-cols-3 gap-2">
-            {BAR_CHOICES.map((choice) => <Choice key={choice} name={`${titleId}-bars`} checked={mix.bars === choice} disabled={busy} onChange={() => save({ ...mix, bars: choice })}>
+            {BAR_CHOICES.map((choice) => <Choice key={choice} name={`${titleId}-bars`} checked={mix.bars === choice} onChange={() => save({ ...mix, bars: choice })}>
               <span className="text-center text-sm font-semibold">{choice} {choice === 1 ? "bar" : "bars"}</span>
             </Choice>)}
           </div>
