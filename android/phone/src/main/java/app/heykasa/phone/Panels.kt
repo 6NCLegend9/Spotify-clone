@@ -242,8 +242,21 @@ private fun openWeb(ctx:Context,path:String,p:Phone) {
         Switch(p.privateMode || p.serverPrivate,{p.privateMode=it;p.save()},enabled=!p.serverPrivate)
     }
     Txt(if(p.serverPrivate)"Private session is enabled in your HeyKasa account." else "Private listening keeps new plays and searches out of your history.",14,Muted,lines=4)
-    p.deck.route?.let {
-        Txt(when(it){Route.Hosted->"Streaming from HeyKasa";Route.YouTube->"Playing on YouTube";Route.Local->"Playing on this phone"},c=Lagoon)
+    Txt("HeyKasa downloads audio for the current and next songs on Wi-Fi or mobile data. The temporary cache holds up to 128 MiB. Private listening skips downloads.",14,Muted,lines=5)
+    Txt("If needed, HeyKasa searches Audius and Openverse by title and artist. Private listening skips these searches. Made using the Openverse API. Openverse does not endorse or certify HeyKasa.",13,Muted,lines=8)
+    p.deck.recording?.takeIf { it.provider!=Provider.YOUTUBE }?.let { recording ->
+        var expanded by remember(recording.page) { mutableStateOf(false) }
+        Action("Song credits",if(expanded)I.ExpandLess else I.ExpandMore) { expanded=!expanded }
+        if(expanded) {
+            val uri=LocalUriHandler.current
+            fun visit(url:String) {
+                runCatching { uri.openUri(url) }.onFailure { p.toast("Couldn’t open this link.") }
+            }
+            TextButton({ visit(recording.page) }) { Txt(recording.provider.label,c=Lagoon) }
+            if(recording.license!=null && recording.credit!=null) {
+                TextButton({ visit(recording.license) }) { Txt(recording.credit,13,Muted,lines=5) }
+            }
+        }
     }
     Action("Play queue",I.QueueMusic){p.show("queue")}
     Action("Sleep timer",I.Bedtime){p.show("sleep")}

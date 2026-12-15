@@ -73,12 +73,9 @@ struct RootView: View {
             }
         }
         .onChange(of: phase) { _, value in
-            player.scene(active: value == .active)
+            player.scene(value)
             if value == .active { Task { await store.refreshIfStale() } }
-            if value == .background {
-                if player.embed != nil { player.pause() }
-                store.checkpoint()
-            }
+            if value == .background { store.checkpoint() }
         }
         .sheet(item: $store.panel, onDismiss: {
             if store.importAfterDismiss {

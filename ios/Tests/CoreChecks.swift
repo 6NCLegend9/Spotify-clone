@@ -74,8 +74,13 @@ enum CoreChecks {
         queue.start(songs, at: -1)
         precondition(queue.current == nil)
         queue.start(songs, at: 1)
+        precondition(queue.nextAudioTrack?.id == songs[2].id)
+        queue.loop = .one
+        precondition(queue.nextAudioTrack == nil)
+        queue.loop = .off
         let active = queue.current!
         queue.enqueue(songs[1], next: true)
+        precondition(queue.nextAudioTrack == nil)
         let duplicate = queue.upcoming[0]
         precondition(duplicate.track == active.track && duplicate.id != active.id)
         queue.move(duplicate.id, by: -1)

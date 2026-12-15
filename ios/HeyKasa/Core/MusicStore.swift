@@ -43,7 +43,9 @@ final class MusicStore: ObservableObject {
     @Published var notice: String?
     @Published var errorText: String?
     @Published private(set) var user: Listener?
-    @Published private(set) var library = Library()
+    @Published private(set) var library = Library() {
+        didSet { if oldValue.likes != library.likes { player.refreshLike() } }
+    }
     @Published private(set) var files: [Track] = Disk.read("imports.json", fallback: [Track]())
     @Published private(set) var snapshot: CatalogSnapshot?
     @Published private var liveHome: HomeResponse?
@@ -59,7 +61,7 @@ final class MusicStore: ObservableObject {
     private var version = UUID()
     private var libraryRevision = UUID()
     private var toastTask: Task<Void, Never>?
-    private var profilePrivate = false
+    private var profilePrivate = false { didSet { player.refreshNextAudio() } }
     private var fileName: String {
         guard let user else { return "guest.json" }
         let key = SHA256.hash(data: Data(user.id.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -106,7 +108,13 @@ final class MusicStore: ObservableObject {
     func boot() async {
         guard !booted else { return }
         booted = true
+        player.allowAudioSearch = { [weak self] in self?.privateMode == false }
         player.didStart = { [weak self] track in self?.played(track) }
+        player.isLiked = { [weak self] track in self?.library.likes.contains(track.id) == true }
+        player.setLiked = { [weak self] track, liked in
+            guard let self, self.library.likes.contains(track.id) != liked else { return }
+            await self.toggleLike(track)
+        }
         loadLibrary()
         snapshot = try? await index.snapshot()
         remember(popular + explore + releases)
@@ -299,6 +307,7 @@ final class MusicStore: ObservableObject {
 
     func setPrivate(_ flag: Bool) {
         library.privateListening = flag
+        player.refreshNextAudio()
         if flag { library.lastTrack = nil; library.lastPosition = nil }
         save()
     }

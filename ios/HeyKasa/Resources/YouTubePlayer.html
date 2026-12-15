@@ -16,7 +16,7 @@ html, body { margin:0; padding:0; overflow:hidden; background:black }
 "use strict";
 // Only the containing app issues transport commands. No native bridge is exposed to frames.
 let player, ready = false, error = 0, state = -1, blocked = false;
-let playRevision = -1, seekRevision = -1;
+let playRevision = -1, seekRevision = -1, pendingPosition = null;
 function fitVideo() {
   // Android WebView can report zero for CSS viewport units while Compose is measuring.
   if (!innerWidth || !innerHeight) return;
@@ -34,7 +34,7 @@ window.addEventListener("resize", fitVideo);
 function onYouTubeIframeAPIReady() {
   player = new YT.Player("video", {
     width:innerWidth, height:innerHeight, videoId:"__VIDEO_ID__",
-    playerVars:{origin:"__APP_ORIGIN__", playsinline:1, controls:0, disablekb:1, rel:0, fs:0},
+    playerVars:{start:Number("__START_SECONDS__") || 0, origin:"__APP_ORIGIN__", playsinline:1, controls:0, disablekb:1, rel:0, fs:0},
     events:{
       onReady(){ ready = true; fitVideo(); },
       onStateChange(event){ state = event.data; if(state === 1) blocked = false; },
@@ -48,16 +48,29 @@ window.kasa = function(playVersion, play, seekVersion, seconds) {
   if (!ready || error) return {ready:false,error};
   if (seekRevision !== seekVersion) {
     seekRevision = seekVersion;
-    if (seconds > 0 || seekVersion > 0) player.seekTo(seconds, true);
+    if (seconds > 0 || seekVersion > 0) {
+      pendingPosition = seconds;
+      player.seekTo(seconds, true);
+    }
     if (!play) player.pauseVideo();
   }
   if (playRevision !== playVersion) {
     playRevision = playVersion;
     blocked = false;
-    if (play) { state = 3; player.playVideo(); }
+    if (play) {
+      state = 3;
+      if (pendingPosition !== null) player.seekTo(pendingPosition, true);
+      player.playVideo();
+    }
     else { state = 2; player.pauseVideo(); }
   }
-  return {ready:true,error,state,blocked,time:player.getCurrentTime() || 0,duration:player.getDuration() || 0};
+  // A newly cued iframe reports 0 while paused, even after accepting a seek.
+  // Hold the app's target until playback starts or the frame confirms its time.
+  const current = player.getCurrentTime() || 0;
+  if (pendingPosition !== null && (Math.abs(current - pendingPosition) < 1 || (state === 1 && current > 0))) {
+    pendingPosition = null;
+  }
+  return {ready:true,error,state,blocked,time:pendingPosition ?? current,duration:player.getDuration() || 0};
 };
 </script>
 <script src="https://www.youtube.com/iframe_api" onerror="error=-1"></script>

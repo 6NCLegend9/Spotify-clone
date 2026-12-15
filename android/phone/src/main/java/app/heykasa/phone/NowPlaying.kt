@@ -2,7 +2,6 @@
 package app.heykasa.phone
 
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -77,7 +76,7 @@ import org.json.JSONObject
                 if(d.failure)d.toggle()
                 d.expanded=true
             },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                if(s.local || d.failure) Art(s,42,6) else ScreenVideo(d,mini=true)
+                if(!d.videoMode || d.failure) Art(s,42,6) else ScreenVideo(d,mini=true)
                 Column(Modifier.weight(1f)){
                     Txt(s.title,14,b=true)
                     Txt(if(d.failure)"Tap to retry" else s.artist,12,Muted)
@@ -147,6 +146,7 @@ import org.json.JSONObject
     val scroll=rememberScrollState()
     LaunchedEffect(page,s.id){ scroll.animateScrollTo(if(page==0)0 else scroll.maxValue.coerceAtMost(560)) }
     val landscape=LocalConfiguration.current.screenHeightDp<490
+    val audioOnly=!d.videoMode
     Box(Modifier.fillMaxSize().background(Deep).pointerInput(Unit){awaitPointerEventScope { while(true) awaitPointerEvent() }}) {
         if(s.image.isNotEmpty()) AsyncImage(s.image,null,Modifier.fillMaxSize().blur(68.dp).alpha(if(Build.VERSION.SDK_INT>=31).45f else .12f),contentScale=ContentScale.Crop)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Ink.copy(.27f),Deep.copy(.98f)))))
@@ -156,14 +156,27 @@ import org.json.JSONObject
                 detectDragGestures(onDragStart={distance=0f},onDragEnd={if(distance>32.dp.toPx())d.expanded=false}) {change,amount->change.consume();distance+=amount.y}
             },verticalAlignment=Alignment.CenterVertically) {
                 Btn(I.KeyboardArrowDown,"Minimize",size=31){d.expanded=false}
-                Text("NOW PLAYING",Modifier.weight(1f),color=Paper,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold,fontSize=11.sp,letterSpacing=1.7.sp)
+                Box(Modifier.weight(1f),Alignment.Center) {
+                    if(s.local)Text("NOW PLAYING",color=Paper,fontWeight=FontWeight.Bold,fontSize=11.sp,letterSpacing=1.7.sp)
+                    else Row(Modifier.clip(pill).background(Color.Black.copy(.4f)).padding(3.dp)) {
+                        for(video in listOf(false,true)) {
+                            val selected=video==d.videoMode
+                            Box(Modifier.width(81.dp).height(38.dp).clip(pill)
+                                .background(if(selected)Color.White.copy(.16f) else Color.Transparent)
+                                .semantics { this.selected=selected }
+                                .clickable(role=Role.Tab) { d.selectMode(video) },Alignment.Center) {
+                                Txt(if(video)"Video" else "Song",15,if(selected)Paper else Muted,b=true)
+                            }
+                        }
+                    }
+                }
                 Btn(I.MoreHoriz,"Song options"){p.show("actions",s)}
             }
-            if(!s.local && (!landscape || d.embed!=null)) ScreenVideo(d)
+            if(!audioOnly && (!landscape || d.embed!=null)) ScreenVideo(d)
             Column(Modifier.widthIn(max=650.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=22.dp).padding(top=15.dp,bottom=32.dp),
                 verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                if(!s.local && landscape && d.embed==null) ScreenVideo(d)
-                if(s.local)Art(s,0,16,Modifier.widthIn(max=370.dp).fillMaxWidth().aspectRatio(1f).align(Alignment.CenterHorizontally))
+                if(!audioOnly && landscape && d.embed==null) ScreenVideo(d)
+                if(audioOnly)Art(s,0,16,Modifier.widthIn(max=370.dp).fillMaxWidth().aspectRatio(1f).align(Alignment.CenterHorizontally))
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Title(s.title,24,lines=2)
@@ -175,14 +188,9 @@ import org.json.JSONObject
                 }
                 if(d.failure) {
                     Row(Modifier.fillMaxWidth().background(Line,round(12)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
-                        Txt(if(s.local)"Couldn’t open this file." else "YouTube couldn’t play this video. Try another version.",14,m=Modifier.weight(1f),lines=4)
+                        Txt(if(s.local)"Couldn’t open this file." else "This video couldn’t play. Try again or skip it.",14,m=Modifier.weight(1f),lines=4)
                         TextButton({d.toggle()}){Txt("Retry",c=Lagoon)}
                         if(d.canNext)TextButton({d.next()}){Txt("Skip")}
-                    }
-                    if(!s.local && videoId.matches(s.id)) TextButton({
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/watch?v="+s.id))) }
-                    }) {
-                        Txt("Open on YouTube",c=Lagoon)
                     }
                 }
                 Timeline(d)
@@ -256,10 +264,7 @@ import org.json.JSONObject
                 }
             }
         }
-        if(rows.isNotEmpty()) {
-            val uri=LocalUriHandler.current
-            TextButton({uri.openUri("https://lrclib.net")}) {Txt("Lyrics by LRCLIB",13,Lagoon)}
-        }
+        if(rows.isNotEmpty())Txt("Lyrics by LRCLIB",13,Muted)
     }
 }
 @Composable fun QueuePanel() {

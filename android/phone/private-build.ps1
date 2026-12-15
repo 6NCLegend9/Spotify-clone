@@ -10,7 +10,7 @@ $key = Join-Path $root 'phone.p12'
 $protected = Join-Path $root 'phone.dpapi'
 $identity = 'heykasa-phone'
 $release = Join-Path $PSScriptRoot 'build\outputs\apk\release\HeyKasaPhone-release-unsigned.apk'
-$target = Join-Path $root 'HeyKasa-Phone-3.apk'
+$target = Join-Path $root 'HeyKasa-Phone-8.apk'
 try {
     if (!$SignOnly) {
         python (Join-Path $PSScriptRoot 'prepare_catalog.py')

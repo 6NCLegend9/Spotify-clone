@@ -99,11 +99,18 @@ private struct AccountSettings: View {
                     "Skip listening history, recent searches and resume position on this iPhone.")
                 .font(.kasa(14)).foregroundStyle(Color.muted)
         }
+        Text("HeyKasa downloads audio for the current and next songs on Wi-Fi or mobile data. The temporary cache holds up to 128 MiB. Private listening skips downloads.")
+            .font(.kasa(13)).foregroundStyle(Color.muted)
+        Text("If needed, HeyKasa searches Audius and Openverse by title and artist. Private listening skips these searches. Made using the Openverse API. Openverse does not endorse or certify HeyKasa.")
+            .font(.kasa(13)).foregroundStyle(Color.muted)
         if player.song != nil {
-            if let source = player.delivery, player.failure == nil {
-                Label(source == .hosted ? "Streaming from HeyKasa" : "Playing on YouTube",
-                      systemImage: source == .hosted ? "cloud" : "play.rectangle")
-                    .font(.kasa(14)).foregroundStyle(Color.lagoon)
+            if let recording = player.recording, recording.provider != .youtube {
+                DisclosureGroup("Song credits") {
+                    Link(recording.provider.rawValue, destination: recording.page)
+                    if let license = recording.license, let credit = recording.credit {
+                        Link(credit, destination: license).font(.kasa(13)).foregroundStyle(Color.muted)
+                    }
+                }.id(recording.page)
             }
             Button { store.panel = .queue } label: { Label("Play queue", systemImage: "list.bullet").panelTarget() }
             Button { store.panel = .sleep } label: { Label("Sleep timer", systemImage: "moon.zzz").panelTarget() }

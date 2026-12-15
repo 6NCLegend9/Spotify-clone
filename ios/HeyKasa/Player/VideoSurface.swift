@@ -75,6 +75,7 @@ final class YouTubeSession: NSObject, WKNavigationDelegate {
         super.init()
         view.navigationDelegate = self
         let html = template.replacingOccurrences(of: "__VIDEO_ID__", with: id)
+            .replacingOccurrences(of: "__START_SECONDS__", with: String(Int(max(0, min(start, 86400)))))
             .replacingOccurrences(of: "__APP_ORIGIN__", with: origin.absoluteString)
         view.loadHTMLString(html, baseURL: origin)
         monitor = Task { [weak self] in
@@ -123,6 +124,7 @@ final class YouTubeSession: NSObject, WKNavigationDelegate {
         monitor?.cancel()
         monitor = nil
         view.navigationDelegate = nil
+        view.pauseAllMediaPlayback(completionHandler: nil)
         view.stopLoading()
         view.loadHTMLString("", baseURL: nil)
     }

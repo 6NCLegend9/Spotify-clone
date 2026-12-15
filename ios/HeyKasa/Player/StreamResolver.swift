@@ -35,11 +35,12 @@ struct MediaReply: Decodable {
     }
 }
 
-/// Every track checks native delivery first, then can use its public YouTube embed once.
+/// Prefer the exact local track, then probe other native sources in parallel.
 @MainActor
 final class StreamResolver {
     enum Source: Equatable {
         case hosted(URL)
+        case audio(AudioRecording)
         case youtube
     }
 
@@ -48,14 +49,21 @@ final class StreamResolver {
     private let api: MediaAPI
     private let track: Track
     private var offeredEmbed = false
+    private let deviceAudio: DeviceAudio?
+    private var playingDownload = false
+    private let search: RecordingSearch?
+    private var lookup: Task<[AudioRecording], Never>?
+    private var recordings: [AudioRecording] = []
     private var receipt: String?
     private var cancelled = false
     private let pollInterval: Duration
     private let budget: Duration
 
-    init(api: MediaAPI, track: Track,
+    init(api: MediaAPI, track: Track, search: RecordingSearch? = nil, deviceAudio: DeviceAudio? = nil,
          pollInterval: Duration = .milliseconds(1500), budget: Duration = .seconds(30)) {
         self.api = api
+        self.deviceAudio = deviceAudio
+        self.search = search
         self.track = track
         self.pollInterval = pollInterval
         self.budget = budget
@@ -63,8 +71,19 @@ final class StreamResolver {
 
     func resolve() async throws -> Source {
         guard track.source == .youtube, Track.validVideoID(track.id) else { throw Failure.invalidTrack }
-        do {
+        try checkActive()
+        if let deviceAudio, let recording = await deviceAudio.recording(track.id) {
             try checkActive()
+            playingDownload = true
+            return .audio(recording)
+        }
+        return try await hostedOrAlternative()
+    }
+
+    private func hostedOrAlternative() async throws -> Source {
+        try checkActive()
+        if let search { lookup = Task { [track] in await search.find(track) } }
+        do {
             let capability = try await api.mediaRequest(nil, timeout: 4)
             try checkActive()
             guard capability.enabled == true else { throw Failure.unavailable }
@@ -99,21 +118,44 @@ final class StreamResolver {
                 releaseJob()
                 throw CancellationError()
             }
-            guard let backup = fallback() else { throw Failure.unavailable }
-            return backup
+            return try await nextSource()
         }
     }
 
-    /// Used both for an unreachable API and a failed or stalled hosted AVPlayerItem.
+    func nextSource() async throws -> Source {
+        try checkActive()
+        releaseJob()
+        if playingDownload && !offeredEmbed {
+            playingDownload = false
+            await deviceAudio?.discard(track.id)
+            return try await hostedOrAlternative()
+        }
+        if let lookup {
+            recordings = await lookup.value
+            self.lookup = nil
+            try checkActive()
+        }
+        guard !offeredEmbed else { throw Failure.unavailable }
+        if !recordings.isEmpty { return .audio(recordings.removeFirst()) }
+        guard let source = fallback() else { throw Failure.unavailable }
+        return source
+    }
+
+    /// Explicit video selection skips any remaining audio matches.
     func fallback() -> Source? {
         releaseJob()
         guard !cancelled, !offeredEmbed, track.source == .youtube, Track.validVideoID(track.id) else { return nil }
+        lookup?.cancel()
+        lookup = nil
+        recordings = []
         offeredEmbed = true
         return .youtube
     }
 
     func cancel() {
         cancelled = true
+        lookup?.cancel()
+        lookup = nil
         releaseJob()
     }
 

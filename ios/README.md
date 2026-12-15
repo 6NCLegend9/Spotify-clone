@@ -26,9 +26,27 @@ To serve current database results, the hosted HeyKasa deployment needs its exist
 
 For each new catalog song or retry, the iPhone checks `/api/media/resolve` with the existing HeyKasa session. Hosted playback requires sign-in and an enabled media service. A live catalog alone does not indicate that streaming is online. The app requests H.264/AAC video and polls pending jobs for a signed MP4 URL. Imported audio always stays local.
 
-When the service is unavailable, requires sign-in or stalls, the app switches to YouTube's official embedded player at the current position. Only the video uses WebKit. It receives the public video ID and an app-specific HTTPS base URL. The next track checks HeyKasa again. Streaming works without a PC or Tailscale.
+Each new catalog entry starts in **Song** mode. Select **Video** to watch or **Song** to return to audio at the current position. When an active video leaves the foreground, HeyKasa tries to continue with native audio. Paused video stays paused. If no native source works, the embedded player requires the foreground.
 
-The embedded player stays mounted when minimized. The one-row dock is 58 points high and shows the full frame in a 68 × 40 preview. Use the native transport controls for playback. Video taps and the standard embedded controls are disabled. YouTube may still show its own branding and status graphics. Playback pauses when the app enters the background. For restricted videos, use **YouTube** to open the original page or skip the track.
+The phone checks its private cache first, then requests public playback metadata for the selected video ID. It prefers AAC, considers smaller variants for long songs and can try Opus. iOS repackages compatible single-track WebM Opus files into CAF for AVFoundation and verifies playability before use. A transfer must match the advertised byte count, video identity, duration and expected audio format. Only HTTPS media addresses on Google video hosts are accepted, including up to three redirects. Temporary network errors use bounded retries with a 60-second overall download budget. Sign-in requirements, rate limits and protected streams are not retried.
+
+During playback HeyKasa prepares one upcoming song on Wi-Fi or mobile data. Queue edits, shuffle, repeat and skips change the selection. Selecting that song reuses the transfer. No audio or playback URLs are written to the catalog database. The cache holds up to 128 MiB, with a 64 MiB per-file limit. Older files are evicted first and the OS may reclaim space. Private listening skips the device cache and prefetch.
+
+This uses an unofficial player interface that can change or stop working. [YouTube's developer policies](https://developers.google.com/youtube/terms/developer-policies) restrict caching, audio separation and background playback. Private distribution does not waive these restrictions. The downloader skips restricted, encrypted, unavailable and incomplete responses.
+
+If there is no usable local track, HeyKasa checks its hosted service and searches [Audius](https://docs.audius.co/api/) and [Openverse](https://api.openverse.org/v1/) in parallel. Private listening skips the two external searches. These searches use the public title and artist in a separate HTTP client without HeyKasa cookies. Imported audio stays local. The app uses the Openverse API. Openverse does not endorse or certify HeyKasa.
+
+A provider must return a unique match with the same normalized title and artist and a duration within two seconds. The matcher preserves remix and version information, ignores a duplicated artist prefix, and skips missing metadata, clips shorter than 30 seconds and recordings over 30 minutes. Searches have a 3.5 second budget. A match based on metadata cannot establish recording identity with certainty.
+
+A valid hosted stream has priority over external search results. Otherwise the player tries public, streamable Audius tracks followed by qualifying Jamendo recordings found via Openverse. Jamendo links must identify the same track and include CC BY, BY-SA, BY-ND or CC0 license details. The player streams unmodified audio and supports switching to the original video. For Audius and Jamendo, expand **Song credits** in Settings to see the track and any applicable license. Native audio can continue with the screen locked. If sources fail or no provider matches, the original YouTube embed is the final fallback.
+
+Only embedded video uses WebKit. It receives the public video ID and an app-specific HTTPS base URL. Each track makes a fresh source selection. Streaming works without a PC or Tailscale.
+
+The embedded player stays mounted when minimized. The one-row dock is 58 points high and shows the full frame in a 68 × 40 preview. Use the native transport controls for playback. Video taps and the standard embedded controls are disabled. YouTube may still show its own branding and status graphics. The embedded video pauses when the app enters the background. Retry or skip the track if embedding is unavailable.
+
+## System controls
+
+HeyKasa sends artwork, track details, queue position and progress to Now Playing. It registers playback, seeking, skip, shuffle and Like commands. iOS chooses which controls to display on the Lock Screen, in Control Center and on accessories. Imports and hosted streams can continue while locked. Embedded video pauses in the background and can be resumed when HeyKasa is visible again.
 
 ## Build on Windows with xtool
 

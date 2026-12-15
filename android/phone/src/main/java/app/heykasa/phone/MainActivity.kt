@@ -71,12 +71,21 @@ class MainActivity:ComponentActivity() {
             }
         }
     }
+    override fun onStart() {
+        super.onStart()
+        p.deck.screenVisible(true)
+    }
     override fun onResume() {
         super.onResume()
+        p.deck.screenVisible(true)
         p.refreshIfStale()
     }
+    override fun onPause() {
+        p.deck.leavingScreen()
+        super.onPause()
+    }
     override fun onStop() {
-        if(!isChangingConfigurations && p.deck.embed!=null) p.deck.pause()
+        if(!isChangingConfigurations) p.deck.screenVisible(false)
         p.checkpoint()
         super.onStop()
     }

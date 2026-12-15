@@ -14,6 +14,13 @@ struct PlaybackQueue {
     private var original: [UUID] = []
     var loop = Loop.off
     var current: Entry? { entries.indices.contains(index) ? entries[index] : nil }
+    var nextAudioTrack: Track? {
+        guard let current, loop != .one else { return nil }
+        let entry = index + 1 < entries.count ? entries[index + 1] : (loop == .all ? entries.first : nil)
+        guard let track = entry?.track, track.source == .youtube, track.id != current.track.id,
+              Track.validVideoID(track.id) else { return nil }
+        return track
+    }
     var upcoming: [Entry] { Array(entries.dropFirst(index + 1)) }
 
     mutating func start(_ tracks: [Track], at start: Int, random: Bool = false) {

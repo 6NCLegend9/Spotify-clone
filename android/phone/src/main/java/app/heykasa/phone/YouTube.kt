@@ -33,6 +33,18 @@ class YouTubeSession(val id:String, var target:Long, var wantsPlay:Boolean) {
     var playVersion = 0
     var seekVersion = 0
     var lastState = -1
+    private var attached:java.lang.ref.WeakReference<WebView>?=null
+    fun attach(view:WebView) { attached=java.lang.ref.WeakReference(view) }
+    fun detach(view:WebView) { if(attached?.get()===view)attached=null }
+    fun stop() {
+        // Compose can defer disposal after the Activity stops. Silence this frame now.
+        attached?.get()?.let { view ->
+            view.stopLoading()
+            view.loadUrl("about:blank")
+            view.onPause()
+        }
+        attached=null
+    }
 
     fun play(value:Boolean) {
         playVersion++
@@ -71,13 +83,14 @@ fun YouTubeSurface(deck:Deck, session:YouTubeSession) {
                     scaleX=scale
                     scaleY=scale
                 },
-            onRelease={ it.stopLoading();it.destroy() },update={})
+            onRelease={ session.detach(it);it.stopLoading();it.destroy() },update={})
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled","ClickableViewAccessibility")
 private fun WebView.prepareVideo(deck:Deck, session:YouTubeSession) {
     require(videoId.matches(session.id))
+    session.attach(this)
     settings.apply {
         allowFileAccess=false
         allowContentAccess=false
@@ -99,6 +112,7 @@ private fun WebView.prepareVideo(deck:Deck, session:YouTubeSession) {
     }
     val origin="https://"+context.packageName.lowercase()
     val html=context.assets.open("YouTubePlayer.html").bufferedReader().use { it.readText() }
+        .replace("__START_SECONDS__",(session.target.coerceAtLeast(0)/1000).toString())
         .replace("__VIDEO_ID__",session.id).replace("__APP_ORIGIN__",origin)
     loadDataWithBaseURL(origin+"/",html,"text/html","UTF-8",null)
     // Poll only this controlled top-level document. No JavaScript interface is exposed to frames.

@@ -81,6 +81,9 @@ class PhoneTest {
     @Test fun playerTransitions() {
         home()
         ui.onNodeWithTag("home.feature").performTouchInput {click()}
+        ui.onNodeWithText("Song").assertIsSelected()
+        ui.onNodeWithText("Video").performClick()
+        ui.onNodeWithText("Video").assertIsSelected()
         ui.onNodeWithContentDescription("Music video").assertIsDisplayed()
         val id=ui.runOnIdle { p.deck.current!!.id }
         icon("Minimize")
@@ -92,6 +95,9 @@ class PhoneTest {
         ui.runOnIdle { assertEquals(id,p.deck.current!!.id); assertFalse(p.deck.expanded) }
         ui.onNodeWithTag("mini.expand").performTouchInput {click()}
         ui.runOnIdle {assertTrue(p.deck.expanded)}
+        ui.onNodeWithText("Song").performClick()
+        ui.onNodeWithText("Song").assertIsSelected()
+        ui.runOnIdle {assertEquals(id,p.deck.current!!.id)}
         icon("Queue")
         ui.onNodeWithText("Up next").assertExists()
         icon("Minimize")

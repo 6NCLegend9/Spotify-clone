@@ -27,7 +27,7 @@ struct MiniPlayer: View {
                         if player.embed != nil {
                             Color.black.frame(width: 68, height: 40)
                                 .anchorPreference(key: VideoSlot.self, value: .bounds) { $0 }
-                        } else if song.source == .youtube {
+                        } else if player.videoMode {
                             VideoSurface(player: player.engine)
                                 .frame(width: 68, height: 40)
                                 .clipShape(RoundedRectangle(cornerRadius: 7))
@@ -123,7 +123,7 @@ struct NowPlaying: View {
                                 .frame(width: min(620, max(200, proxy.size.width - 32)),
                                        height: max(200, min(620, proxy.size.width - 32) * 9 / 16))
                                 .anchorPreference(key: VideoSlot.self, value: .bounds) { $0 }
-                        } else if song.source == .youtube {
+                        } else if player.videoMode {
                             VideoSurface(player: player.engine)
                                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                                 .frame(maxWidth: 620)
@@ -165,7 +165,7 @@ struct NowPlaying: View {
 
     private func playerContent(_ song: Track, edge: CGFloat) -> some View {
         VStack(spacing: 20) {
-            if song.source != .youtube {
+            if !player.videoMode {
                 Art(track: song, size: edge, radius: 18)
                     .shadow(color: .black.opacity(0.4), radius: 24, y: 14)
                     .padding(.vertical, 8)
@@ -206,13 +206,36 @@ struct NowPlaying: View {
         }.padding(.horizontal, 22).padding(.bottom, 36).frame(maxWidth: 630).id("song")
     }
 
+    private func modeButton(video: Bool) -> some View {
+        let selected = player.videoMode == video
+        return Button {
+            player.selectMode(video: video)
+        } label: {
+            Text(video ? "Video" : "Song")
+                .font(.kasa(15, bold: true))
+                .foregroundStyle(selected ? Color.paper : Color.muted)
+                .frame(width: 81, height: 38)
+                .background(Color.white.opacity(selected ? 0.16 : 0), in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(video ? "player.video" : "player.song")
+    }
+
     private func header(_ song: Track) -> some View {
         HStack {
             SymbolButton("chevron.down", "Collapse player") { player.collapse() }
                 .accessibilityIdentifier("player.collapse")
             Spacer()
-            VStack(spacing: 3) {
-                Capsule().fill(Color.muted.opacity(0.5)).frame(width: 33, height: 4)
+            if song.source == .youtube {
+                HStack(spacing: 0) {
+                    modeButton(video: false)
+                    modeButton(video: true)
+                }
+                .padding(3)
+                .background(.black.opacity(0.4), in: Capsule())
+            } else {
                 Text("NOW PLAYING").font(.system(size: 11, weight: .bold)).tracking(1.7)
             }
             Spacer()
@@ -230,10 +253,6 @@ struct NowPlaying: View {
             Text(text).font(.kasa(15, bold: true))
             HStack(spacing: 20) {
                 Button { player.play() } label: { Text("Retry").frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) }
-                if let song = player.song, song.source == .youtube, Track.validVideoID(song.id),
-                   let url = URL(string: "https://www.youtube.com/watch?v=" + song.id) {
-                    Link("YouTube", destination: url).frame(minHeight: 44)
-                }
                 if player.canAdvance {
                     Button { player.next() } label: { Text("Skip").frame(minWidth: 48, minHeight: 44).contentShape(Rectangle()) }
                 }
@@ -318,7 +337,7 @@ struct NowPlaying: View {
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain).disabled(!lyrics.synced)
                     }
-                    Link("Lyrics by LRCLIB", destination: URL(string: "https://lrclib.net")!).font(.kasa(13))
+                    Text("Lyrics by LRCLIB").font(.kasa(13)).foregroundStyle(Color.muted)
                 }
             } else { ProgressView() }
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading)

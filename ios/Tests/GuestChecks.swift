@@ -30,7 +30,12 @@
   class Playback {
     init(api: Service) {}
     var queue = PlaybackQueue()
+    var allowAudioSearch: () -> Bool = { true }
     var didStart: ((Track) -> Void)?
+    var isLiked: ((Track) -> Bool)?
+    var setLiked: ((Track, Bool) async -> Void)?
+    func refreshLike() {}
+    func refreshNextAudio() {}
     var position = 0.0
     var song: Track? { queue.current?.track }
     func start(_ songs: [Track], at index: Int, shuffle: Bool) {
@@ -81,6 +86,11 @@
         store.player.queue.upcoming.first?.track == b
           && store.player.queue.upcoming.last?.track == c)
       await store.toggleLike(a)
+      precondition(store.liked == [a] && store.player.isLiked?(a) == true)
+      await store.player.setLiked?(a, false)
+      precondition(store.liked.isEmpty && store.player.isLiked?(a) == false)
+      await store.player.setLiked?(a, true)
+      await store.player.setLiked?(a, true)
       precondition(store.liked == [a])
       store.setPrivate(true)
       store.play(songs, 1)
