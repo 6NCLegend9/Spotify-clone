@@ -28,7 +28,7 @@ const networkErrors = [];
 const note = (event, data = {}) => {
   const entry = { at: new Date().toISOString(), event, ...data };
   log.push(entry);
-  console.log(`[e2e] ${event} ${JSON.stringify(data).slice(0, 400)}`);
+  console.log(`[e2e] ${event} ${JSON.stringify(data).slice(0, 3000)}`);
 };
 
 // Page errors and console output from the first moment of every window, via the DevTools protocol.
@@ -150,11 +150,23 @@ async function run() {
   // 2. Your files: guests reach /library/files directly (the Library tile is for signed-in accounts).
   await js(main, `location.assign("/library/files"); undefined`);
   // Wait for the empty list from IndexedDB, so the stored list cannot replace the file being added.
-  await waitFor("Your files page, loaded and empty", () => js(main, `(() => {
-    const page = document.querySelector("main.page-library");
-    return Boolean(page?.querySelector('input[type="file"]')) && page.querySelector("h1")?.textContent === "Your files"
-      && page.textContent.includes("Add music from this device");
-  })()`), { timeout: 60_000 });
+  try {
+    await waitFor("Your files page, loaded and empty", () => js(main, `(() => {
+      const page = document.querySelector("main.page-library");
+      return Boolean(page?.querySelector('input[type="file"]')) && page.querySelector("h1")?.textContent === "Your files"
+        && page.textContent.includes("Add music from this device");
+    })()`), { timeout: 60_000 });
+  } catch (error) {
+    // Say what was on screen instead, so a CI failure names its cause.
+    const seen = await js(main, `(() => ({
+      url: location.href,
+      title: document.title,
+      main: (document.querySelector("main")?.className || "") + " | " + (document.querySelector("main")?.innerText || document.body.innerText || "").replace(/\\s+/g, " ").slice(0, 600),
+    }))()`).catch((reason) => ({ unavailable: String(reason) }));
+    const session = await js(main, `fetch("/api/auth/session", { cache: "no-store" }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 200) }))`).catch((reason) => ({ failed: String(reason) }));
+    note("your-files-timeout", { seen, session, pageErrors: pageErrors.slice(-5), consoleErrors: consoleErrors.slice(-5), networkErrors: networkErrors.slice(-5) });
+    throw error;
+  }
   const wavPath = path.join(probe.userData, FILE_NAME);
   fs.writeFileSync(wavPath, sineWav({ seconds: 60 }));
   const { root } = await cdp(main, "DOM.getDocument", { depth: 0 });
