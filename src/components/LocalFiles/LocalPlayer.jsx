@@ -9,8 +9,7 @@ import { playPause } from "@/redux/features/playerSlice";
 import { bandsForPreset } from "@/utils/eqPresets";
 import { formatDuration } from "@/utils/trackDuration.mjs";
 import { DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_PREV_EVENT, DESKTOP_SKIP_EVENT } from "@/utils/jam.mjs";
-import { desktopEventOwner } from "@/utils/playbackOwner.mjs";
-import { applyEqualizer, canSkipLocalFile, isLocalActive, onBeforePlay, release, setVolume, step, toggle, useLocalPlayer } from "./localPlayerStore";
+import { applyEqualizer, canSkipLocalFile, handleDesktopEvent, onBeforePlay, release, setVolume, step, toggle, useLocalPlayer } from "./localPlayerStore";
 import remote from "@/components/MusicPlayer/remote.module.css";
 import styles from "./localPlayer.module.css";
 
@@ -39,21 +38,11 @@ export default function LocalPlayer() {
     onBeforePlay(() => { if (store.getState().player.isPlaying) dispatch(playPause(false)); });
     return () => onBeforePlay(() => {});
   }, [dispatch, store]);
-  // Media keys, tray, thumbar and mini player (the Windows app) send these; YouTubePlayer ignores
-  // them while a file owns playback, so the two never both answer one key.
+  // Media keys, tray, thumbar and mini player (the Windows app): the store answers them while a file owns playback.
   useEffect(() => {
-    const owned = (event) => desktopEventOwner(event, { localActive: isLocalActive() }) === "local";
-    const playPauseKey = (event) => { if (owned(event)) toggle(); };
-    const skip = (event) => { if (owned(event)) step(1); };
-    const prev = (event) => { if (owned(event)) step(-1); };
-    window.addEventListener(DESKTOP_PLAY_PAUSE_EVENT, playPauseKey);
-    window.addEventListener(DESKTOP_SKIP_EVENT, skip);
-    window.addEventListener(DESKTOP_PREV_EVENT, prev);
-    return () => {
-      window.removeEventListener(DESKTOP_PLAY_PAUSE_EVENT, playPauseKey);
-      window.removeEventListener(DESKTOP_SKIP_EVENT, skip);
-      window.removeEventListener(DESKTOP_PREV_EVENT, prev);
-    };
+    const events = [DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_SKIP_EVENT, DESKTOP_PREV_EVENT];
+    for (const type of events) window.addEventListener(type, handleDesktopEvent);
+    return () => { for (const type of events) window.removeEventListener(type, handleDesktopEvent); };
   }, []);
 
   // The files page shows its own now-playing row; elsewhere this band sits on the dock like Remote's.

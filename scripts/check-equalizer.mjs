@@ -16,7 +16,7 @@ import { EQ_BAND_FREQS, EQ_PRESET_BANDS, bandsForPreset } from "../src/utils/eqP
 import { formatBytes, isAudioFile, tagsFromFileName } from "../src/utils/localFiles.mjs";
 import { validatedSettings } from "../src/utils/userSettingsValidation.mjs";
 import { SUPPORTED_USER_SETTING_KEYS } from "../src/utils/settingsMigration.mjs";
-import { desktopEventOwner, playbackOwner } from "../src/utils/playbackOwner.mjs";
+import { desktopEventOwner, localCommand, ownedByLocalFile, playbackOwner, unlessLocalFile } from "../src/utils/playbackOwner.mjs";
 import { reportDesktopProgress } from "../src/utils/desktopProgress.mjs";
 import { createPlaybackClockStore } from "../src/components/MusicPlayer/playbackClock.js";
 
@@ -208,6 +208,32 @@ test("local player store: play, auto-advance, previous, removed file, equalizer 
   events.error();
   assert.equal(store.getLocalPlayerState().failedId, "a");
   assert.equal(store.isLocalActive(), false, "a file that cannot play hands the media keys back");
+  // The Windows app's keys, tray, thumbar and mini player reach the store as window events.
+  const send = (type, detail) => store.handleDesktopEvent({ type: `heykasa:desktop-${type}`, detail });
+  const desktop = (type) => send(type, { source: "desktop" });
+  const now = () => [store.getLocalPlayerState().currentId, store.getLocalPlayerState().playing];
+  store.setFiles([files[0], files[1], { id: "c", title: "C", blob: { name: "c" } }]);
+  store.toggle("b");
+  assert.deepEqual(now(), ["b", true]);
+  desktop("skip");
+  assert.deepEqual(now(), ["c", true], "Next goes one file forward");
+  desktop("prev");
+  assert.deepEqual(now(), ["b", true], "Previous goes one file back");
+  desktop("play-pause");
+  assert.deepEqual(now(), ["b", false], "play/pause pauses the file");
+  desktop("play-pause");
+  assert.deepEqual(now(), ["b", true], "and resumes it");
+  // Remote, the Android card and Featured mix send the same event names for the online queue.
+  for (const detail of [undefined, null, {}, { playing: false }, { source: "remote" }, { source: "desktop", playing: false }, { source: "desktop", playing: true }]) {
+    for (const type of ["skip", "prev", "play-pause"]) send(type, detail);
+    assert.deepEqual(now(), ["b", true], `a ${JSON.stringify(detail)} event is not the file's`);
+  }
+  store.handleDesktopEvent({ type: "heykasa:jam-aux-skip", detail: { source: "desktop" } });
+  store.handleDesktopEvent({ type: "heykasa:other", detail: { source: "desktop" } });
+  assert.deepEqual(now(), ["b", true]);
+  store.release();
+  for (const type of ["skip", "prev", "play-pause"]) desktop(type);
+  assert.deepEqual(now(), ["b", false], "after a YouTube song takes over, desktop controls leave the file alone");
   assert.doesNotMatch(read("src/components/MusicPlayer/YouTubePlayer.jsx"), /\bsetRepeat\(/, "Clear added tracks calls a setter that exists");
 });
 
@@ -226,13 +252,41 @@ test("playback owner: a loaded file answers media keys and desktop controls, You
   assert.equal(desktopEventOwner({ detail: { playing: false } }, local), "youtube");
   assert.equal(desktopEventOwner({ type: "heykasa:desktop-play-pause", detail: { playing: true } }, local), "youtube", "Featured mix, Remote and the phones name the YouTube song");
   assert.equal(desktopEventOwner({ type: "heykasa:desktop-skip" }, { localActive: false, youtubeHasTrack: true }), "youtube");
-  // Both listeners route through the helper; YouTubePlayer keeps its listeners and ignores local-owned events.
+  // Every event either player can receive: only an unqualified desktop command with a file loaded is the file's.
+  const commands = { "heykasa:desktop-play-pause": "toggle", "heykasa:desktop-skip": "next", "heykasa:desktop-prev": "prev" };
+  const details = [
+    [undefined, false], [null, false], [{}, false], [{ source: "remote" }, false], [{ source: "android" }, false],
+    [{ playing: true }, false], [{ playing: false }, false],
+    [{ source: "desktop", playing: true }, false], [{ source: "desktop", playing: false }, false],
+    [{ source: "desktop" }, true], [{ source: "desktop", playing: "yes" }, true],
+  ];
+  for (const type of [...Object.keys(commands), "heykasa:jam-aux-skip", "heykasa:other"]) {
+    for (const [detail, desktopCommand] of details) {
+      for (const localActive of [true, false]) {
+        const event = { type, detail };
+        const label = `${type} ${JSON.stringify(detail)} localActive=${localActive}`;
+        const fileOwns = localActive && desktopCommand && type !== "heykasa:jam-aux-skip";
+        assert.equal(ownedByLocalFile(event, { localActive }), fileOwns, label);
+        assert.equal(localCommand(event, { localActive }), fileOwns ? commands[type] || null : null, label);
+        const heard = [];
+        unlessLocalFile(() => localActive, (received) => heard.push(received))(event);
+        assert.deepEqual(heard, fileOwns ? [] : [event], `YouTube ${fileOwns ? "ignores" : "handles"} ${label}`);
+      }
+    }
+  }
+  assert.equal(localCommand(undefined, local), null);
+  assert.equal(ownedByLocalFile(undefined, local), false);
+  // Both players route through those functions; YouTubePlayer keeps its listeners and ignores local-owned events.
   const youtube = read("src/components/MusicPlayer/YouTubePlayer.jsx");
-  assert.match(youtube, /const ownedByLocalFile = \(event\) => event\?\.type !== JAM_AUX_SKIP_EVENT\n\s+&& desktopEventOwner\(event, \{ localActive: isLocalActive\(\) \}\) === "local"/);
-  assert.equal(youtube.match(/ownedByLocalFile\(event\)/g).length, 3, "play-pause, skip and prev all check the owner");
+  assert.match(youtube, /const youtubeListener = \(handler\) => unlessLocalFile\(isLocalActive, handler\);/);
+  assert.match(youtube, /const toggle = youtubeListener\(\(event\) => \{/);
+  assert.match(youtube, /const skip = youtubeListener\(\(\) => handleNextRef\.current\(\)\);/);
+  assert.match(youtube, /const prev = youtubeListener\(\(\) => handlePrevRef\.current\(\)\);/);
+  for (const [event, listener] of [["DESKTOP_PLAY_PAUSE_EVENT", "toggle"], ["DESKTOP_SKIP_EVENT", "skip"], ["JAM_AUX_SKIP_EVENT", "skip"], ["DESKTOP_PREV_EVENT", "prev"]]) {
+    assert.match(youtube, new RegExp(`addEventListener\\(${event}, ${listener}\\)`));
+  }
   const player = read("src/components/LocalFiles/LocalPlayer.jsx");
-  for (const event of ["DESKTOP_PLAY_PAUSE_EVENT", "DESKTOP_SKIP_EVENT", "DESKTOP_PREV_EVENT"]) assert.match(player, new RegExp(`addEventListener\\(${event},`));
-  assert.match(player, /desktopEventOwner\(event, \{ localActive: isLocalActive\(\) \}\) === "local"/);
+  assert.match(player, /const events = \[DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_SKIP_EVENT, DESKTOP_PREV_EVENT\];\n\s+for \(const type of events\) window\.addEventListener\(type, handleDesktopEvent\);/);
   // The desktop bridge reports the owner's title/artist and progress, once a second while playing.
   const bridge = read("src/hooks/useDesktopPlaybackBridge.js");
   assert.match(bridge, /playbackOwner\(\{ localActive, youtubeHasTrack: Boolean\(video\?\.id\) \}\)/);

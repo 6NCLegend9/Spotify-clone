@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { createEqualizerChain } from "@/utils/equalizer.mjs";
 import { resumeAudioContext } from "@/utils/nativeAudio.mjs";
 import { publishMediaMetadata, publishMediaPlaybackState } from "@/utils/mediaSessionCompatibility.mjs";
+import { localCommand } from "@/utils/playbackOwner.mjs";
 
 const SESSION_ACTIONS = ["play", "pause", "stop", "previoustrack", "nexttrack", "seekto", "seekbackward", "seekforward"];
 const FLAT = [0, 0, 0, 0, 0, 0];
@@ -140,6 +141,15 @@ export function step(offset) {
 }
 
 function nextFile() { step(1); }
+
+// Media keys, tray, thumbar and mini player (the Windows app) arrive as window events; YouTubePlayer
+// ignores the ones a loaded file answers, so the two never both act on one key.
+export function handleDesktopEvent(event) {
+  const command = localCommand(event, { localActive: state.active });
+  if (command === "toggle") toggle();
+  else if (command === "next") step(1);
+  else if (command === "prev") step(-1);
+}
 
 // Unloads the current file (removed, or all removed); the list stays whatever setFiles last gave.
 export function stop() {
