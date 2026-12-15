@@ -265,3 +265,52 @@ test("a song the server skipped for now (pendingIds) shows its retry screen, nev
   assert.equal((await screen({ tracks: [] })).title, "This song isn’t available", "a song the server didn't skip is still missing");
   for (const name of ["qaResponse", "qaState", "qaEffects"]) delete globalThis[name];
 });
+
+test("logging out offline keeps everything; this device's data is cleared only after the server signed it out", async () => {
+  const src = new URL("../src/", import.meta.url).href;
+  const signOutUrl = `${src}utils/signOut.js`;
+  register(`data:text/javascript,${encodeURIComponent(`
+    const stub = (code) => ({ url: "data:text/javascript," + encodeURIComponent(code), shortCircuit: true });
+    const stubs = {
+      "next-auth/react": "export const signOut = (options) => globalThis.qaSignOut(options);",
+      "@/services/http": "export const invalidateClientCache = () => globalThis.qaOrder.push('cache');",
+      "./nativePlaybackAuthorization.mjs": "export const revokeDeviceNativePlaybackGrants = async () => { globalThis.qaOrder.push('revoke'); return true; };",
+    };
+    export const resolve = (specifier, context, next) => context.parentURL === ${JSON.stringify(signOutUrl)} && specifier in stubs
+      ? stub(stubs[specifier])
+      : next(specifier === "./userError" ? "./userError.js" : specifier, context);
+  `)}`);
+  const storage = await import("../src/utils/accountStorage.mjs");
+  const { signOutWithPrivacy } = await import(signOutUrl);
+  const navigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const setOnline = (onLine) => Object.defineProperty(globalThis, "navigator", { value: { onLine }, configurable: true });
+  globalThis.window = { dispatchEvent() {}, location: { href: "/library" } };
+  globalThis.qaOrder = [];
+  storage.setActiveAccountOwner("account:abc");
+  let generation = storage.accountStorageGeneration();
+
+  setOnline(false);
+  globalThis.qaSignOut = async () => { globalThis.qaOrder.push("signout"); };
+  await assert.rejects(signOutWithPrivacy({ callbackUrl: "/" }), (error) => error.message === "You’re offline. Connect to the internet to log out.");
+  assert.deepEqual(globalThis.qaOrder, [], "no request, nothing cleared");
+  assert.equal(storage.getActiveAccountOwner(), "account:abc");
+  assert.equal(storage.accountStorageGeneration(), generation);
+
+  setOnline(true);
+  globalThis.qaSignOut = async () => { globalThis.qaOrder.push("signout"); throw new Error("sign-out request failed"); };
+  await assert.rejects(signOutWithPrivacy({ callbackUrl: "/" }));
+  assert.equal(storage.accountStorageGeneration(), generation, "a failed request leaves the caches alone");
+  assert.equal(storage.getActiveAccountOwner(), "account:abc");
+
+  globalThis.qaOrder = [];
+  globalThis.qaSignOut = async (options) => { globalThis.qaOrder.push(`signout:${options.redirect}`); return { url: "https://heykasa.test/" }; };
+  await signOutWithPrivacy({ callbackUrl: "/" });
+  assert.deepEqual(globalThis.qaOrder, ["revoke", "signout:false", "cache"], "revoke while signed in, then sign out, then clear");
+  assert.equal(storage.accountStorageGeneration(), generation + 1);
+  assert.equal(storage.getActiveAccountOwner(), null);
+  assert.equal(globalThis.window.location.href, "https://heykasa.test/", "then goes where next-auth said");
+  assert.deepEqual(await signOutWithPrivacy({ redirect: false }), { url: "https://heykasa.test/" }, "redirect: false hands back the result");
+
+  if (navigator) Object.defineProperty(globalThis, "navigator", navigator); else delete globalThis.navigator;
+  for (const name of ["window", "qaOrder", "qaSignOut"]) delete globalThis[name];
+});
