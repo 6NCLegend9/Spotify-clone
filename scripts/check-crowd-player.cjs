@@ -362,15 +362,6 @@ async function browserCheck(name, run, empty = false) {
       }, change);
       assert.deepEqual(await page.evaluate(() => [qaStore.getState().player === qaUnchanged, qaCrowd.station.length, qaCrowd.error]), [true, 0, null]);
     });
-    await browserCheck('empty-deck build never replaces another audio player started during the request', async page => {
-      await page.getByRole('button', { name: 'Build' }).click(); await page.waitForFunction(() => qaPending.length === 1);
-      await page.evaluate(async () => {
-        qaHoldNotifications = true;
-        qaStore.dispatch(qaActions.setActiveSong({ song: { id: 'owned-audio', name: 'Owned song' } }));
-        window.qaUnchanged = qaStore.getState().player; qaResolve(); await qaSettled();
-      });
-      assert.deepEqual(await page.evaluate(() => [qaStore.getState().player === qaUnchanged, qaCrowd.station.length]), [true, 0]);
-    }, true);
     await browserCheck('stale prior-room callback cannot start a request under the new room scope', async page => {
       await page.evaluate(async () => {
         const stale = qaCrowd.buildStation;

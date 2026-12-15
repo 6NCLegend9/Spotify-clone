@@ -14,7 +14,6 @@ const initialState = {
   eqBands: [0, 0, 0, 0, 0, 0],
   dataSaver: false,
   audioOnly: false,
-  wifiOnlyDownloads: false,
   normalization: "normal",
   normalizeLoudness: false,
   monoAudio: false,

@@ -3,7 +3,6 @@ export const SUPPORTED_USER_SETTING_KEYS = Object.freeze([
   "eqBands",
   "dataSaver",
   "audioOnly",
-  "wifiOnlyDownloads",
   "normalization",
   "normalizeLoudness",
   "monoAudio",

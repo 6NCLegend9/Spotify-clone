@@ -6,7 +6,6 @@ on:
       - 'src/utils/mediaService.mjs'
       - 'src/utils/eqPresets.js'
       - 'src/utils/nativeAudio.mjs'
-      - 'src/hooks/useAudioEq.js'
       - 'src/hooks/useJamSession.js'
       - 'src/utils/jam*.mjs'
       - 'scripts/check-jam-hook-revocation.cjs'

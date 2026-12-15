@@ -6,7 +6,7 @@ import { TRANSITION_STYLES } from "./transitions.mjs";
 // same values. `fail(message)` must throw.
 const allowedKeys = SUPPORTED_USER_SETTING_KEYS;
 const booleanKeys = new Set([
-  "dataSaver", "audioOnly", "wifiOnlyDownloads", "monoAudio", "normalizeLoudness", "explicitContent",
+  "dataSaver", "audioOnly", "monoAudio", "normalizeLoudness", "explicitContent",
   "privateSession", "listeningInsights", "syncedLyrics", "pictureInPicture",
   "keyboardShortcuts", "captions", "fadeEnabled",
   "discordPresence", "discordPresenceConsent", "browserNotifications", "shareListening",
