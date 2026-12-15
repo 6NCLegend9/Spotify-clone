@@ -1409,6 +1409,7 @@ if (registerSingleInstance()) {
       store,
       onStatus: sendUpdateStatus,
       rolloutPercent: () => effectiveUpdateRolloutPercent(policy?.snapshot()),
+      fetchImpl: (url, options) => net.fetch(url, options),
     });
     registerIpcHandlers();
     await createMainWindow();

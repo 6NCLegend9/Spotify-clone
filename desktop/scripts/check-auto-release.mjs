@@ -360,4 +360,22 @@ assert.equal(installs, previousInstalls, "Discovery/download do not force a rest
 await delivered.installReadyUpdate();
 assert.equal(installs, previousInstalls + 1, "Explicit restart reaches the native installation command");
 delivered.dispose();
+{
+  // The manifest request goes through the fetch main.mjs injects (Electron's net.fetch: system proxy
+  // and certificate store), not the global fetch.
+  const requested = [];
+  const globalFetch = sandbox.fetch;
+  sandbox.fetch = () => { throw new Error("global fetch must not be used when fetchImpl is given"); };
+  const injected = new sandbox.DesktopUpdater({
+    app: { isPackaged: true, getVersion: () => "1.0.0" }, store: { get: () => undefined }, rolloutPercent: () => 100,
+    fetchImpl: async (url, options) => { requested.push([url, options.cache]); return { ok: true, json: async () => verifiedManifest }; },
+  });
+  assert.equal((await injected.checkNow({ manual: true })).state, "ready");
+  assert.deepEqual(requested, [["https://heykasa.vercel.app/api/desktop/manifest?channel=stable", "no-store"]]);
+  injected.dispose();
+  sandbox.fetch = globalFetch;
+  assert.match(mainSource, /new DesktopUpdater\(\{[\s\S]*?fetchImpl: \(url, options\) => net\.fetch\(url, options\),[\s\S]*?\}\);/);
+  const updaterSource = fs.readFileSync(new URL("../src/updater.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(updaterSource, /process\.env\.HEYKASA_DESKTOP_(UPDATE|MANIFEST)_URL/, "unpackaged builds never check, so the dev URL overrides stay removed");
+}
 console.log("PASS: produced fixture bundle reaches native ready/version and explicit install command; no real Windows installation performed");

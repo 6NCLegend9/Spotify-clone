@@ -301,7 +301,8 @@ export default function DesktopAppCard() {
                 className="min-h-11 rounded-lg border border-white/10 bg-[#181818] px-3 text-sm text-gray-200 disabled:opacity-50"
               >
                 <option value="stable">Stable</option>
-                <option value="beta">Beta</option>
+                {/* Internal builds follow the internal feed even when Beta is stored (desktop updateChannel.mjs). */}
+                {desktopInfo?.buildChannel !== "internal" ? <option value="beta">Beta</option> : null}
                 {allowsInternal ? <option value="internal">Internal test builds</option> : null}
               </select>
             ) : <span className="text-xs font-semibold text-gray-200">{updateChannel}</span>}
