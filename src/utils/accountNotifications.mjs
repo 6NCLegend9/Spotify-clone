@@ -7,11 +7,11 @@ export const PRODUCT_NOTIFICATIONS = [
     createdAt: "2026-09-19T00:00:00.000Z",
   },
   {
-    id: "product:privacy-v1",
-    title: "Privacy Policy update",
-    body: "We updated how HeyKasa describes the data we keep for your account and playback.",
+    id: "product:privacy-v2",
+    title: "Privacy Policy and Terms update",
+    body: "We updated them for saved Jams, the offline library, Your files and where song information comes from.",
     href: "/privacy",
-    createdAt: "2026-09-01T00:00:00.000Z",
+    createdAt: "2026-12-15T00:00:00.000Z",
   },
 ];
 
