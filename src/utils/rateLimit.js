@@ -55,17 +55,24 @@ function inMemoryRateLimit(keyHash, max, timing) {
   };
 }
 
+// count: false only reads the bucket (limited once it is full) without adding a hit, for limits
+// that count some outcomes only (failed logins): check first, then call again with count: true.
 export async function isRateLimited(
   key,
-  { windowMs = 60_000, max = 20, storage = "persistent" } = {},
+  { windowMs = 60_000, max = 20, storage = "persistent", count: countHit = true } = {},
 ) {
   const safeWindowMs = Math.max(1_000, Math.floor(windowMs));
   const safeMax = Math.max(1, Math.floor(max));
   const keyHash = hashKey(key);
   const timing = windowDetails(safeWindowMs);
   const memoryOnly = storage === "memory";
+  const peek = (hits) => ({ limited: hits >= safeMax, remaining: Math.max(0, safeMax - hits), retryAfter: timing.retryAfter });
 
   if (memoryOnly || process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
+    if (!countHit) {
+      const entry = buckets.get(keyHash);
+      return peek(entry && timing.now < entry.expiresAt ? entry.count : 0);
+    }
     return inMemoryRateLimit(keyHash, safeMax, timing);
   }
 
@@ -74,6 +81,7 @@ export async function isRateLimited(
     keyHash,
     windowStart: new Date(timing.windowStart),
   };
+  if (!countHit) return peek((await RateLimit.findOne(filter).select("count").lean())?.count || 0);
   let bucket;
   try {
     bucket = await RateLimit.findOneAndUpdate(
