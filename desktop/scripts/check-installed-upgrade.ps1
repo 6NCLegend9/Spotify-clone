@@ -172,9 +172,11 @@ try {
 
     $settings = Get-Content -LiteralPath (Join-Path $profile 'desktop-settings.json') -Raw | ConvertFrom-Json
     if ($FreshInstall) {
-        if (-not [guid]::TryParse($settings.installationId, [ref]([guid]::Empty)) -or $settings.autoUpdate -ne $true -or $settings.closeToTray -ne $true -or $settings.updateChannel -ne 'internal') {
+        if (-not [guid]::TryParse($settings.installationId, [ref]([guid]::Empty)) -or $settings.autoUpdate -ne $true -or $settings.closeToTray -ne $true -or $settings.updateChannel -ne 'stable' -or $settings.updateChannelChosen -eq $true) {
             throw 'Fresh launch did not create the expected installation identity and defaults.'
         }
+        # A fresh internal build stores Stable as the choice (not picked by the user) and follows internal
+        # builds until a signed stable release exists (desktop/src/updateChannel.mjs).
         $report.freshDefaultsVerified = $true
         $identity = $settings.installationId
         Uninstall-TestBuild
