@@ -1,22 +1,6 @@
 import { normalizeGenreName } from "./genreNormalization.mjs";
 import { MAJOR_GENRES } from "./genreTaxonomy.js";
 
-export const DEFAULT_GENRES = [
-  "Pop",
-  "Rock",
-  "Hip Hop & Rap",
-  "Electronic & Dance",
-];
-
-export function buildGenreSeeds(profile) {
-  const genres = profile?.genres?.length ? profile.genres : DEFAULT_GENRES;
-  return genres.slice(0, 3).map((genre) => ({
-    query: genre,
-    reason: `Based on your ${genre} taste`,
-    genre,
-  }));
-}
-
 function addSeed(seeds, seen, query, reason, extra = {}) {
   const normalized = typeof query === "string" ? query.trim() : "";
   const key = normalized.toLowerCase();

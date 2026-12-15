@@ -83,11 +83,6 @@ import { sleepTimerState, takeEndOfTrackSleepTimer } from "@/utils/sleepTimer.mj
 import { createDeckCrossfade } from "./deckCrossfade";
 const ClockedCaptionKaraoke = dynamic(() => import("./ClockedCaptionKaraoke"), { ssr: false });
 
-const handleThumbError = (event) => {
-  if (event.currentTarget.src !== THUMB_FALLBACK) {
-    event.currentTarget.src = THUMB_FALLBACK;
-  }
-};
 
 const safeMediaTime = (value) => {
   const next = Number(value);

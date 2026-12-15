@@ -29,36 +29,6 @@ import { sameRadioSongFamily } from "./songIdentity.mjs";
 export const VARIETY_LEVELS = ["low", "med", "high"];
 export const SELECTION_DEPTHS = ["familiar", "discover", "deep-dives"];
 
-export const MOOD_PROFILES = {
-  chill: {
-    label: "Chill",
-    keywords: ["chill", "lofi", "lo-fi", "relax", "calm", "acoustic", "ambient", "slow", "mellow", "sleep", "rain", "soft", "dream"],
-    avoid: ["workout", "hype", "hard", "metal", "rage", "gym", "banger"],
-  },
-  workout: {
-    label: "Workout",
-    keywords: ["workout", "gym", "hype", "pump", "power", "beast", "motivation", "running", "cardio", "hard", "intense", "hiit", "fast"],
-    avoid: ["lofi", "lo-fi", "sleep", "calm", "slow", "ambient", "acoustic"],
-  },
-  focus: {
-    label: "Focus",
-    keywords: ["focus", "study", "concentration", "instrumental", "deep work", "ambient", "piano", "reading", "calm", "beats"],
-    avoid: ["party", "club", "banger", "turn up", "hype", "remix"],
-  },
-  party: {
-    label: "Party",
-    keywords: ["party", "dance", "club", "hits", "remix", "banger", "turn up", "edm", "house", "anthem", "dj", "mix"],
-    avoid: ["lofi", "lo-fi", "sleep", "study", "ambient", "acoustic", "calm"],
-  },
-  energy: {
-    label: "Energy",
-    keywords: ["energy", "energetic", "epic", "power", "anthem", "upbeat", "adrenaline", "hype", "rock", "electric"],
-    avoid: ["sleep", "lofi", "lo-fi", "slow", "calm", "mellow"],
-  },
-};
-
-export const RADIO_MOODS = Object.keys(MOOD_PROFILES);
-
 const VARIETY_GAP = { low: 0, med: 2, high: 4 };
 
 const DEPTH_WEIGHTS = {
@@ -93,10 +63,6 @@ function trackGenre(track) {
   return track?.genre || track?.seedQuery || "";
 }
 
-function trackText(track) {
-  return `${trackTitle(track)} ${trackArtist(track)} ${trackGenre(track)}`.toLowerCase();
-}
-
 /** Parse a view count that may be a number or a string like "1.2M views". */
 export function parseViews(track) {
   const raw = track?.views ?? track?.viewCount ?? track?.statistics?.viewCount;
@@ -129,14 +95,6 @@ export function parseDurationSeconds(track) {
   return 0;
 }
 
-function keywordHits(text, words) {
-  let hits = 0;
-  for (const word of words) {
-    if (word && text.includes(word)) hits += 1;
-  }
-  return hits;
-}
-
 function familiarityScore(track, seed) {
   if (!seed) return 0;
   let score = 0;
@@ -159,7 +117,7 @@ function genreMatches(track, seed) {
   return Boolean(genre && seedGenre && (genre === seedGenre || genre.includes(seedGenre) || seedGenre.includes(genre)));
 }
 
-function scoreCandidate(track, { seed, index, total, depth, mood }) {
+function scoreCandidate(track, { seed, index, total, depth }) {
   const weights = DEPTH_WEIGHTS[depth] || DEPTH_WEIGHTS.discover;
   const familiarity = familiarityScore(track, seed);
 
@@ -172,14 +130,8 @@ function scoreCandidate(track, { seed, index, total, depth, mood }) {
   const sameArtist = seed && trackArtistKey(track) === trackArtistKey(seed);
   const novelty = (sameArtist ? 0 : 1) * (genreMatches(track, seed) ? 1.2 : 0.6);
 
-  let score = weights.familiarity * familiarity + weights.popularity * popularity * 2 + weights.novelty * novelty;
+  return weights.familiarity * familiarity + weights.popularity * popularity * 2 + weights.novelty * novelty;
 
-  if (mood && MOOD_PROFILES[mood]) {
-    const text = trackText(track);
-    score += keywordHits(text, MOOD_PROFILES[mood].keywords) * 1.5;
-    score -= keywordHits(text, MOOD_PROFILES[mood].avoid) * 1.2;
-  }
-  return score;
 }
 
 /**
@@ -227,14 +179,11 @@ export function buildRadioQueue({
   candidates = [],
   varietyLevel = "med",
   selectionDepth = "discover",
-  mood = null,
   limit = 50,
 } = {}) {
   const list = Array.isArray(candidates) ? candidates : [];
   const depth = SELECTION_DEPTHS.includes(selectionDepth) ? selectionDepth : "discover";
   const variety = VARIETY_LEVELS.includes(varietyLevel) ? varietyLevel : "med";
-  const moodKey = mood && MOOD_PROFILES[mood] ? mood : null;
-
   const seed = seedTrack
     || (seedTrackId != null ? list.find((track) => String(trackId(track)) === String(seedTrackId)) : null)
     || null;
@@ -258,54 +207,12 @@ export function buildRadioQueue({
   const scored = pool.map((track, index) => ({
     track,
     index,
-    score: scoreCandidate(track, { seed, index, total, depth, mood: moodKey }),
+    score: scoreCandidate(track, { seed, index, total, depth }),
   }));
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
 
   const ranked = spreadByArtist(scored.map((entry) => entry.track), variety);
   return typeof limit === "number" && limit > 0 ? ranked.slice(0, limit) : ranked;
-}
-
-/**
- * Re-rank an existing queue in real time for a mood switch, keeping the
- * currently-playing track pinned at the head. Boosts (never hard-drops) so the
- * queue can't empty out. Passing a falsy mood restores stable order.
- *
- * @param {RadioTrack[]} queue
- * @param {string|null} mood
- * @param {Object} [options]
- * @param {RadioTrack} [options.seedTrack]  The now-playing track to keep at index 0.
- * @param {"low"|"med"|"high"} [options.varietyLevel]
- * @returns {RadioTrack[]}
- */
-export function applyMoodFilter(queue, mood, { seedTrack = null, varietyLevel = "med" } = {}) {
-  const list = Array.isArray(queue) ? queue.slice() : [];
-  if (list.length === 0) return list;
-  const moodKey = mood && MOOD_PROFILES[mood] ? mood : null;
-
-  let head = null;
-  if (seedTrack) {
-    const seedIdStr = String(trackId(seedTrack));
-    const at = list.findIndex((track) => String(trackId(track)) === seedIdStr);
-    if (at >= 0) [head] = list.splice(at, 1);
-  }
-  if (!head) head = list.shift() || null;
-
-  if (!moodKey) return head ? [head, ...list] : list;
-
-  const total = list.length;
-  const scored = list.map((track, index) => ({
-    track,
-    index,
-    score:
-      keywordHits(trackText(track), MOOD_PROFILES[moodKey].keywords) * 1.5
-      - keywordHits(trackText(track), MOOD_PROFILES[moodKey].avoid) * 1.2
-      + (total > 1 ? (1 - index / (total - 1)) * 0.4 : 0),
-  }));
-  scored.sort((a, b) => b.score - a.score || a.index - b.index);
-
-  const reordered = spreadByArtist(scored.map((entry) => entry.track), varietyLevel);
-  return head ? [head, ...reordered] : reordered;
 }
 
 // ---------------------------------------------------------------------------

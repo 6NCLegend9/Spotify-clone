@@ -86,10 +86,6 @@ async function musicSongSearch(query, maxResults) {
   return musicRowsToSearchItems(musicSearchRows(search, "songs"), maxResults);
 }
 
-export async function searchMusicSongs(query, maxResults = 32) {
-  return musicSongSearch(query, maxResults).catch(() => []);
-}
-
 // Genre playlists and artist mixes are the same for every user: one shared 15-minute copy
 // instead of one fetch per server instance. Empty results are not cached.
 async function sharedMusicItems(params, load) {
@@ -414,10 +410,6 @@ async function mapWithConcurrency(values, concurrency, mapper) {
 
 let officialApiCooldownUntil = 0;
 let officialQuotaWarned = false;
-function officialApiAvailable() {
-  return Date.now() >= officialApiCooldownUntil && Boolean(youtubeApiKey());
-}
-
 function runsText(value) {
   if (!value) return "";
   if (typeof value === "string") return cleanTitle(value);

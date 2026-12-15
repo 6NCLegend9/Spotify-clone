@@ -71,22 +71,6 @@ function rankDiscoveryTracks(groups, { seenIds = [], rotation = 0 } = {}) {
   return selected;
 }
 
-export function selectHomeDiscovery(groups, options = {}) {
-  const selected = rankDiscoveryTracks(groups, options);
-  const recommendations = selected.slice(0, 24);
-  // Groups can overlap, too: assign each remaining recording to just one row.
-  const used = new Set(recommendations.map((track) => track.id));
-  return {
-    recommendations,
-    genreVideos: groups.map((group) => {
-      const members = new Set(group.map((track) => track.id));
-      const videos = selected.filter((track) => !used.has(track.id) && members.has(track.id)).slice(0, 6);
-      videos.forEach((track) => used.add(track.id));
-      return videos;
-    }),
-  };
-}
-
 export function uniqueHomeTracks(tracks, excluded = []) {
   const ids = new Set(excluded.map((track) => String(track.id)));
   const identities = new Set(excluded.map(canonicalSongIdentity).filter(Boolean));
