@@ -334,6 +334,7 @@ export default function AppShell({ children }) {
                   <Link href="/terms" className="transition hover:text-white">Terms of Service</Link>
                   <Link href="/privacy" className="transition hover:text-white">Privacy Policy</Link>
                   <Link href="/accessibility" className="transition hover:text-white">Accessibility</Link>
+                  <Link href="/privacy#sources" className="transition hover:text-white">Music data sources</Link>
                 </div>
                 <p className="mt-4">&copy; {new Date().getFullYear()} HeyKasa Music. All rights reserved.</p>
               </footer>
