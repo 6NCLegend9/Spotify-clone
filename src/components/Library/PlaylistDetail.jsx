@@ -390,8 +390,9 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
   const addCollaborator = event => {
     event.preventDefault();
     if (!collaboratorEmail.trim()) return;
-    void mutate(() => updatePlaylist(playlistId, "addCollaborator", collaboratorEmail), response => {
-      acceptMutation(response.data?.playlist);
+    void mutate(() => updatePlaylist(playlistId, "addCollaborator", collaboratorEmail), () => {
+      // The answer carries no playlist (it must not reveal whether the email has an account): reload it.
+      setRefreshKey(value => value + 1);
       setCollaboratorEmail(""); setShowCollaborator(false);
       toast.success("If they have a HeyKasa account, they now have access.");
     }, { title: "Collaborator not added", message: "We couldn’t add that collaborator. Please try again." });
