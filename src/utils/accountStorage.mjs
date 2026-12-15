@@ -38,7 +38,8 @@ export function clearAccountStorage(storage) {
 }
 
 export function clearLocalAccountCaches({ notify = true, broadcast = false } = {}) {
-  activeOwner = null;
+  // Through the setter, so code waiting for the owner (Your files) hears that it is now "nobody".
+  setActiveAccountOwner(null);
   generation += 1;
   if (typeof window !== "undefined") {
     for (const name of ["localStorage", "sessionStorage"]) {

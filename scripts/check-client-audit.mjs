@@ -156,3 +156,16 @@ test("a page restored from the back/forward cache asks for its device id again",
   for (const name of ["window", "sessionStorage", "BroadcastChannel"]) delete globalThis[name];
   globalThis.fetch = realFetch;
 });
+
+test("a guest's first cache clear tells code waiting for the account owner (Your files) that it is nobody", async () => {
+  const storage = await import(`../src/utils/accountStorage.mjs?guest-owner=${Date.now()}`);
+  const heard = [];
+  // Your files subscribes before the app's account boundary runs (child effects run first).
+  const stop = storage.subscribeActiveAccountOwner((owner) => heard.push(owner));
+  assert.equal(storage.getActiveAccountOwner(), undefined, "unknown until the session loads");
+  // AccountPrivacyBoundary for a guest: clear, then set null.
+  storage.clearLocalAccountCaches({ notify: false });
+  storage.setActiveAccountOwner(null);
+  stop();
+  assert.deepEqual(heard, [null], "waiters hear null once, so the guest list loads instead of waiting forever");
+});

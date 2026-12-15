@@ -177,6 +177,9 @@ jobs:
         run: node scripts/check-player-timeline-browser.cjs
       - run: npm run build
       - name: Clear added tracks, Remote in the docks, offline library and phone layout on the production build
+        env:
+          # Playwright 1.56 routes the service worker's own requests (offline library) through context.route only with this.
+          PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS: "1"
         run: node docs/qa/new-features/browser.cjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
