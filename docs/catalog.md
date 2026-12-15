@@ -89,7 +89,7 @@ Both jobs fill only the database named here.
 ### 2.5 When the jobs can run
 
 GitHub shows the **Run workflow** button only for workflows that are on the default branch (`main`).
-Scheduled runs also start only from `main`. Until PR #42 is merged there is no **Run workflow** button; a push to `feat/pr42-ytdlp-migration` that changes `scripts/catalog/import.mjs`, `catalogBuild.mjs`, `youtubeLinks.mjs` or the workflow file still starts a full import, so do not edit those files casually. Remove that `push:` trigger after the merge ([release runbook, part 2](release-runbook.md#2-merge-pr-42)).
+Scheduled runs also start only from `main`. Until PR #42 is merged there is no **Run workflow** button; a push to `feat/pr42-ytdlp-migration` that changes `scripts/catalog/import.mjs`, `catalogBuild.mjs`, `youtubeLinks.mjs` or the workflow file starts the import as a **dry run only**: it checks the dump and prints what it would change, but gets no database access and writes nothing. To write, use the **Run workflow** button after the merge. Remove that `push:` trigger after the merge ([release runbook, part 2](release-runbook.md#2-merge-pr-42)).
 
 Set the secrets and variables first. A run uses the values that exist when it starts.
 

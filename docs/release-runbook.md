@@ -48,7 +48,7 @@ What then happens on its own:
 | A signed stable Windows release is attempted, and stops if the signing secrets are missing. | `.github/workflows/desktop-release.yml` also runs on every push to `main`. | Without a code-signing certificate this run is **red** with a "blocked release" message. That is expected and safe: nothing is published. |
 
 2. **Remove the temporary branch trigger** from the import job.
-   `catalog-import.yml` still has a `push:` block that starts a full import whenever a few catalog files change on `feat/pr42-ytdlp-migration`. After the merge that branch is finished, so the block should go.
+   `catalog-import.yml` still has a `push:` block that starts a dry-run import (no database access) whenever a few catalog files change on `feat/pr42-ytdlp-migration`. After the merge that branch is finished, so the block should go.
    - **Who:** your coding agent, in a small new PR, on the day of the merge.
    - **What:** delete the whole `push:` block (the `push:`, `branches:` and `paths:` lines) in `.github/workflows/catalog-import.yml`. Keep `workflow_dispatch:` and `schedule:`.
    - **How to tell:** in the merged file the `on:` section has only `workflow_dispatch:` and `schedule:`. This PR changes only a workflow, but Vercel still redeploys `main` (it always builds `main`). That deploy is harmless.
