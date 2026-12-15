@@ -24,6 +24,11 @@ const getState = () => state;
 const currentFile = () => state.files.find((file) => file.id === state.currentId) || null;
 export const isLocalActive = () => state.active;
 export const getLocalPlayerState = getState;
+export const subscribeLocalPlayer = subscribe;
+export const canSkipLocalFile = ({ files, currentId }) => {
+  const index = files.findIndex((file) => file.id === currentId);
+  return index >= 0 && index + 1 < files.length;
+};
 
 export function useLocalPlayer(selector = getState) {
   return useSyncExternalStore(subscribe, () => selector(state), () => selector(state));
@@ -45,7 +50,7 @@ const claimMediaSession = () => {
     pause,
     stop: pause,
     previoustrack: () => step(-1),
-    nexttrack: () => step(1),
+    nexttrack: canSkipLocalFile(state) ? nextFile : null,
     seekto: (details) => { if (Number.isFinite(details?.seekTime)) seek(details.seekTime); },
   };
   // Replaces the YouTube player's handlers while your file plays; it sets its own again when it starts.
@@ -133,6 +138,8 @@ export function step(offset) {
   else if (offset < 0 && audio) seek(0);
 }
 
+function nextFile() { step(1); }
+
 // Unloads the current file (removed, or all removed); the list stays whatever setFiles last gave.
 export function stop() {
   const audio = engine.audio;
@@ -148,12 +155,18 @@ export function stop() {
 // A YouTube song started: the file pauses and stops owning media keys and desktop controls.
 export function release() {
   pause();
+  // The online player has installed its own media handlers.
+  engine.sessionOwned = false;
   if (state.active) set({ active: false });
 }
 
 export function setFiles(files) {
+  const couldSkip = canSkipLocalFile(state);
   set({ files });
   if (state.currentId && !files.some((file) => file.id === state.currentId)) stop();
+  if (engine.sessionOwned && couldSkip !== canSkipLocalFile(state)) {
+    try { navigator.mediaSession.setActionHandler("nexttrack", couldSkip ? null : nextFile); } catch { /* unsupported */ }
+  }
 }
 
 export function applyEqualizer(bands = FLAT) {

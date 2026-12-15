@@ -10,7 +10,7 @@ import { bandsForPreset } from "@/utils/eqPresets";
 import { formatDuration } from "@/utils/trackDuration.mjs";
 import { DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_PREV_EVENT, DESKTOP_SKIP_EVENT } from "@/utils/jam.mjs";
 import { desktopEventOwner } from "@/utils/playbackOwner.mjs";
-import { applyEqualizer, isLocalActive, onBeforePlay, release, setVolume, step, toggle, useLocalPlayer } from "./localPlayerStore";
+import { applyEqualizer, canSkipLocalFile, isLocalActive, onBeforePlay, release, setVolume, step, toggle, useLocalPlayer } from "./localPlayerStore";
 import remote from "@/components/MusicPlayer/remote.module.css";
 import styles from "./localPlayer.module.css";
 
@@ -26,6 +26,7 @@ export default function LocalPlayer() {
   const fullScreen = useSelector((state) => state.player.fullScreen === true);
   const current = useLocalPlayer((state) => state.files.find((file) => file.id === state.currentId) || null);
   const playing = useLocalPlayer((state) => state.playing);
+  const canSkip = useLocalPlayer(canSkipLocalFile);
   const position = useLocalPlayer((state) => state.position);
   const duration = useLocalPlayer((state) => state.duration);
   const onFilesPage = usePathname() === "/library/files";
@@ -70,7 +71,7 @@ export default function LocalPlayer() {
       <button type="button" className={styles.control} aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} onClick={() => toggle(current.id)}>
         {playing ? <Pause size={16} /> : <Play size={16} />}
       </button>
-      <button type="button" className={styles.control} aria-label="Next" title="Next" onClick={() => step(1)}><SkipForward size={16} /></button>
+      <button type="button" className={styles.control} aria-label="Next" title="Next" disabled={!canSkip} onClick={() => step(1)}><SkipForward size={16} /></button>
       <span className={remote.meter} aria-hidden="true"><span style={{ width: `${duration ? (position / duration) * 100 : 0}%` }} /></span>
     </div>
   );

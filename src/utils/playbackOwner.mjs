@@ -6,9 +6,9 @@ export function playbackOwner({ localActive = false, youtubeHasTrack = false } =
   return "none";
 }
 
-// The desktop window events (heykasa:desktop-play-pause|skip|prev) go to the owner, except that
-// an event carrying detail.playing names the YouTube song explicitly (Featured mix, Remote, phones).
+// Remote and the Android card describe the online queue. Only the desktop bridge
+// sends transport commands for whichever source currently owns the local controls.
 export function desktopEventOwner(event, state) {
-  if (typeof event?.detail?.playing === "boolean") return "youtube";
+  if (event?.detail?.source !== "desktop" || typeof event.detail.playing === "boolean") return "youtube";
   return playbackOwner(state);
 }

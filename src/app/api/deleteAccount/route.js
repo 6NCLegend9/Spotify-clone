@@ -59,6 +59,8 @@ export async function POST(request) {
       await UserData.updateMany({ friends: user._id }, { $pull: { friends: user._id }, $inc: { __v: 1 } }, { session });
       await Playlist.deleteMany({ user: user._id }, { session });
       await Genre.deleteMany({ scope: "personal", ownerId: user._id }, { session });
+      // The retired tags API stored personal rows separately from the user's profile.
+      await User.db.collection("tags").deleteMany({ scope: "personal", ownerId: current._id }, { session });
       await SongRequest.deleteMany({ user: user._id }, { session });
       if (current.userData) await UserData.deleteOne({ _id: current.userData }, { session });
       await User.deleteOne({ _id: user._id }, { session });

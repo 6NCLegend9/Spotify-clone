@@ -17,8 +17,10 @@ import { formatBytes, isAudioFile, tagsFromFileName } from "../src/utils/localFi
 import { validatedSettings } from "../src/utils/userSettingsValidation.mjs";
 import { SUPPORTED_USER_SETTING_KEYS } from "../src/utils/settingsMigration.mjs";
 import { desktopEventOwner, playbackOwner } from "../src/utils/playbackOwner.mjs";
+import { reportDesktopProgress } from "../src/utils/desktopProgress.mjs";
+import { createPlaybackClockStore } from "../src/components/MusicPlayer/playbackClock.js";
 
-const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("one equalizer: the Settings bands (eqPreset/eqBands) drive Your files and match the Android processor", () => {
   const java = read("android/app/src/main/java/app/haykasa/android/NativeAudioProcessor.java");
@@ -178,10 +180,16 @@ test("local player store: play, auto-advance, previous, removed file, equalizer 
   store.onBeforePlay(() => { paused += 1; });
   store.toggle("a");
   assert.deepEqual(played, ["blob:a"]);
+  assert.equal(store.canSkipLocalFile(store.getLocalPlayerState()), true);
   assert.equal(paused, 1, "the YouTube player is asked to pause before a file starts");
   assert.ok(applied.some(([, value]) => value < 1), "the pre-gain was set from the Settings preset when the graph was built");
   events.ended();
   assert.deepEqual(played, ["blob:a", "blob:b"], "auto-advances to the next file");
+  assert.equal(store.canSkipLocalFile(store.getLocalPlayerState()), false);
+  store.setFiles([...files, { id: "c" }]);
+  assert.equal(store.canSkipLocalFile(store.getLocalPlayerState()), true, "appending a track enables Next");
+  store.setFiles(files);
+  assert.equal(store.canSkipLocalFile(store.getLocalPlayerState()), false, "removing that track disables Next");
   store.step(1);
   assert.equal(played.length, 2, "nothing after the last file");
   store.setFiles([files[0]]);
@@ -204,7 +212,13 @@ test("playback owner: a loaded file answers media keys and desktop controls, You
   assert.equal(playbackOwner({ localActive: false, youtubeHasTrack: false }), "none");
   assert.equal(playbackOwner(), "none");
   const local = { localActive: true, youtubeHasTrack: true };
-  assert.equal(desktopEventOwner({ type: "heykasa:desktop-play-pause" }, local), "local", "a media key / tray / mini player press");
+  for (const type of ["heykasa:desktop-play-pause", "heykasa:desktop-skip", "heykasa:desktop-prev"]) {
+    const desktop = { type, detail: { source: "desktop" } };
+    assert.equal(desktopEventOwner(desktop, local), "local", "desktop controls follow the file");
+    assert.equal(desktopEventOwner(desktop, { youtubeHasTrack: true }), "youtube");
+    assert.equal(desktopEventOwner({ type }, local), "youtube", "Remote and Android never advance private files");
+  }
+  assert.equal(desktopEventOwner({ detail: { playing: false } }, local), "youtube");
   assert.equal(desktopEventOwner({ type: "heykasa:desktop-play-pause", detail: { playing: true } }, local), "youtube", "Featured mix, Remote and the phones name the YouTube song");
   assert.equal(desktopEventOwner({ type: "heykasa:desktop-skip" }, { localActive: false, youtubeHasTrack: true }), "youtube");
   // Both listeners route through the helper; YouTubePlayer keeps its listeners and ignores local-owned events.
@@ -217,14 +231,41 @@ test("playback owner: a loaded file answers media keys and desktop controls, You
   // The desktop bridge reports the owner's title/artist and progress, once a second while playing.
   const bridge = read("src/hooks/useDesktopPlaybackBridge.js");
   assert.match(bridge, /playbackOwner\(\{ localActive, youtubeHasTrack: Boolean\(video\?\.id\) \}\)/);
-  assert.match(bridge, /owner === "local"\n\s+\? \{ hasTrack: true, playing: localPlaying, canPlay: true, canSkip: true, canPrev: true, title: localFile\?\.title/);
-  assert.match(bridge, /api\.report\(\{ \.\.\.base, position: sent, duration: wholeSeconds\(duration\) \}\)/);
-  assert.match(bridge, /if \(!base\.playing\) return undefined;\n[^\n]*\n\s+const timer = window\.setInterval\(/, "no timer while paused");
-  assert.match(bridge, /, 1000\);/, "at most one report a second");
+  assert.match(bridge, /canSkip: localCanSkip, canPrev: true, title: localFile\?\.title/);
+  assert.match(bridge, /reportDesktopProgress\(api, base, owner === "local" \? localClock : youtubePlaybackClock\)/);
+  assert.match(bridge, /detail: \{ source: "desktop" \}/);
   assert.match(read("src/components/MusicPlayer/playbackClock.js"), /export const youtubePlaybackClock = createPlaybackClockStore\(\)/);
   assert.match(youtube, /const playbackClock = youtubePlaybackClock;/);
   // OS media controls in the browser follow the file too.
   const engine = read("src/components/LocalFiles/localPlayerStore.js");
   assert.match(engine, /session\.setActionHandler\(action, handlers\[action\]/);
   assert.match(engine, /navigator\.mediaSession\.setPositionState\(\{ duration: state\.duration, playbackRate: 1, position/);
+});
+
+test("desktop progress follows paused seeks, deduplicates ticks and stops on source changes", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const clock = createPlaybackClockStore({ position: 1 });
+  const reports = [];
+  const api = { report: ({ position, duration }) => reports.push([position, duration]) };
+  const paused = reportDesktopProgress(api, { hasTrack: true, playing: false }, clock);
+  clock.publish({ position: 1, duration: 30 });
+  clock.publish({ position: 15, duration: 30 });
+  clock.publish({ position: 15.4, duration: 30 });
+  assert.deepEqual(reports, [[1, 0], [1, 30], [15, 30]]);
+  paused();
+  clock.publish({ position: 20, duration: 30 });
+  assert.equal(reports.length, 3);
+
+  const playing = reportDesktopProgress(api, { hasTrack: true, playing: true }, clock);
+  clock.publish({ position: 21, duration: 30 });
+  t.mock.timers.tick(999);
+  assert.deepEqual(reports.at(-1), [20, 30]);
+  t.mock.timers.tick(1);
+  assert.deepEqual(reports.at(-1), [21, 30]);
+  playing();
+  clock.publish({ position: 22, duration: 30 });
+  t.mock.timers.tick(1000);
+  assert.equal(reports.length, 5);
+  reportDesktopProgress(api, { hasTrack: false }, clock);
+  assert.deepEqual(reports.at(-1), [0, 0]);
 });

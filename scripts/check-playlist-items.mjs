@@ -156,6 +156,31 @@ after(async () => {
   } finally { await mongoose.disconnect(); }
 });
 
+test("account deletion removes only the owner's legacy personal tags", async () => {
+  const tags = User.db.collection("tags");
+  await tags.insertMany([
+    { scope: "personal", ownerId: owner._id, displayName: "Mine" },
+    { scope: "personal", ownerId: collaborator._id, displayName: "Theirs" },
+    { scope: "system", ownerId: null, displayName: "Everyone" },
+  ]);
+  const route = load("../src/app/api/deleteAccount/route.js", {
+    "@/models/User": esmDefault(User),
+    "@/models/UserData": esmDefault(UserData),
+    "@/models/Playlist": esmDefault(Playlist),
+    "@/models/Genre": esmDefault(User.db.collection("genres")),
+    "@/models/SongRequest": esmDefault(User.db.collection("songRequests")),
+    "@/utils/apiResponse": api,
+    "@/utils/trustedOrigin": origin,
+    "@/utils/sessionAuth": { getSessionUser: async () => owner },
+    "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
+    "@/utils/mailSender": esmDefault(async () => {}),
+  });
+  const result = await route.POST(request("POST", "/api/deleteAccount", { confirm: "DELETE", acknowledged: true }));
+  assert.equal(result.status, 200);
+  assert.equal(await User.exists({ _id: owner._id }), null);
+  assert.deepEqual((await tags.distinct("displayName")).sort(), ["Everyone", "Theirs"]);
+});
+
 test("legacy and mismatched data have stable occurrence IDs without writing on reads", async () => {
   const date = new Date("2026-10-01T09:00:00Z");
   const playlist = await fixture({ songs: [A, A, B], songAddedAt: { [A]: date }, items: [{ entryId: randomUUID(), id: C }] });

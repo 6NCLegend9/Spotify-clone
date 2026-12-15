@@ -8,7 +8,8 @@
 .title:focus-visible { outline: 2px solid var(--accent, #52ddd4); outline-offset: 2px; border-radius: 4px; }
 .time { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted, #9aa8b5); }
 .control { display: grid; place-items: center; flex: 0 0 auto; width: 36px; height: 36px; border: 0; border-radius: 99px; color: inherit; background: transparent; cursor: pointer; }
-.control:hover { background: rgb(255 255 255 / 0.1); }
+.control:enabled:hover { background: rgb(255 255 255 / 0.1); }
+.control:disabled { cursor: default; opacity: 0.4; }
 .control:focus-visible { outline: 2px solid var(--accent, #52ddd4); outline-offset: 2px; }
 .bar > span:last-child { color: var(--accent, #52ddd4); } /* the meter */
 @media (max-width: 480px) { .time { display: none; } }

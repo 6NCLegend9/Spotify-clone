@@ -67,6 +67,7 @@ export default function LocalFilesView() {
   const [confirmClear, setConfirmClear] = useState(false);
   const currentId = localPlayer.useLocalPlayer((state) => state.currentId);
   const playing = localPlayer.useLocalPlayer((state) => state.playing);
+  const canSkip = localPlayer.useLocalPlayer(localPlayer.canSkipLocalFile);
   const failedId = localPlayer.useLocalPlayer((state) => state.failedId);
   const eqUnavailable = localPlayer.useLocalPlayer((state) => state.eqUnavailable);
   const inputRef = useRef(null);
@@ -208,7 +209,7 @@ export default function LocalFilesView() {
             <button type="button" aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"} onClick={() => localPlayer.toggle(current.id)} className="btn-primary grid h-11 w-11 shrink-0 place-items-center rounded-full p-0">
               {playing ? <Pause size="1em" /> : <Play size="1em" />}
             </button>
-            <button type="button" aria-label="Next" title="Next" onClick={() => localPlayer.step(1)} className="icon-btn"><SkipForward size="1em" /></button>
+            <button type="button" aria-label="Next" title="Next" disabled={!canSkip} onClick={() => localPlayer.step(1)} className="icon-btn disabled:opacity-40"><SkipForward size="1em" /></button>
           </div>
           <SeekBar />
         </section>
