@@ -63,7 +63,7 @@ import {
 import { DesktopUpdater } from "./updater.mjs";
 import { isPlaybackCommand, onlyProgressChanged, sanitizePlaybackState } from "./playback.mjs";
 import { shouldResetRendererCache } from "./cachePolicy.mjs";
-import { effectiveUpdateChannel, rendererSelectableUpdateChannel } from "./updateChannel.mjs";
+import { preferredUpdateChannel, rendererSelectableUpdateChannel, storedUpdateChannelOnStart } from "./updateChannel.mjs";
 import { DESKTOP_BUILD_CHANNEL } from "./buildInfo.mjs";
 import { LOCAL_UI_SCHEME, installLocalPages, localPageUrl } from "./localPages.mjs";
 
@@ -1052,7 +1052,7 @@ function desktopPreferences() {
   return {
     autoUpdate: store?.get("autoUpdate") !== false,
     closeToTray: store?.get("closeToTray") !== false,
-    updateChannel: effectiveUpdateChannel(store?.get("updateChannel"), { isPackaged: app.isPackaged, buildChannel: DESKTOP_BUILD_CHANNEL }),
+    updateChannel: preferredUpdateChannel(store?.get("updateChannel"), { isPackaged: app.isPackaged, buildChannel: DESKTOP_BUILD_CHANNEL }),
   };
 }
 
@@ -1064,6 +1064,7 @@ function setDesktopPreference(key, value) {
     const channel = rendererSelectableUpdateChannel(value, { isPackaged: app.isPackaged, buildChannel: DESKTOP_BUILD_CHANNEL });
     if (!channel) throw new Error("Unsupported desktop update channel.");
     store.set(key, channel);
+    store.set("updateChannelChosen", true);
   } else {
     throw new Error("Unsupported desktop preference.");
   }
@@ -1375,11 +1376,12 @@ if (registerSingleInstance()) {
     configureSession(session.defaultSession);
     const userDataDir = app.getPath("userData");
     store = new NativeStore(userDataDir, { defaultUpdateChannel: DESKTOP_BUILD_CHANNEL });
-    const effectiveChannel = effectiveUpdateChannel(store.get("updateChannel"), {
+    const startChannel = storedUpdateChannelOnStart(store.get("updateChannel"), {
       isPackaged: app.isPackaged,
       buildChannel: DESKTOP_BUILD_CHANNEL,
+      chosen: store.get("updateChannelChosen") === true,
     });
-    if (effectiveChannel !== store.get("updateChannel")) store.set("updateChannel", effectiveChannel);
+    if (startChannel !== store.get("updateChannel")) store.set("updateChannel", startChannel);
     appearanceStore = new AppearanceStore(userDataDir);
     resolvedAccent = appearanceStore.activeProfile()?.accent?.fixedColor || "#3CC8D8";
     logger = new NativeLogger(userDataDir);

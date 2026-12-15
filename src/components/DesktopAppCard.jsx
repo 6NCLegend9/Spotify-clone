@@ -300,11 +300,16 @@ export default function DesktopAppCard() {
                 className="min-h-11 rounded-lg border border-white/10 bg-[#181818] px-3 text-sm text-gray-200 disabled:opacity-50"
               >
                 <option value="stable">Stable</option>
-                {/* Internal builds follow the internal feed even when Beta is stored (desktop updateChannel.mjs). */}
+                {/* Beta means internal test builds on an unsigned build (desktop updateChannel.mjs), so it is hidden there. */}
                 {desktopInfo?.buildChannel !== "internal" ? <option value="beta">Beta</option> : null}
                 {allowsInternal ? <option value="internal">Internal test builds</option> : null}
               </select>
             ) : <span className="text-xs font-semibold text-gray-200">{updateChannel}</span>}
+            {desktopInfo?.buildChannel === "internal" && updateChannel === "stable" ? (
+              <p className="w-full text-xs text-[#9aa8b5]">
+                This test build gets internal test builds until a signed Stable release is out, then moves to Stable.
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-3 lg:col-span-2">
