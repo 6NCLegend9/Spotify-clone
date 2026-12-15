@@ -55,13 +55,17 @@ export function shouldAllowRendererNavigation(url, trustedOrigins, { isMainFrame
   return isTrustedRendererUrl(url, trustedOrigins);
 }
 
+// Electron's names. The site copies links (navigator.clipboard.writeText), shows Arcade full screen
+// and sends new-release alerts (UpdatesBell.jsx, new Notification). Everything else stays denied.
+const MAIN_FRAME_PERMISSIONS = new Set(["screen-wake-lock", "clipboard-sanitized-write", "fullscreen", "notifications"]);
+
 export function shouldGrantRendererPermission({
   permission = "",
   requestingUrl = "",
   requestingOrigin = "",
   isMainFrame = false,
 } = {}, trustedOrigins) {
-  if (permission !== "screen-wake-lock" || isMainFrame !== true) return false;
+  if (!MAIN_FRAME_PERMISSIONS.has(permission) || isMainFrame !== true) return false;
   return isTrustedRendererUrl(requestingUrl || requestingOrigin, trustedOrigins);
 }
 
@@ -94,8 +98,9 @@ export function isSafeHeyKasaDeepLink(value) {
 }
 
 export function assertTrustedIpcEvent(event, trustedOrigins) {
-  const senderUrl = event?.senderFrame?.url || event?.sender?.getURL?.() || "";
-  if (!isTrustedRendererUrl(senderUrl, trustedOrigins)) {
+  // Only the app's top frame: a subframe (or a frame already gone) never speaks for the app.
+  const frame = event?.senderFrame;
+  if (!frame || frame.parent || !isTrustedRendererUrl(frame.url, trustedOrigins)) {
     throw new Error("Blocked native request from an untrusted renderer.");
   }
 }

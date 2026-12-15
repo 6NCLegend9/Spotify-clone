@@ -207,6 +207,22 @@ for (const crash of [false, true]) {
   assert.equal(keys.size, 0, "Next/Previous are released although Play/Pause was never ours");
 }
 {
+  // Windows menus treat "&" as an accelerator marker; the tray's now-playing line must keep it.
+  let template, tooltip;
+  const context = vm.createContext({
+    tray: { isDestroyed: () => false, setContextMenu() {}, setToolTip: text => { tooltip = text; } },
+    Menu: { buildFromTemplate: items => { template = items; } },
+    miniWindow: null, runtimeFeature: () => true, mainWindow: null, PRODUCT_NAME: "HeyKasa",
+    updateThumbar() {}, refreshAppearanceAccent() {},
+  });
+  vm.runInContext(`let playbackState = { hasTrack: true, playing: true, title: "Bridge Over Troubled Water", artist: "Simon & Garfunkel" };
+    ${between("updateTrayMenu", "createTray")}\n${between("broadcastPlayback", "positionMiniPlayer")}`, context);
+  vm.runInContext("broadcastPlayback()", context);
+  assert.equal(template[0].label, "Playing · Bridge Over Troubled Water — Simon && Garfunkel");
+  assert.equal(tooltip, "Playing · Bridge Over Troubled Water — Simon & Garfunkel", "tooltips show text as is");
+  assert.deepEqual(template.filter(item => item.label?.includes("&")).length, 1, "fixed labels are untouched");
+}
+{
   // A catalog song (MusicBrainz artist ids, artists[], bpm, key) reaches the mini player, tray and
   // title as the same title/artist/artwork state a YouTube song does; the extra fields never pass through.
   const track = catalogTrack({ _id: "dQw4w9WgXcQ", title: "California Love", durationSec: 280, bpm: 92, key: "F minor",
