@@ -142,5 +142,51 @@ try {
 } finally {
   fs.rmSync(directory, { recursive: true, force: true });
 }
+{
+  // Download button: a GitHub failure (rate limit) gives a short 503 to retry, never the old 1.0.0
+  // installer; the optional GITHUB_TOKEN goes to api.github.com only.
+  const code = fs.readFileSync(path.join(root, "src/app/api/desktop/download/route.js"), "utf8")
+    .replace(/^import[\s\S]*?from ["'][^"']+["'];\r?\n/gm, "")
+    .replace(/^export /gm, "");
+  assert.doesNotMatch(code, /fetchManualDesktopDownload|legacy/i, "no legacy installer fallback");
+  const sent = [];
+  let stable = async () => { throw new Error("GitHub desktop releases returned 403."); };
+  let preview = async () => { throw new Error("GitHub desktop releases returned 403."); };
+  const env = {};
+  const download = vm.createContext({
+    Response, URL, console: { error() {} }, process: { env },
+    fetch: async (url, options) => { sent.push([url, options.headers?.authorization]); return new Response("[]"); },
+    fetchVerifiedDesktopGithubRelease: (channel, options) => stable(channel, options),
+    fetchLatestDesktopPreview: verify => preview(verify),
+  });
+  vm.runInContext(`${code}\nglobalThis.routeGet = GET; globalThis.routeHead = HEAD;`, download);
+  const busy = await download.routeGet();
+  assert.equal(busy.status, 503);
+  assert.equal(busy.headers.get("retry-after"), "180");
+  assert.equal(busy.headers.get("cache-control"), "no-store");
+  assert.match((await busy.json()).message, /Try again in a few minutes/);
+  assert.equal((await download.routeHead()).status, 503);
+  // Nothing published and GitHub answered: still a plain 404.
+  stable = async () => null; preview = async () => null;
+  assert.equal((await download.routeGet()).status, 404);
+  // A verified internal preview is served while the stable lookup is rate limited.
+  stable = async () => { throw new Error("GitHub desktop releases returned 403."); };
+  preview = async () => ({ installerUrl: "https://github.com/x/releases/download/desktop-internal-v1.1.0-internal.10001/HeyKasa-Setup-1.1.0-internal.10001-x64.exe" });
+  const redirected = await download.routeGet();
+  assert.equal(redirected.status, 302);
+  assert.match(redirected.headers.get("location"), /desktop-internal-v1\.1\.0-internal\.10001/);
+  // The fetch the route hands to the release lookup: token on the API only, and only when set.
+  let fetchImpl;
+  stable = async (_channel, options) => { fetchImpl = options.fetchImpl; return null; };
+  await download.routeGet();
+  await fetchImpl("https://api.github.com/repos/x/releases", { headers: { accept: "application/json" } });
+  env.GITHUB_TOKEN = "fixture-token";
+  await fetchImpl("https://api.github.com/repos/x/releases", { headers: { accept: "application/json" } });
+  await fetchImpl("https://github.com/x/releases/download/t/latest.yml", { headers: {} });
+  assert.deepEqual(sent, [["https://api.github.com/repos/x/releases", undefined], ["https://api.github.com/repos/x/releases", "Bearer fixture-token"], ["https://github.com/x/releases/download/t/latest.yml", undefined]]);
+  const manifestCode = fs.readFileSync(path.join(root, "src/app/api/desktop/manifest/route.js"), "utf8");
+  assert.doesNotMatch(manifestCode, /fetchManualDesktopDownload/, "the manifest offers no legacy installer either");
+  assert.match(manifestCode, /fetchVerifiedDesktopGithubRelease\(channel, \{ fetchImpl: githubFetch \}\)/);
+}
 export { verifiedManifest };
 console.log("PASS: actual bundle CLI -> authenticated GitHub fixture -> actual manifest/feed routes; incomplete/tampered releases and inconsistent metadata rejected");

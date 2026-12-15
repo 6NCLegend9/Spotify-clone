@@ -1,4 +1,4 @@
-import { fetchLatestDesktopPreview, fetchManualDesktopDownload } from "../../../../utils/desktopManualDownload.mjs";
+import { fetchLatestDesktopPreview } from "../../../../utils/desktopManualDownload.mjs";
 import { CURRENT_DESKTOP_API_VERSION } from "../../../../generated/desktopContract.mjs";
 import {
   desktopAppDownloadUrl,
@@ -119,8 +119,17 @@ async function fetchVerifiedManifest(manifestUrl, expectedChannel) {
   return payload;
 }
 
+// Without a token GitHub allows 60 API requests an hour per server IP; the optional
+// GITHUB_TOKEN raises that. Only api.github.com gets it, never the download hosts.
+function githubFetch(url, options = {}) {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token || new URL(url).origin !== "https://api.github.com") return fetch(url, options);
+  return fetch(url, { ...options, headers: { ...options.headers, authorization: `Bearer ${token}` } });
+}
+const verifiedRelease = (channel) => fetchVerifiedDesktopGithubRelease(channel, { fetchImpl: githubFetch });
+
 async function githubReleaseManifest(channel) {
-  const verified = await fetchVerifiedDesktopGithubRelease(channel);
+  const verified = await verifiedRelease(channel);
   if (!verified) return null;
 
   const { bundle, payload } = verified;
@@ -169,23 +178,13 @@ async function loadManifest(channel) {
   if (channel === "stable") {
     let manualDownload = null;
     try {
-      const preview = await fetchLatestDesktopPreview();
+      const preview = await fetchLatestDesktopPreview(verifiedRelease);
       if (preview) {
         const { installerUrl: _installerUrl, ...publicDownload } = preview;
         manualDownload = publicDownload;
       }
     } catch (error) {
       console.error(JSON.stringify({ level: "error", msg: "desktop_preview_lookup_failed",
-        error: error instanceof Error ? error.message : String(error) }));
-    }
-    if (!manualDownload) try {
-      const manual = await fetchManualDesktopDownload();
-      if (manual) {
-        const { installerUrl: _installerUrl, ...publicDownload } = manual;
-        manualDownload = publicDownload;
-      }
-    } catch (error) {
-      console.error(JSON.stringify({ level: "error", msg: "desktop_manual_download_lookup_failed",
         error: error instanceof Error ? error.message : String(error) }));
     }
     return {
