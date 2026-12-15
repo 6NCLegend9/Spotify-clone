@@ -17,6 +17,15 @@ on:
       - "src/utils/desktopProgress.mjs"
       - "src/utils/localFiles.mjs"
       - "src/app/library/files/**"
+      # Everything desktop-internal-auto.yml releases from must pass Desktop CI first.
+      - "src/generated/desktopContract.mjs"
+      - "src/app/api/desktop/**"
+      - "src/utils/desktopRelease.mjs"
+      - "src/utils/desktopReleaseTrust.mjs"
+      - "src/utils/desktopManualDownload.mjs"
+      - "public/icon-256x256.png"
+      - "LICENSE"
+      - ".github/workflows/desktop-internal-auto.yml"
   pull_request:
     paths:
       - "desktop/**"
@@ -30,6 +39,15 @@ on:
       - "src/utils/desktopProgress.mjs"
       - "src/utils/localFiles.mjs"
       - "src/app/library/files/**"
+      # Everything desktop-internal-auto.yml releases from must pass Desktop CI first.
+      - "src/generated/desktopContract.mjs"
+      - "src/app/api/desktop/**"
+      - "src/utils/desktopRelease.mjs"
+      - "src/utils/desktopReleaseTrust.mjs"
+      - "src/utils/desktopManualDownload.mjs"
+      - "public/icon-256x256.png"
+      - "LICENSE"
+      - ".github/workflows/desktop-internal-auto.yml"
 
 permissions:
   contents: read

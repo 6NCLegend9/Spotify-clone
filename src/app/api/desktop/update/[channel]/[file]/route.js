@@ -4,7 +4,7 @@ import {
   isSafeDesktopReleaseFile,
   normalizeDesktopReleaseChannel,
 } from "@/utils/desktopRelease.mjs";
-import { fetchVerifiedDesktopGithubRelease } from "@/utils/desktopReleaseTrust.mjs";
+import { fetchVerifiedDesktopGithubRelease, githubFetch } from "@/utils/desktopReleaseTrust.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function GET(_request, context) {
   if (!channel || !isSafeDesktopReleaseFile(file)) return notFound();
 
   try {
-    const verified = await fetchVerifiedDesktopGithubRelease(channel);
+    const verified = await fetchVerifiedDesktopGithubRelease(channel, { fetchImpl: githubFetch });
     const bundle = verified?.bundle;
     if (!bundle) return notFound();
 

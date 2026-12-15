@@ -14,6 +14,8 @@ const DEFAULTS = Object.freeze({
   autoUpdate: true,
   closeToTray: true,
   updateChannel: "stable",
+  // True once the user picked an update channel in Settings (see storedUpdateChannelOnStart).
+  updateChannelChosen: false,
   lastNotifiedVersion: "",
   rendererCacheSchema: 0,
   lastStartAt: 0,
@@ -42,6 +44,7 @@ function sanitize(value, defaultUpdateChannel = "stable") {
     autoUpdate: input.autoUpdate !== false,
     closeToTray: input.closeToTray !== false,
     updateChannel: normalizeStoredUpdateChannel(input.updateChannel ?? defaultUpdateChannel),
+    updateChannelChosen: input.updateChannelChosen === true,
     lastNotifiedVersion: typeof input.lastNotifiedVersion === "string"
       ? input.lastNotifiedVersion.slice(0, 40)
       : "",

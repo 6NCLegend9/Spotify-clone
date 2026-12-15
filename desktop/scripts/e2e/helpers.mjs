@@ -26,10 +26,13 @@ export function sineWav({ seconds = 60, sampleRate = 8000, frequency = 440 } = {
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Polls until check() returns a truthy value; the error names what was awaited and the last value seen.
-export async function waitFor(label, check, { timeout = 30_000, interval = 200 } = {}) {
+// abortIf() returning a message stops at once (a crashed server will not come back).
+export async function waitFor(label, check, { timeout = 30_000, interval = 200, abortIf = () => "" } = {}) {
   const deadline = Date.now() + timeout;
   let last;
   for (;;) {
+    const abort = abortIf();
+    if (abort) throw new Error(`Stopped waiting for ${label}: ${abort}`);
     try {
       last = await check();
       if (last) return last;

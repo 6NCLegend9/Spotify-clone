@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { resolveReleaseMetadata } from "./resolve-release-metadata.mjs";
 import { newestInternalTagVersion, validateReleaseVersion } from "./validate-release-version.mjs";
+import { nextInternalVersion } from "./next-internal-version.mjs";
 import { DesktopPolicy, installationEligibleForRollout } from "../src/policy.mjs";
 import { compareReleaseVersions, versionOlderThan } from "../src/version.mjs";
 
@@ -98,14 +99,49 @@ assert.throws(() => validateReleaseVersion({ channel: "stable", requested: "2.0.
 assert.equal(validateReleaseVersion({ channel: "beta", requested: "2.0.0-beta.2", minimum: "1.0.0", current: "2.0.0-beta.1" }).channel, "beta");
 // The automatic internal build (desktop-internal-auto.yml) uses run+10000, raised above the newest
 // existing internal tag (a hand-published build may be higher), so it always passes validation.
+const nextInternal = tags => nextInternalVersion({ packageVersion: "1.1.0", runNumber: "5", tags });
+assert.equal(nextInternal([]), "1.1.0-internal.10005");
+assert.equal(nextInternal(["desktop-internal-v1.1.0-internal.9003", "desktop-v9.9.9", "junk"]), "1.1.0-internal.10005");
+assert.equal(nextInternal(["desktop-internal-v1.1.0-internal.20000", "desktop-internal-v1.1.0-internal.10004"]), "1.1.0-internal.20001");
+assert.equal(nextInternal(["desktop-internal-v1.0.0-internal.99999"]), "1.1.0-internal.10005", "an older base never raises the number");
+// A higher-base internal tag would make every new build look older: stop with the fix instead.
+assert.throws(() => nextInternal(["desktop-internal-v1.2.0-internal.1"]), /Bump desktop\/package\.json to at least 1\.2\.0/);
+assert.throws(() => nextInternalVersion({ packageVersion: "one", runNumber: "5", tags: [] }), /not semantic/);
+assert.throws(() => nextInternalVersion({ packageVersion: "1.1.0", runNumber: "", tags: [] }), /GITHUB_RUN_NUMBER/);
+assert.equal(validateReleaseVersion({ channel: "internal", requested: nextInternal(["desktop-internal-v1.1.0-internal.20000"]), minimum: "1.0.0", current: "1.1.0-internal.20000" }).channel, "internal");
 const autoWorkflow = fs.readFileSync(new URL("../../.github/workflows/desktop-internal-auto.yml", import.meta.url), "utf8");
-assert.match(autoWorkflow, /number=\$\(\(GITHUB_RUN_NUMBER \+ 10000\)\)/);
+assert.match(autoWorkflow, /version="\$\(node desktop\/scripts\/next-internal-version\.mjs\)"/);
 assert.match(autoWorkflow, /git fetch --quiet --tags origin/);
-assert.match(autoWorkflow, /-ge "\$number" \]\]; then number=\$\(\(newest \+ 1\)\)/);
-assert.match(autoWorkflow, /version="\$\{base\}-internal\.\$\{number\}"/);
 assert.match(autoWorkflow, /--ref main/);
-// Website-only pushes need no desktop build (the app loads the live site).
-assert.match(autoWorkflow, /push:\n\s+branches:\n\s+- main\n\s+paths:\n\s+- "desktop\/\*\*"/);
+// Only a successful Desktop CI run (unit checks and the Windows end-to-end job) of a push to main
+// publishes, and the build is of exactly the commit CI tested.
+assert.match(autoWorkflow, /workflow_run:\n\s+workflows:\n\s+- Desktop CI\n\s+types:\n\s+- completed\n\s+branches:\n\s+- main/);
+assert.match(autoWorkflow, /github\.event\.workflow_run\.conclusion == 'success'/);
+assert.match(autoWorkflow, /github\.event\.workflow_run\.event == 'push'/);
+assert.match(autoWorkflow, /github\.event\.workflow_run\.head_branch == 'main'/);
+assert.match(autoWorkflow, /SOURCE_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/);
+assert.match(autoWorkflow, /-f source_sha="\$SOURCE_SHA"/);
+assert.match(autoWorkflow, /\n  workflow_dispatch:\n/);
+assert.doesNotMatch(autoWorkflow, /\n  push:/, "a push alone never publishes; Desktop CI must pass first");
+const releaseWorkflow = fs.readFileSync(new URL("../../.github/workflows/desktop-release.yml", import.meta.url), "utf8");
+assert.match(releaseWorkflow, /source_sha:\n\s+description:/);
+assert.match(releaseWorkflow, /git merge-base --is-ancestor "\$SOURCE_SHA" origin\/main/);
+assert.equal(releaseWorkflow.match(/ref: \$\{\{ needs\.prepare\.outputs\.source_sha \}\}/g)?.length, 4, "web gate, internal build, signed build and publish check out the source commit");
+assert.equal(releaseWorkflow.match(/target_commitish: \$\{\{ needs\.prepare\.outputs\.source_sha \}\}/g)?.length, 2);
+assert.doesNotMatch(releaseWorkflow, /target_commitish: \$\{\{ github\.sha \}\}/);
+// Releases appear only once every asset is uploaded: created as drafts, published afterwards.
+for (const job of ["publish-internal:", "publish-signed:"]) {
+  const body = releaseWorkflow.slice(releaseWorkflow.indexOf(`  ${job}`)).split(/\n  [a-z-]+:\n/)[0];
+  const draft = body.indexOf("draft: true"), publish = body.indexOf('--draft=false'), verify = body.indexOf("- name: Verify public");
+  assert(draft > 0 && publish > draft && verify > publish, `${job} drafts, publishes, then verifies`);
+}
+// Every path that feeds a release also runs Desktop CI on push (and so gates the release).
+const ciWorkflow = fs.readFileSync(new URL("../../.github/workflows/desktop-ci.yml", import.meta.url), "utf8");
+const ciPush = ciWorkflow.slice(ciWorkflow.indexOf("\n  push:"), ciWorkflow.indexOf("\n  pull_request:"));
+for (const releasePath of ["desktop/**", "src/generated/desktopContract.mjs", "src/app/api/desktop/**", "public/icon-256x256.png", "LICENSE",
+  ".github/workflows/desktop-internal-auto.yml", ".github/workflows/desktop-release.yml"]) {
+  assert(ciPush.includes(`- "${releasePath}"`), `Desktop CI push paths include ${releasePath}`);
+}
 assert.equal(resolve({ eventName: "workflow_dispatch", inputs: { channel: "internal", version: "1.1.0-internal.10001", minimum_version: "1.0.0" } }).tag, "desktop-internal-v1.1.0-internal.10001");
 for (const inputs of [
   { channel: "unknown", version: "3.0.0" }, { channel: "stable", version: "3.0.0-beta" },

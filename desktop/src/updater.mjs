@@ -43,6 +43,7 @@ export class DesktopUpdater {
     this.activeCheck = null;
     this.suspended = false;
     this.checkGeneration = 0;
+    this.stableSignedPublished = false;
 
     this.feedBaseUrl = String(UPDATE_FEED_BASE_URL || "").trim();
     this.manifestBaseUrl = String(UPDATE_MANIFEST_URL || "").trim();
@@ -92,7 +93,28 @@ export class DesktopUpdater {
   }
 
   channel() {
-    return effectiveUpdateChannel(this.store.get("updateChannel"), { isPackaged: this.app.isPackaged, buildChannel: DESKTOP_BUILD_CHANNEL });
+    return effectiveUpdateChannel(this.store.get("updateChannel"), {
+      isPackaged: this.app.isPackaged,
+      buildChannel: DESKTOP_BUILD_CHANNEL,
+      stableSignedPublished: this.stableSignedPublished,
+    });
+  }
+
+  // An unsigned internal build whose choice is Stable follows internal builds until the stable
+  // manifest reports a published, signed release newer than it (updateChannel.mjs).
+  async refreshStableAvailability() {
+    const wantsStable = DESKTOP_BUILD_CHANNEL === "internal" && effectiveUpdateChannel(this.store.get("updateChannel"), {
+      isPackaged: this.app.isPackaged, buildChannel: DESKTOP_BUILD_CHANNEL, stableSignedPublished: true,
+    }) === "stable";
+    if (!wantsStable) return;
+    try {
+      const manifest = await this.releaseManifest("stable");
+      this.stableSignedPublished = manifest.published === true && manifest.signed === true
+        && Boolean(httpsUrl(manifest.downloadUrl))
+        && compareReleaseVersions(this.app.getVersion(), manifest.latest) === -1;
+    } catch {
+      this.stableSignedPublished = false;
+    }
   }
 
   configuredFeedUrl() {
@@ -101,11 +123,11 @@ export class DesktopUpdater {
     return `${base.replace(/\/+$/, "")}/${this.channel()}`;
   }
 
-  configuredManifestUrl() {
+  configuredManifestUrl(channel = this.channel()) {
     const base = httpsUrl(this.manifestBaseUrl);
     if (!base) return "";
     const url = new URL(base);
-    url.searchParams.set("channel", this.channel());
+    url.searchParams.set("channel", channel);
     return url.href;
   }
 
@@ -123,8 +145,8 @@ export class DesktopUpdater {
     return true;
   }
 
-  async releaseManifest() {
-    const url = this.configuredManifestUrl();
+  async releaseManifest(channel = this.channel()) {
+    const url = this.configuredManifestUrl(channel);
     if (!url) throw new Error("The desktop release manifest endpoint is not configured.");
     const response = await this.fetchImpl(url, {
       headers: { accept: "application/json" },
@@ -134,7 +156,7 @@ export class DesktopUpdater {
     if (!response.ok) throw new Error(`Desktop release manifest returned ${response.status}.`);
     const manifest = await response.json();
     if (!manifest || typeof manifest !== "object") throw new Error("Desktop release manifest is invalid.");
-    if (manifest.channel !== this.channel()) throw new Error("Desktop release manifest channel mismatch.");
+    if (manifest.channel !== channel) throw new Error("Desktop release manifest channel mismatch.");
     return manifest;
   }
 
@@ -168,6 +190,10 @@ export class DesktopUpdater {
       return this.getStatus();
     }
 
+    if (DESKTOP_BUILD_CHANNEL === "internal") {
+      await this.refreshStableAvailability();
+      if (this.suspended || (options.generation !== undefined && options.generation !== this.checkGeneration)) return this.getStatus();
+    }
     if (!this.configureFeed()) {
       this.emit({ state: "disabled", detail: "The desktop update feed is not configured." });
       return this.getStatus();

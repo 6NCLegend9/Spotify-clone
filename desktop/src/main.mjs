@@ -63,7 +63,7 @@ import {
 import { DesktopUpdater } from "./updater.mjs";
 import { isPlaybackCommand, onlyProgressChanged, sanitizePlaybackState } from "./playback.mjs";
 import { shouldResetRendererCache } from "./cachePolicy.mjs";
-import { effectiveUpdateChannel, rendererSelectableUpdateChannel } from "./updateChannel.mjs";
+import { preferredUpdateChannel, rendererSelectableUpdateChannel, storedUpdateChannelOnStart } from "./updateChannel.mjs";
 import { DESKTOP_BUILD_CHANNEL } from "./buildInfo.mjs";
 import { LOCAL_UI_SCHEME, installLocalPages, localPageUrl } from "./localPages.mjs";
 
@@ -776,18 +776,17 @@ function sendPlaybackCommand(command) {
 // shortcut: other apps don't get media keys while HeyKasa has a song loaded; move to a
 // frame-level media session if that becomes a problem.
 const MEDIA_KEYS = { MediaPlayPause: "play-pause", MediaNextTrack: "skip", MediaPreviousTrack: "prev" };
-// True while any media key is ours: another app may hold one of them, so register() can fail per key.
-let mediaKeysHeld = false;
+// The keys we hold. Another app may hold one when the first song starts, so each sync while a
+// song is loaded retries the missing ones (register() just returns false while it is taken).
+const heldMediaKeys = new Set();
 function syncMediaKeys() {
-  const wanted = playbackState.hasTrack === true;
-  if (wanted === mediaKeysHeld) return;
-  if (!wanted) {
-    for (const key of Object.keys(MEDIA_KEYS)) globalShortcut.unregister(key);
-    mediaKeysHeld = false;
+  if (playbackState.hasTrack !== true) {
+    for (const key of heldMediaKeys) globalShortcut.unregister(key);
+    heldMediaKeys.clear();
     return;
   }
   for (const [key, command] of Object.entries(MEDIA_KEYS)) {
-    if (globalShortcut.register(key, () => sendPlaybackCommand(command))) mediaKeysHeld = true;
+    if (!heldMediaKeys.has(key) && globalShortcut.register(key, () => sendPlaybackCommand(command))) heldMediaKeys.add(key);
   }
 }
 
@@ -1052,7 +1051,7 @@ function desktopPreferences() {
   return {
     autoUpdate: store?.get("autoUpdate") !== false,
     closeToTray: store?.get("closeToTray") !== false,
-    updateChannel: effectiveUpdateChannel(store?.get("updateChannel"), { isPackaged: app.isPackaged, buildChannel: DESKTOP_BUILD_CHANNEL }),
+    updateChannel: preferredUpdateChannel(store?.get("updateChannel"), { isPackaged: app.isPackaged, buildChannel: DESKTOP_BUILD_CHANNEL }),
   };
 }
 
@@ -1064,6 +1063,7 @@ function setDesktopPreference(key, value) {
     const channel = rendererSelectableUpdateChannel(value, { isPackaged: app.isPackaged, buildChannel: DESKTOP_BUILD_CHANNEL });
     if (!channel) throw new Error("Unsupported desktop update channel.");
     store.set(key, channel);
+    store.set("updateChannelChosen", true);
   } else {
     throw new Error("Unsupported desktop preference.");
   }
@@ -1375,11 +1375,12 @@ if (registerSingleInstance()) {
     configureSession(session.defaultSession);
     const userDataDir = app.getPath("userData");
     store = new NativeStore(userDataDir, { defaultUpdateChannel: DESKTOP_BUILD_CHANNEL });
-    const effectiveChannel = effectiveUpdateChannel(store.get("updateChannel"), {
+    const startChannel = storedUpdateChannelOnStart(store.get("updateChannel"), {
       isPackaged: app.isPackaged,
       buildChannel: DESKTOP_BUILD_CHANNEL,
+      chosen: store.get("updateChannelChosen") === true,
     });
-    if (effectiveChannel !== store.get("updateChannel")) store.set("updateChannel", effectiveChannel);
+    if (startChannel !== store.get("updateChannel")) store.set("updateChannel", startChannel);
     appearanceStore = new AppearanceStore(userDataDir);
     resolvedAccent = appearanceStore.activeProfile()?.accent?.fixedColor || "#3CC8D8";
     logger = new NativeLogger(userDataDir);

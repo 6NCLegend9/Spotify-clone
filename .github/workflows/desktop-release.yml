@@ -29,6 +29,11 @@ on:
         required: false
         default: ""
         type: string
+      source_sha:
+        description: Commit on main to build (desktop-internal-auto.yml passes the commit Desktop CI tested); empty builds the current main
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -47,10 +52,28 @@ jobs:
       version: ${{ steps.release.outputs.version }}
       minimum_version: ${{ steps.release.outputs.minimum_version }}
       release_notes_url: ${{ steps.release.outputs.release_notes_url }}
+      source_sha: ${{ steps.source.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Resolve source commit
+        id: source
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "source_sha must be a full commit SHA." >&2
+            exit 1
+          fi
+          # Every channel auto-installs on someone's machine, so only commits on main are built.
+          if ! git merge-base --is-ancestor "$SOURCE_SHA" origin/main; then
+            echo "$SOURCE_SHA is not on main." >&2
+            exit 1
+          fi
+          echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.x
@@ -174,6 +197,8 @@ jobs:
           check_missing "$api/git/ref/tags/$tag" "Git tag"
           check_missing "$api/releases/tags/$tag" "GitHub Release"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.x
@@ -208,6 +233,8 @@ jobs:
       HEYKASA_DESKTOP_RELEASE_NOTES_URL: ${{ needs.prepare.outputs.release_notes_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.x
@@ -259,13 +286,21 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.name }}
           prerelease: true
-          target_commitish: ${{ github.sha }}
+          # Created as a draft and published below, so the website and installed apps never see
+          # a release whose installer or metadata is still uploading.
+          draft: true
+          target_commitish: ${{ needs.prepare.outputs.source_sha }}
           fail_on_unmatched_files: true
           files: |
             release/HeyKasa-Setup-*-x64.exe
             release/latest.yml
             release/*.blockmap
             release/release-manifest.json
+      - name: Publish the release once every asset is uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release edit "${{ steps.meta.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --draft=false
       - name: Verify public internal bundle
         shell: bash
         run: |
@@ -296,6 +331,8 @@ jobs:
       HEYKASA_DESKTOP_RELEASE_NOTES_URL: ${{ needs.prepare.outputs.release_notes_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.x
@@ -374,6 +411,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: heykasa-desktop-release-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.channel }}
@@ -395,7 +434,8 @@ jobs:
           name: ${{ steps.meta.outputs.name }}
           prerelease: ${{ needs.prepare.outputs.channel == 'beta' }}
           generate_release_notes: true
-          target_commitish: ${{ github.sha }}
+          draft: true
+          target_commitish: ${{ needs.prepare.outputs.source_sha }}
           fail_on_unmatched_files: true
           files: |
             release/HeyKasa-Setup-*-x64.exe
@@ -403,6 +443,11 @@ jobs:
             release/*.blockmap
             release/release-manifest.json
             release/heykasa-desktop-sbom.cdx.json
+      - name: Publish the release once every asset is uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release edit "${{ steps.meta.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --draft=false
       - name: Verify public GitHub release bundle
         shell: bash
         run: |
@@ -427,6 +472,6 @@ jobs:
           echo "- Version: ${{ needs.prepare.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Channel: ${{ needs.prepare.outputs.channel }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Source ref: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Source commit: ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Source commit: ${{ needs.prepare.outputs.source_sha }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Release: $base" >> "$GITHUB_STEP_SUMMARY"
           echo "- Installer: $installer" >> "$GITHUB_STEP_SUMMARY"
