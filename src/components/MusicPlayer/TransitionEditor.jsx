@@ -41,7 +41,7 @@ function SongRow({ track, color, label }) {
   const bpm = tempoOf(track);
   const key = keyOf(track);
   const length = formatDuration(track.duration);
-  return <div className="flex min-w-0 items-center gap-3 rounded-lg bg-[var(--navy-surface)] py-2 pl-3 pr-2" style={{ boxShadow: `inset 3px 0 0 ${color}` }}>
+  return <div className="flex min-w-0 items-center gap-3 rounded-xl bg-[var(--navy-surface)] py-2 pl-3 pr-2" style={{ boxShadow: `inset 3px 0 0 ${color}` }}>
     <img src={track.thumbnail || "/icon-192x192.png"} alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded object-cover"
       onError={(event) => { if (!event.currentTarget.src.endsWith("/icon-192x192.png")) event.currentTarget.src = "/icon-192x192.png"; }} />
     <div className="min-w-0 flex-1">
@@ -89,7 +89,7 @@ function CurvePreview({ style, seconds, from, to }) {
 function Choice({ name, checked, onChange, children }) {
   return <label className="block cursor-pointer">
     <input type="radio" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
-    <span className="flex h-full min-h-11 flex-col justify-center rounded-lg border border-[var(--hairline)] px-3 py-2 text-[var(--muted)] transition-colors hover:border-white/25 peer-checked:border-[var(--teal-mid)] peer-checked:bg-white/10 peer-checked:text-[var(--text)] peer-checked:shadow-[inset_0_0_0_1px_var(--teal-mid)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#178EA2]">
+    <span className="flex h-full min-h-11 flex-col justify-center rounded-lg border border-[var(--hairline)] px-3 py-2 text-[var(--muted)] transition-colors hover:border-white/25 peer-checked:border-[var(--teal-mid)] peer-checked:bg-white/10 peer-checked:text-[var(--text)] peer-checked:shadow-[inset_0_0_0_1px_var(--teal-mid)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--teal)]">
       {children}
     </span>
   </label>;
