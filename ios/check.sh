@@ -14,19 +14,6 @@ if [[ -s "$catalog" ]]; then
         HeyKasa/Core/{Models,Catalog}.swift Tests/CatalogChecks.swift -o build/CatalogChecks
     ./build/CatalogChecks "$catalog"
 fi
-xcodebuild -project HeyKasa.xcodeproj -scheme HeyKasa -configuration Debug \
-    -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-    -derivedDataPath "$PWD/build/DerivedData" CODE_SIGNING_ALLOWED=NO build
-app="$PWD/build/DerivedData/Build/Products/Debug-iphonesimulator/HeyKasa.app"
-if [[ -s "$catalog" ]]; then cmp "$catalog" "$app/Catalog/Catalog.sqlite"; fi
-cmp HeyKasa/Resources/YouTubePlayer.html "$app/YouTubePlayer.html"
-for file in ShipporiMinchoB1-Bold.ttf ZenKakuGothicNew-{Regular,Medium,Bold}.ttf Assets.car PrivacyInfo.xcprivacy; do
-    test -s "$app/$file"
-done
-for n in 0 1 2; do
-    test ! -e "$app/Sound$n.m4a"
-    test ! -d "HeyKasa/Resources/Assets.xcassets/Cover$n.imageset"
-done
 
 # Use an isolated simulator so an existing installation and library are untouched.
 read -r runtime device < <(xcrun simctl list devices available -j | python3 -c '
@@ -50,6 +37,22 @@ cleanup() {
 }
 trap cleanup EXIT
 xcrun simctl boot "$udid"
+
+# Let the simulator migrate its data while Xcode builds the app.
+xcodebuild -project HeyKasa.xcodeproj -scheme HeyKasa -configuration Debug \
+    -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+    -derivedDataPath "$PWD/build/DerivedData" CODE_SIGNING_ALLOWED=NO build
+app="$PWD/build/DerivedData/Build/Products/Debug-iphonesimulator/HeyKasa.app"
+if [[ -s "$catalog" ]]; then cmp "$catalog" "$app/Catalog/Catalog.sqlite"; fi
+cmp HeyKasa/Resources/YouTubePlayer.html "$app/YouTubePlayer.html"
+for file in ShipporiMinchoB1-Bold.ttf ZenKakuGothicNew-{Regular,Medium,Bold}.ttf Assets.car PrivacyInfo.xcprivacy; do
+    test -s "$app/$file"
+done
+for n in 0 1 2; do
+    test ! -e "$app/Sound$n.m4a"
+    test ! -d "HeyKasa/Resources/Assets.xcassets/Cover$n.imageset"
+done
+
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$app"
 bundle=app.heykasa.ios
