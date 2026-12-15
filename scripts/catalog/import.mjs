@@ -478,3 +478,8 @@ ${popularityError ? `\nPopularity stopped early: ${popularityError}\n` : ""}
 
 ${report.top.map((line, index) => `${index + 1}. ${line}`).join("\n")}
 `);
+// A dry run is the check of a new dump: it fails when popularity stopped or nothing was built.
+if (!process.env.MONGODB_URL && (popularityError || !lists.length || !songs.length)) {
+  log("dry run failed: popularity incomplete or no songs/lists built");
+  process.exitCode = 1;
+}
