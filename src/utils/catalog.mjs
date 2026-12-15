@@ -7,7 +7,7 @@ import { diversifyRadioTracks } from "@/utils/radioSeed.mjs";
 import { mixFriendlyOrder } from "@/utils/transitions.mjs";
 import { cleanTitle } from "@/utils/text";
 import {
-  artistSearchPipeline, catalogTrack, escapeRegex, isMbid, songSearchPipeline, videoThumbnail,
+  artistSearchPipeline, catalogTrack, escapeRegex, isMbid, mapLimited, songSearchPipeline, videoThumbnail,
 } from "@/utils/catalogShape.mjs";
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -79,7 +79,8 @@ export async function searchLists(query) {
 // shortcut: oEmbed titles for library songs not imported yet, remove when the import covers them
 /** Title and uploader from YouTube oEmbed, read at display time and never stored. Unavailable videos are left out. */
 export async function oembedTracks(ids) {
-  const tracks = await Promise.all((ids || []).filter((id) => VIDEO_ID.test(id)).map(async (id) => {
+  // At most 6 lookups at a time: a 50-song library must not open 50 connections at once.
+  const tracks = await mapLimited((ids || []).filter((id) => VIDEO_ID.test(id)), 6, async (id) => {
     try {
       const watchUrl = `https://www.youtube.com/watch?v=${id}`;
       const response = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watchUrl)}`, {
@@ -96,7 +97,7 @@ export async function oembedTracks(ids) {
     } catch {
       return null;
     }
-  }));
+  });
   return tracks.filter(Boolean);
 }
 

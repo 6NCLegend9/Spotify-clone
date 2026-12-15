@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasYouTubeApiKey, youtubeFetch, parseIsoDuration } from "@/utils/youtubeApi";
 import { cleanTitle } from "@/utils/text";
-import { getClientKey, isRateLimited } from "@/utils/rateLimit";
+import { getClientKey, isRateLimited, rateLimitUserId } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { catalogEnabled, getSongs, oembedTracks } from "@/utils/catalog.mjs";
 import CatalogMiss from "@/models/CatalogMiss";
@@ -19,7 +19,8 @@ function upstreamCode(status) {
 
 export async function GET(request) {
   try {
-    const rateLimit = await isRateLimited(getClientKey(request), { windowMs: 60_000, max: 40 });
+    const userId = await rateLimitUserId(request);
+    const rateLimit = await isRateLimited(getClientKey(request, "", userId), { windowMs: 60_000, max: 40 });
     if (rateLimit.limited) {
       return apiError("RATE_LIMITED", {
         retryAfter: rateLimit.retryAfter,
@@ -45,10 +46,13 @@ export async function GET(request) {
     }
 
     let tracks;
+    let partial = false;
     if (catalogEnabled()) {
       tracks = await getSongs(ids);
       const found = new Set(tracks.map((track) => track.id));
-      const missing = await oembedTracks(ids.filter((id) => !found.has(id)));
+      // Guests get catalog songs only: oEmbed lookups and the import queue are for signed-in libraries.
+      partial = !userId && tracks.length < ids.length;
+      const missing = userId ? await oembedTracks(ids.filter((id) => !found.has(id))) : [];
       tracks.push(...missing);
       // Queue them for the nightly import (video IDs only). Showing the library never fails because of it.
       if (missing.length) {
@@ -98,7 +102,8 @@ export async function GET(request) {
       { tracks },
       {
         headers: {
-          "Cache-Control": tracks.every((track) => track.duration > 0)
+          // A guest's answer without the oEmbed songs must not be cached for signed-in callers.
+          "Cache-Control": !partial && tracks.every((track) => track.duration > 0)
             ? "public, s-maxage=3600, stale-while-revalidate=86400"
             : "private, no-store",
         },
