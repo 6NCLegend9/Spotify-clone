@@ -11,6 +11,7 @@ import {
 import { getAuthenticatedAccount } from "@/utils/userAccount";
 import { migrateLegacySettings } from "@/utils/settingsMigration.mjs";
 import { validatedSettings } from "@/utils/userSettingsValidation.mjs";
+import { deleteWeekPulseMarkers } from "@/utils/weekPulseStore.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -34,7 +35,7 @@ export async function GET(request) {
 export async function PUT(request) {
   if (!isTrustedRequestOrigin(request)) return apiError("FORBIDDEN");
   try {
-    const { userData: accountData, email } = await getAuthenticatedAccount(request);
+    const { user, userData: accountData, email } = await getAuthenticatedAccount(request);
     const rateLimit = await isRateLimited(`settings:${email}`, {
       windowMs: 15 * 60_000,
       max: 60,
@@ -57,6 +58,7 @@ export async function PUT(request) {
     if (!userData) {
       return apiError("NOT_FOUND", { message: "User profile not found." });
     }
+    if (settings.listeningInsights === false) await deleteWeekPulseMarkers(String(user._id));
     return NextResponse.json({ success: true, settings: migrateLegacySettings(userData.settings || {}) });
   } catch (error) {
     return handleApiError(error, "Update settings");

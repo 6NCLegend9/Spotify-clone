@@ -131,7 +131,8 @@ test("Week on Kasa counts every concurrent play and a new song can overtake an o
     return output.exports;
   };
   const shared = { "@/utils/dbconnect": { default: async () => {} }, "@/models/WeekPulse": { default: Weeks, WeekPulseListener: Listeners }, "@/utils/weekPulse.mjs": weekPulse };
-  const { incrementWeekPulse } = loadReal("../src/utils/weekPulseStore.mjs", {
+  process.env.NEXTAUTH_SECRET ||= "fixture-week-pulse-secret-0123456789"; // markers are keyed; no secret, no count
+  const { incrementWeekPulse, deleteWeekPulseMarkers } = loadReal("../src/utils/weekPulseStore.mjs", {
     ...shared, "@/utils/youtubeVideoId.mjs": videoIds, "@/utils/catalog.mjs": { catalogEnabled: () => false, getSongs: async () => [] },
   });
   const { GET } = loadReal("../src/app/api/week-on-kasa/route.js", {
@@ -155,6 +156,13 @@ test("Week on Kasa counts every concurrent play and a new song can overtake an o
   assert.equal(body.weekKey, weekKey);
   assert.deepEqual(body.tracks.slice(0, 2), [{ id: "newSong0001" }, { id: "old00000000" }]);
   assert.equal(body.tracks.length, 12);
+  // Deleting one account's markers (account deletion, insights off) lets it count again; others stay.
+  const markersBefore = await Listeners.countDocuments({ weekKey });
+  await deleteWeekPulseMarkers(accounts[0]);
+  assert.equal(await Listeners.countDocuments({ weekKey }), markersBefore - 1);
+  await incrementWeekPulse("newSong0001", accounts[0]);
+  assert.equal((await Weeks.findOne({ weekKey, id: "newSong0001" }).lean()).plays, 31);
+  assert.ok((await Listeners.collection.indexes()).some((index) => JSON.stringify(index.key) === JSON.stringify({ listener: 1, weekKey: 1 })));
   const indexes = await Weeks.collection.indexes();
   assert.ok(indexes.some((index) => index.unique && JSON.stringify(index.key) === JSON.stringify({ weekKey: 1, id: 1 })));
   assert.ok(indexes.some((index) => index.expireAfterSeconds === 0 && index.key.expiresAt === 1));

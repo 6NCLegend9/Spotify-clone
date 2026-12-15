@@ -251,7 +251,7 @@ test("Week on Kasa: one $inc upsert per account and song each week (catalog song
     } } },
     "@/utils/catalog.mjs": { catalogEnabled: () => catalogOn, getSongs: async (ids) => ids.filter((id) => catalogIds.has(id)).map((id) => ({ id })) },
     "@/utils/weekPulse.mjs": weekPulse, "@/utils/youtubeVideoId.mjs": videoIds,
-  });
+  }, { NEXTAUTH_SECRET: "fixture-week-pulse-secret-0123456789" });
   await store.incrementWeekPulse("dQw4w9WgXcQ", USER_ID);
   assert.equal(calls.length, 2);
   const [[filter, update, options], [, , retryOptions]] = calls;
@@ -282,4 +282,89 @@ test("Week on Kasa: one $inc upsert per account and song each week (catalog song
   await store.incrementWeekPulse("yyyyyyyyyyy", USER_ID);
   assert.equal(calls.length, 5, "YouTube mode keeps only the once-per-account rule");
   assert.deepEqual(weekPulse.publicPulseTracks([{ id: "dQw4w9WgXcQ", plays: 2 }, { id: "aaaaaaaaaaa", plays: 9 }]), [{ id: "aaaaaaaaaaa" }, { id: "dQw4w9WgXcQ" }]);
+});
+
+// Week on Kasa markers: keyed with the server secret (not linkable by hashing known account ids),
+// skipped without a secret, and deletable for the current and previous week.
+async function weekPulseStoreWith(env, listeners) {
+  return loadServer("../src/utils/weekPulseStore.mjs", {
+    "node:crypto": crypto,
+    "@/utils/dbconnect": esm(async () => {}),
+    "@/models/WeekPulse": { __esModule: true, WeekPulseListener: listeners, default: { updateOne: async () => {} } },
+    "@/utils/catalog.mjs": { catalogEnabled: () => false, getSongs: async () => [] },
+    "@/utils/weekPulse.mjs": await import("../src/utils/weekPulse.mjs"),
+    "@/utils/youtubeVideoId.mjs": await import("../src/utils/youtubeVideoId.mjs"),
+  }, env);
+}
+
+test("Week on Kasa markers are an HMAC keyed by NEXTAUTH_SECRET (JWT_SECRET fallback), never a plain hash", async () => {
+  const { utcWeekKey } = await import("../src/utils/weekPulse.mjs");
+  const created = [];
+  const listeners = { create: async (doc) => { created.push(doc); } };
+  const weekKey = utcWeekKey();
+  const hmac = (secret) => crypto.createHmac("sha256", secret).update(`heykasa:week-pulse:v2:${weekKey}:${USER_ID}`).digest("hex");
+  const plain = crypto.createHash("sha256").update(`heykasa:week-pulse:v1:${weekKey}:${USER_ID}`).digest("hex");
+  await (await weekPulseStoreWith({ NEXTAUTH_SECRET: "nextauth-secret-0123456789abcdef", JWT_SECRET: "jwt-secret-0123456789abcdef" }, listeners))
+    .incrementWeekPulse("dQw4w9WgXcQ", USER_ID);
+  await (await weekPulseStoreWith({ JWT_SECRET: "jwt-secret-0123456789abcdef" }, listeners)).incrementWeekPulse("dQw4w9WgXcQ", USER_ID);
+  assert.deepEqual(created.map((doc) => doc.listener), [hmac("nextauth-secret-0123456789abcdef"), hmac("jwt-secret-0123456789abcdef")]);
+  assert.ok(created.every((doc) => doc.listener !== plain), "a plain sha256 of week + account id is linkable");
+});
+
+test("Week on Kasa without NEXTAUTH_SECRET or JWT_SECRET stores no marker, counts nothing and warns once", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  let created = 0;
+  const store = await weekPulseStoreWith({}, { create: async () => { created += 1; } });
+  await store.incrementWeekPulse("dQw4w9WgXcQ", USER_ID);
+  await store.incrementWeekPulse("aaaaaaaaaaa", USER_ID);
+  assert.equal(created, 0);
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test("Week on Kasa markers of an account are deleted for this and last UTC week, inside the caller's session", async () => {
+  const { utcWeekKey } = await import("../src/utils/weekPulse.mjs");
+  const secret = "nextauth-secret-0123456789abcdef";
+  const deletes = [];
+  const store = await weekPulseStoreWith({ NEXTAUTH_SECRET: secret }, { deleteMany: async (...args) => { deletes.push(args); } });
+  const now = new Date("2026-12-15T10:00:00Z"); // 2026-W51
+  const session = { id: "txn" };
+  await store.deleteWeekPulseMarkers(USER_ID, { session, now });
+  const [[filter, options]] = deletes;
+  assert.equal(options.session, session);
+  const pairs = filter.$or.map(({ weekKey, listener }) => `${weekKey}|${listener}`);
+  for (const weekKey of [utcWeekKey(now), "2026-W50"]) {
+    assert.ok(pairs.includes(`${weekKey}|${store.weekPulseListener(weekKey, USER_ID)}`), `${weekKey} HMAC marker`);
+    const legacy = crypto.createHash("sha256").update(`heykasa:week-pulse:v1:${weekKey}:${USER_ID}`).digest("hex");
+    assert.ok(pairs.includes(`${weekKey}|${legacy}`), `${weekKey} pre-HMAC marker`);
+  }
+  assert.equal(pairs.length, 4);
+  assert.notEqual(store.weekPulseListener("2026-W51", USER_ID), store.weekPulseListener("2026-W51", "fedcba9876543210fedcba98"));
+});
+
+test("turning listening insights off deletes the account's Week on Kasa markers; other settings do not", async () => {
+  const deleted = [];
+  const route = loadServer("../src/app/api/settings/route.js", {
+    "@/utils/trustedOrigin": { isTrustedRequestOrigin: () => true },
+    "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
+    "@/models/UserData": esm({ findByIdAndUpdate: () => ({ select: () => ({ lean: async () => ({ settings: {} }) }) }) }),
+    "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
+    "@/utils/apiResponse": { ApiRouteError: Error, apiError: (code) => Response.json({ code }, { status: 400 }), handleApiError: (error) => { throw error; }, readRequestJson: (request) => request.json() },
+    "@/utils/userAccount": { getAuthenticatedAccount: async () => ({ user: { _id: USER_ID }, userData: { _id: "ud" }, email: "a@b.test" }) },
+    "@/utils/settingsMigration.mjs": await import("../src/utils/settingsMigration.mjs"),
+    "@/utils/userSettingsValidation.mjs": await import("../src/utils/userSettingsValidation.mjs"),
+    "@/utils/weekPulseStore.mjs": { deleteWeekPulseMarkers: async (userId) => { deleted.push(userId); } },
+  });
+  const put = (settings) => route.PUT(new Request("https://heykasa.test/api/settings", { method: "PUT", body: JSON.stringify({ settings }) }));
+  assert.equal((await put({ listeningInsights: true })).status, 200);
+  assert.equal((await put({ dataSaver: true })).status, 200);
+  assert.deepEqual(deleted, []);
+  assert.equal((await put({ listeningInsights: false })).status, 200);
+  assert.deepEqual(deleted, [USER_ID]);
+});
+
+test("account deletion removes Week on Kasa markers and declined playlist invites inside its transaction", () => {
+  const route = readSource(new URL("../src/app/api/deleteAccount/route.js", import.meta.url), "utf8");
+  const transaction = route.slice(route.indexOf("User.db.transaction("), route.indexOf("await User.deleteOne("));
+  assert.match(transaction, /await deleteWeekPulseMarkers\(String\(user\._id\), \{ session \}\);/);
+  assert.match(transaction, /Playlist\.collection\.updateMany\(\{ "declinedInvites\.user": current\._id \}, \{ \$pull: \{ declinedInvites: \{ user: current\._id \} \} \}, \{ session \}\)/);
 });
