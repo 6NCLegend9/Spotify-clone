@@ -16,21 +16,24 @@ async function availableInstaller() {
     const verified = await verifiedRelease("stable");
     if (verified?.bundle?.installerUrl) return { installer: verified.bundle.installerUrl };
   } catch (error) {
-    failed = true;
     console.error(JSON.stringify({
       level: "error",
       msg: "desktop_download_release_lookup_failed",
       error: error instanceof Error ? error.message : String(error),
     }));
+    // Signed releases are configured: a failed or tampered stable lookup must not quietly
+    // hand out the unsigned preview instead. Without the key no stable release can verify.
+    if (process.env.HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET) return { failed: true };
+    failed = true;
   }
   // No signed stable release yet: serve the newest verified unsigned build.
   try {
     const preview = await fetchLatestDesktopPreview(verifiedRelease);
     if (preview?.installerUrl) return { installer: preview.installerUrl };
   } catch (error) {
-    failed = true;
     console.error(JSON.stringify({ level: "error", msg: "desktop_preview_lookup_failed",
       error: error instanceof Error ? error.message : String(error) }));
+    failed = true;
   }
   return { failed };
 }
