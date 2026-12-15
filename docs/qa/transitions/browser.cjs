@@ -17,6 +17,7 @@ const stubs = {
   "react-hot-toast": "const toast = (message) => window.qaToasts.push(String(message)); toast.error = (message) => window.qaToasts.push('error: ' + message); exports.__esModule = true; exports.default = toast; exports.toast = toast;",
   "@/services/http": `exports.requestJson = async (url, options = {}) => {
   window.qaRequests.push({ url, method: options.method || "GET", body: options.body });
+  if (window.qaHold) await window.qaHold;
   if (window.qaFail) throw Object.assign(new Error("QA refusal"), { status: 503, code: "SERVICE_UNAVAILABLE" });
   return url === "/api/userPlaylists" ? { success: true, data: { playlist: { _id: options.body?.playlistId, mix: options.body?.value } } } : { success: true, data: [] };
 };`,
@@ -138,6 +139,21 @@ createRoot(document.getElementById("root")).render(React.createElement("div", { 
     await chip.filter({ hasText: "Mix: Fade · 1 bar" }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.qaStore.getState().player.playbackContext.mix), { style: "fade", bars: 1 }, "A refused change puts the playing context back");
     results.push("playlist Mix chip: set, PATCH, playbackContext.mix, refused change rolls back");
+
+    // A change made while a save runs is kept and saved next: the checked radio follows the keyboard.
+    await page.evaluate(() => { window.qaFail = false; window.qaHold = new Promise((resolve) => { window.qaRelease = resolve; }); });
+    const patchCount = (await requests("PATCH")).length;
+    await pick(dialog, /^Rise/);
+    await page.waitForFunction(() => document.querySelector('[role="dialog"] fieldset[aria-busy="true"]'));
+    await dialog.getByRole("radio", { name: /^Rise/ }).focus();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await dialog.getByRole("radio", { name: /^Blend/ }).evaluate((node) => node.checked && node === document.activeElement), true, "The focused radio is the checked one while saving");
+    await page.evaluate(() => { window.qaHold = null; window.qaRelease(); });
+    await saved();
+    await chip.filter({ hasText: "Mix: Blend · 1 bar" }).waitFor();
+    assert.deepEqual((await requests("PATCH")).slice(patchCount).map((request) => request.body.value), [{ style: "rise", bars: 1 }, { style: "blend", bars: 1 }], "The queued change saves after the running one");
+    assert.deepEqual(await page.evaluate(() => window.qaStore.getState().player.playbackContext.mix), { style: "blend", bars: 1 });
+    results.push("playlist Mix: a change made while saving is queued and saved next");
     assert.deepEqual(errors, [], "No uncaught errors or console errors");
     fs.writeFileSync(path.join(output, "results.json"), JSON.stringify({ passed: true, scope: "Real transition editor, playlist Mix, their services and slices; HTTP answered by this script; no app CSS", results }, null, 2));
     console.log(results.map((line) => `PASS ${line}`).join("\n"));

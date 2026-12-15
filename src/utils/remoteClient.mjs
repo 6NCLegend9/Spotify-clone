@@ -19,13 +19,21 @@ export function selfDeviceId() {
 
 // Kept across reloads of this tab; a duplicated tab (same sessionStorage) gets a new id once another tab answers for it.
 let claim = null;
+let claimChannel = null;
 function claimDeviceId() {
   if (claim) return claim;
   if (typeof BroadcastChannel !== "function") return (claim = Promise.resolve());
-  const channel = new BroadcastChannel("heykasa-remote");
+  const channel = claimChannel = new BroadcastChannel("heykasa-remote");
   answerDeviceIdQuestions(channel, selfDeviceId);
   return (claim = askDeviceIdTaken(channel, selfDeviceId()).then((taken) => { if (taken) newDeviceId(); }));
 }
+// A page frozen in the back/forward cache could not answer: a tab duplicated meanwhile may now hold this id, so ask again.
+if (typeof window !== "undefined") window.addEventListener?.("pageshow", (event) => {
+  if (!event.persisted || !claim) return;
+  claimChannel?.close?.(); // the old channel would answer this page's own question
+  claim = null;
+  void claimDeviceId();
+});
 
 let snapshot = [];
 // React needs the same array until something changes, so the list is rebuilt only here.

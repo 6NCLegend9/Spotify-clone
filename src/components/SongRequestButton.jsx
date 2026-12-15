@@ -21,7 +21,7 @@ export default function SongRequestButton({ query, empty = false }) {
   const sent = state === "sent";
 
   const send = async () => {
-    if (state === "sending") return;
+    if (state !== "idle") return; // "Requested" stays focusable but does nothing
     setState("sending");
     setError("");
     try {
@@ -41,9 +41,11 @@ export default function SongRequestButton({ query, empty = false }) {
   const logIn = !signedIn && (
     <p>Missing a song? <Link href={loginPath(window.location.href, window.location.origin)} className="underline">Log in</Link> to request it.</p>
   );
-  const button = signedIn && !sent && (
-    <button type="button" className={empty ? "btn-primary" : "btn-ghost min-h-12 px-5"} disabled={state === "sending"} onClick={send}>
-      {state === "sending" ? "Requesting…" : "Request this song"}
+  // The button never disables (that drops focus): while sending and after, as "Requested", it does nothing; the status line says it once.
+  const label = state === "sending" ? "Requesting…" : sent ? "Requested" : "Request this song";
+  const button = signedIn && (
+    <button type="button" className="btn-ghost min-h-12 px-5" aria-disabled={state !== "idle" || undefined} onClick={send}>
+      {label}
     </button>
   );
   const failed = error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>;
@@ -54,8 +56,9 @@ export default function SongRequestButton({ query, empty = false }) {
         <EmptyState
           title={`We don’t have “${query}” yet`}
           message={sent ? SENT : signedIn ? "Check the spelling, or ask us to add it." : "Check the spelling, or log in to ask us to add it."}
-          actionLabel={signedIn ? (state === "sending" ? "Requesting…" : "Request this song") : "Log in to request it"}
-          onAction={signedIn && !sent ? send : undefined}
+          actionLabel={signedIn ? label : "Log in to request it"}
+          onAction={signedIn ? send : undefined}
+          actionDisabled={state !== "idle"}
           href={signedIn ? undefined : loginPath(window.location.href, window.location.origin)}
           secondaryHref="/search"
           secondaryLabel="Browse music"
@@ -68,7 +71,7 @@ export default function SongRequestButton({ query, empty = false }) {
 
   return (
     <div className="mt-6 text-sm text-[var(--muted)]">
-      {logIn || (!sent && <div className="flex flex-wrap items-center gap-3"><p>Can’t find the song you want?</p>{button}</div>)}
+      {logIn || <div className="flex flex-wrap items-center gap-3"><p>Can’t find the song you want?</p>{button}</div>}
       {signedIn && <p role="status">{sent ? SENT : ""}</p>}
       {failed}
     </div>

@@ -50,6 +50,27 @@ const root = path.resolve(__dirname, '..');
     await page.keyboard.press('ArrowRight');
     const keyed = await page.evaluate(() => window.seeks.slice(1));
     assert.deepEqual(keyed, [seeks[0] + 1, seeks[0] + 2], 'each arrow press seeks once, at once');
+
+    // A right-click's menu can swallow pointerup: the slider must not stay in drag mode, or keys stop seeking.
+    await page.mouse.move(box.x + box.width * 0.5, y);
+    await page.mouse.down({ button: 'right' });
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.deepEqual(await page.evaluate(() => window.seeks.slice(3)), [seeks[0] + 3], 'keys still seek after a right-button press');
+    await page.mouse.up({ button: 'right' });
+    assert.equal((await page.evaluate(() => window.seeks)).length, 4, 'releasing the right button does not seek');
+
+    // Losing pointer capture mid-drag (the browser took the pointer) ends the drag without seeking.
+    await page.mouse.move(box.x + box.width * 0.2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.3, y);
+    await slider.evaluate((node) => node.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 1 })));
+    await page.mouse.up();
+    assert.equal((await page.evaluate(() => window.seeks)).length, 4, 'no seek after capture was lost');
+    await slider.focus();
+    await page.keyboard.press('ArrowLeft');
+    assert.equal((await page.evaluate(() => window.seeks)).length, 5, 'keys seek again after a lost capture');
+    assert.equal(await slider.getAttribute('aria-valuetext').then((text) => text.split(' of ')[0]), await page.evaluate(() => { const v = window.seeks.at(-1); return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`; }), 'the shown time is the seeked time, not a stale drag');
     console.log('player timeline: ok');
   } finally {
     await browser.close();

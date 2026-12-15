@@ -12,6 +12,7 @@ function bus() {
     constructor() { this.listeners = new Set(); channels.add(this); }
     addEventListener(_type, fn) { this.listeners.add(fn); }
     removeEventListener(_type, fn) { this.listeners.delete(fn); }
+    close() { channels.delete(this); }
     postMessage(data) { for (const other of channels) if (other !== this) queueMicrotask(() => other.listeners.forEach((fn) => fn({ data }))); }
   };
 }
@@ -91,4 +92,67 @@ test("Your files: one database per account, guests keep the old one, sign-out st
   assert.equal(store.getLocalPlayerState().currentId, null);
   assert.deepEqual(store.getLocalPlayerState().files, [], "the old account's list is dropped");
   delete globalThis.window;
+});
+
+test("offline Retry asks a route the service worker never caches, so a failed retry says Still offline", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { offlineStrategy } = await import("../src/utils/offlineLibrary.mjs");
+  const source = readFileSync(new URL("../src/components/Homepage/OnlineStatus.jsx", import.meta.url), "utf8");
+  const route = source.match(/await fetch\("([^"]+)", \{ cache: "no-store" \}\)/)?.[1];
+  assert.ok(route?.startsWith("/api/"), "Retry fetches an /api route (network-only in sw.js)");
+  assert.equal(offlineStrategy({ url: route }), null, `${route} is not cached for offline`);
+  assert.ok(readFileSync(new URL(`../src/app${route}/route.js`, import.meta.url), "utf8").includes("export async function GET"), `${route} answers GET`);
+});
+
+test("deleting an account deletes its Your files database, never the guest one", async () => {
+  const { deleteLocalFilesDb } = await import("../src/utils/localFiles.mjs");
+  const saved = globalThis.indexedDB;
+  const deleted = [];
+  globalThis.indexedDB = { deleteDatabase: (name) => { deleted.push(name); const request = {}; queueMicrotask(() => request.onblocked()); return request; } };
+  await deleteLocalFilesDb("account:abc123");
+  await deleteLocalFilesDb(null);
+  await deleteLocalFilesDb("guest");
+  assert.deepEqual(deleted, ["heykasa-your-files:abc123"]);
+  delete globalThis.indexedDB;
+  await deleteLocalFilesDb("account:abc123"); // no IndexedDB: resolves, no throw
+  globalThis.indexedDB = saved;
+  const { readFileSync } = await import("node:fs");
+  const form = readFileSync(new URL("../src/components/DeleteAccountForm.jsx", import.meta.url), "utf8");
+  assert.match(form, /async function clearLocalAccountData\(\) \{[\s\S]*?await deleteLocalFilesDb\(getActiveAccountOwner\(\)\);[\s\S]*?persistor\.pause\(\)/, "the success path deletes it before the owner is cleared");
+  assert.ok(form.indexOf("await clearLocalAccountData()") > form.indexOf('data?.success !== true'), "only after the server confirms");
+});
+
+test("a page restored from the back/forward cache asks for its device id again", async () => {
+  const src = new URL("../src/", import.meta.url).href;
+  register(`data:text/javascript,${encodeURIComponent(`
+    export const resolve = (specifier, context, next) => specifier === "./supabaseClient"
+      ? next(${JSON.stringify(src)} + "utils/supabaseClient.js", context) : next(specifier, context);
+  `)}`);
+  const Channel = bus();
+  const listeners = {};
+  const store = new Map();
+  globalThis.window = { addEventListener: (type, fn) => { listeners[type] = fn; } };
+  globalThis.sessionStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) };
+  globalThis.BroadcastChannel = Channel;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://qa.invalid";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "qa-public-key";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false });
+  const remote = await import(`../src/utils/remoteClient.mjs?bfcache`);
+  await remote.connectRemote(() => {});
+  const id = remote.selfDeviceId();
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+  listeners.pageshow({ persisted: true });
+  await settle();
+  assert.equal(remote.selfDeviceId(), id, "restored with no other tab: its old channel is closed, so it keeps its id");
+  // While this page sat in the cache, a duplicated tab took the same id (nobody answered it).
+  answerDeviceIdQuestions(new Channel(), () => id);
+  listeners.pageshow({ persisted: false });
+  await settle();
+  assert.equal(remote.selfDeviceId(), id, "an ordinary pageshow changes nothing");
+  listeners.pageshow({ persisted: true });
+  await settle();
+  assert.notEqual(remote.selfDeviceId(), id, "restored page takes a new id");
+  for (const name of ["window", "sessionStorage", "BroadcastChannel"]) delete globalThis[name];
+  globalThis.fetch = realFetch;
 });

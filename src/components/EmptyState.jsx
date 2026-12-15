@@ -9,6 +9,7 @@ export default function EmptyState({
   message,
   actionLabel,
   onAction,
+  actionDisabled = false,
   href,
   secondaryHref,
   secondaryLabel = "Back to Home",
@@ -22,7 +23,7 @@ export default function EmptyState({
       {(onAction || href || secondaryHref) ? (
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {onAction ? (
-            <button type="button" onClick={onAction} className="btn-primary">
+            <button type="button" onClick={onAction} aria-disabled={actionDisabled || undefined} className="btn-primary">
               {actionLabel || "Try again"}
             </button>
           ) : null}

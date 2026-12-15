@@ -28,9 +28,15 @@ export default function PlayerTimeline({ position, duration, disabled, onSeek }:
       <span className={styles.time}>{formatPlayerTime(dragValue ?? position)}</span>
       <input aria-label="Song progress" aria-valuetext={`${formatPlayerTime(current)} of ${formatDuration(maximum)}`}
         type="range" min={0} max={maximum} step={1} value={current} disabled={disabled || maximum === 0}
-        onPointerDown={(event) => { dragging.current = true; event.currentTarget.setPointerCapture?.(event.pointerId); }}
+        onPointerDown={(event) => {
+          // A right-click's menu can swallow pointerup, which would leave keys stuck in drag mode.
+          if (event.button !== 0) return;
+          dragging.current = true;
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+        }}
         onPointerUp={(event) => endDrag(event, true)}
         onPointerCancel={(event) => endDrag(event, false)}
+        onLostPointerCapture={(event) => endDrag(event, false)}
         onChange={(event) => {
           const value = Number(event.target.value);
           if (dragging.current) setDragValue(value);

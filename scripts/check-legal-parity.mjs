@@ -46,7 +46,7 @@ test("web matches the phones' Song | Video switch, mini player and tab bar", () 
   assert.match(media, /role="radiogroup" aria-label="Show"/);
   assert.match(media, /role="radio" data-mode=\{name\}\s+aria-checked=\{video === value\} tabIndex=\{video === value \? 0 : -1\} onClick=\{\(\) => persistVideoMode\(value\)\}/, "roving tabindex, same persisted state");
   assert.match(media, /\["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"\]/);
-  assert.match(read("src/components/MusicPlayer/mediaPresentation.module.css"), /\.modeSwitch button \{ width: 81px; height: 38px;/);
+  assert.match(read("src/components/MusicPlayer/mediaPresentation.module.css"), /\.modeSwitch button \{ width: 81px; height: 44px; padding: 3px 0; background-clip: content-box;/, "44px tap target, 38px lit pill");
   const dock = read("src/components/MusicPlayer/PlayerDock.tsx");
   assert.match(dock, /<div className=\{styles\.mobile\}>\s*<div className=\{styles\.mobileFavourite\}>\{props\.favourite\}<\/div>/, "heart first in the phone row");
   assert.match(dock, /dy < -28[\s\S]*Math\.abs\(dx\) > 58/, "swipe thresholds from NowPlaying.kt");

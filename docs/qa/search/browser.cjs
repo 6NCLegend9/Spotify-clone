@@ -306,6 +306,9 @@ const results = [];
     await catalogResult.getByRole("status").filter({ hasText: requestSent }).waitFor();
     assert.deepEqual(writes.filter(write => write.endpoint === "song-request"), [{ endpoint: "song-request", method: "POST", payload: { query: "Catalog Choir" } }], "One request carries the searched text");
     assert.equal(await catalogResult.getByRole("button", { name: "Request this song", exact: true }).count(), 0, "The button turns into the confirmation");
+    const requested = catalogResult.getByRole("button", { name: "Requested", exact: true });
+    assert.equal(await requested.getAttribute("aria-disabled"), "true", "Requested stays as a button that does nothing");
+    assert.equal(await requested.evaluate(node => node === document.activeElement), true, "Focus stays on the button after the request");
     if (device === "desktop") { // phones hide card play buttons (globals.css): the card opens the list instead
       await catalogResult.getByRole("button", { name: "Play playlist Choral", exact: true }).click();
       await page.getByText("This playlist has no songs that can play right now.", { exact: true }).waitFor();
@@ -340,6 +343,7 @@ const results = [];
     await missing.getByRole("button", { name: "Request this song", exact: true }).click();
     await missing.getByRole("status").filter({ hasText: requestSent }).waitFor();
     assert.equal(await missing.getByRole("button", { name: "Request this song", exact: true }).count(), 0, "The empty state confirms the request");
+    assert.equal(await missing.getByRole("button", { name: "Requested", exact: true }).evaluate(node => node === document.activeElement && node.getAttribute("aria-disabled") === "true"), true, "The empty state keeps focus on a Requested button");
     assert.deepEqual(writes.filter(write => write.endpoint === "song-request").map(write => write.payload.query), ["Catalog Choir", "Catalog missing song"]);
     await page.goto(origin + "/search/Catalog%20request%20limit", { waitUntil: "domcontentloaded" });
     const limited = page.getByRole("region", { name: "Search results for Catalog request limit", exact: true });

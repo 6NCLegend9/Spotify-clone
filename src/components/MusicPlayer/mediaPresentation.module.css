@@ -8,8 +8,9 @@
 .modeButton:hover { background: var(--navy-panel); color: var(--accent); }
 .modeButton:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 /* Song | Video, as on the phones (NowPlaying.swift modeButton): a dark capsule, the chosen side lit. */
-.modeSwitch { display: inline-flex; flex-shrink: 0; padding: 3px; border-radius: 999px; background: rgb(0 0 0 / 40%); }
-.modeSwitch button { width: 81px; height: 38px; border-radius: 999px; color: var(--muted); font-size: 15px; font-weight: 700; }
+/* Each side is a 44px tap target; its lit pill stays 38px (background clipped to the content box), so the capsule looks the same. */
+.modeSwitch { display: inline-flex; flex-shrink: 0; padding: 0 3px; border-radius: 999px; background: rgb(0 0 0 / 40%); }
+.modeSwitch button { width: 81px; height: 44px; padding: 3px 0; background-clip: content-box; border-radius: 999px; color: var(--muted); font-size: 15px; font-weight: 700; }
 .modeSwitch button[aria-checked="true"] { background: rgb(255 255 255 / 16%); color: var(--paper, var(--text)); }
 .modeSwitch button:hover { color: var(--paper, var(--text)); }
 .modeSwitch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
