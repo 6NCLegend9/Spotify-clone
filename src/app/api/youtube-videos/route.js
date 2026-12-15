@@ -46,15 +46,17 @@ export async function GET(request) {
     }
 
     let tracks;
-    let partial = false;
+    let pendingIds = [];
     if (catalogEnabled()) {
       tracks = await getSongs(ids);
       const found = new Set(tracks.map((track) => track.id));
       const missingIds = ids.filter((id) => !found.has(id));
-      // Guests (shared songs, public playlists, Week on Kasa) get oEmbed through a small per-address bucket.
-      const useOembed = missingIds.length > 0 && (Boolean(userId)
-        || !(await isRateLimited(getClientKey(request, "oembed"), { windowMs: 60_000, max: 6 })).limited);
-      partial = missingIds.length > 0 && !useOembed;
+      // oEmbed fan-out is bucketed: guests (shared songs, public playlists, Week on Kasa) by address,
+      // signed-in accounts by account with a roomier bucket (up to 50 lookups per request).
+      const useOembed = missingIds.length > 0 && !(await isRateLimited(getClientKey(request, "oembed", userId),
+        { windowMs: 60_000, max: userId ? 20 : 6 })).limited;
+      // Skipped, not gone: the client can ask again for these later.
+      if (!useOembed) pendingIds = missingIds;
       const missing = useOembed ? await oembedTracks(missingIds) : [];
       tracks.push(...missing);
       // Signed-in libraries queue them for the nightly import (video IDs only). Showing the library never fails because of it.
@@ -102,11 +104,11 @@ export async function GET(request) {
     tracks.sort((left, right) => order.get(left.id) - order.get(right.id));
 
     return NextResponse.json(
-      { tracks },
+      pendingIds.length ? { tracks, pendingIds } : { tracks },
       {
         headers: {
           // An answer without the oEmbed songs (guest over its bucket) must not be cached for anyone else.
-          "Cache-Control": !partial && tracks.every((track) => track.duration > 0)
+          "Cache-Control": !pendingIds.length && tracks.every((track) => track.duration > 0)
             ? "public, s-maxage=3600, stale-while-revalidate=86400"
             : "private, no-store",
         },

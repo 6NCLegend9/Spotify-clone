@@ -198,11 +198,11 @@ const common = {
     "@/utils/transitions.mjs": transitions,
   "@/utils/officialMusicSearch.mjs": officialMusicSearch,
   "@/utils/rateLimit": {
-    getClientKey: (_request, scope = "") => (scope ? `qa:${scope}` : "qa"),
+    getClientKey: (_request, scope = "", userId = "") => ["qa", scope, userId && `user:${userId}`].filter(Boolean).join(":"),
     rateLimitUserId: async () => signedIn,
     isRateLimited: async (key, options) => {
       limitChecks.push([key, options]);
-      return (key === "qa:oembed" ? oembedLimited : limited) ? { limited: true, retryAfter: 30 } : { limited: false };
+      return (key.startsWith("qa:oembed") ? oembedLimited : limited) ? { limited: true, retryAfter: 30 } : { limited: false };
     },
   },
   "@/utils/apiResponse": {
@@ -278,21 +278,26 @@ test("guests get oEmbed songs through a small per-address bucket, and never feed
   oembedLimited = true; catalogCalls = [];
   const over = await get(videosRoute, "/api/youtube-videos?id=zzzzzzzzzzz,aaaaaaaaaaa");
   assert.deepEqual([over.status, over.body.tracks.map((item) => item.id)], [200, ["aaaaaaaaaaa"]]);
+  assert.deepEqual(over.body.pendingIds, ["zzzzzzzzzzz"], "skipped songs are named so the client can ask again");
   assert.deepEqual(catalogCalls, [["getSongs", ["zzzzzzzzzzz", "aaaaaaaaaaa"]]]);
   assert.equal(over.cache, "private, no-store");
   assert.deepEqual(missWrites, []);
   // A guest whose songs are all in the catalog uses no bucket and gets the shared cache.
   limitChecks = [];
   assert.equal((await get(videosRoute, "/api/youtube-videos?id=aaaaaaaaaaa")).cache, "public, s-maxage=3600, stale-while-revalidate=86400");
-  assert.ok(!limitChecks.some(([key]) => key === "qa:oembed"));
+  assert.ok(!limitChecks.some(([key]) => key.startsWith("qa:oembed")));
 });
 
-test("signed-in callers skip the guest oEmbed bucket", async () => {
-  oembedLimited = true;
+test("signed-in callers get their own roomier oEmbed bucket, and pendingIds when over it", async () => {
   const { body } = await get(videosRoute, "/api/youtube-videos?id=zzzzzzzzzzz");
   assert.deepEqual(body.tracks.map((item) => item.id), ["zzzzzzzzzzz"]);
-  assert.ok(!limitChecks.some(([key]) => key === "qa:oembed"));
+  assert.equal(body.pendingIds, undefined, "nothing pending");
+  assert.deepEqual(limitChecks.at(-1), [`qa:oembed:user:${signedIn}`, { windowMs: 60_000, max: 20 }]);
   assert.equal(missWrites.length, 1);
+  oembedLimited = true; catalogCalls = [];
+  const over = await get(videosRoute, "/api/youtube-videos?id=zzzzzzzzzzz,aaaaaaaaaaa");
+  assert.deepEqual([over.body.tracks.map((item) => item.id), over.body.pendingIds, over.cache], [["aaaaaaaaaaa"], ["zzzzzzzzzzz"], "private, no-store"]);
+  assert.deepEqual(catalogCalls, [["getSongs", ["zzzzzzzzzzz", "aaaaaaaaaaa"]]]);
 });
 
 test("library details with the flag off still come from the YouTube API", async () => {
