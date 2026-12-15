@@ -37,7 +37,7 @@ const stubs = {
   "lucide-react": harness.stubs.lucide,
   "next/link": harness.stubs.nextLink,
   "next/navigation": "exports.usePathname = () => window.qaPath;",
-  "taglib-wasm/simple": "exports.readTags = async () => { throw new Error('tags not read in this test'); }; exports.readProperties = async () => null; exports.readPictures = async () => [];",
+  "taglib-wasm/simple": "exports.readTags = async () => { await window.qaTagGate; throw new Error('tags not read in this test'); }; exports.readProperties = async () => null; exports.readPictures = async () => [];",
   "@/hooks/useAccountScope": "exports.__esModule = true; exports.default = () => ({ status: 'authenticated', key: 'account:qa', owner: 'account:qa' });",
   "@/services/http": "exports.requestJson = async (url, options) => { window.qaSaves.push({ url, method: options?.method, body: options?.body }); return { success: true }; };",
   "@/redux/features/playerSlice": "exports.playPause = (payload) => ({ type: 'qa/playPause', payload });",
@@ -107,6 +107,25 @@ window.qaRender();`,
     await page.evaluate(() => window.qaSetOwner("account:qa"));
     await page.getByRole("button", { name: "Play Generated tone", exact: true }).waitFor();
     results.push("the list reloads on an account switch without leaving the page");
+
+    // Switching account while a file is being added: it lands in neither account, and the rest stop.
+    await page.evaluate(() => { window.qaTagGate = new Promise((resolve) => { window.qaOpenTagGate = resolve; }); });
+    await page.locator("input[type=file]").setInputFiles([{ ...files[0], name: "Third tone.wav" }, { ...files[1], name: "Fourth tone.wav" }]);
+    await page.getByText("Adding file 1 of 2…", { exact: true }).waitFor();
+    await page.evaluate(() => window.qaSetOwner("account:other"));
+    await page.getByRole("heading", { name: "Add music from this device", exact: true }).waitFor();
+    await page.evaluate(() => { window.qaOpenTagGate(); window.qaTagGate = null; });
+    await page.getByText("Stopped adding files", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Play Third tone", exact: true }).count(), 0, "Not shown in the account it was switched to");
+    await page.evaluate(() => window.qaSetOwner("account:qa"));
+    await page.getByRole("button", { name: "Play Generated tone", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /^Play (Third|Fourth) tone$/ }).count(), 0, "Nothing saved after the switch");
+    await page.evaluate(() => window.qaSetOwner("account:other"));
+    await page.getByRole("heading", { name: "Add music from this device", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /^Play (Third|Fourth) tone$/ }).count(), 0, "Nor in the other account's database");
+    await page.evaluate(() => window.qaSetOwner("account:qa"));
+    await page.getByRole("button", { name: "Play Generated tone", exact: true }).waitFor();
+    results.push("switching account mid-add stops adding; nothing lands in the other account");
 
     // Play: YouTube was playing and is paused first; the file plays through one <audio> wired into the equalizer.
     await page.evaluate(() => window.qaStore.dispatch({ type: "qa/youtube", payload: true }));

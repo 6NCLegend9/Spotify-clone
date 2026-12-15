@@ -30,7 +30,7 @@ export function deleteLocalFilesDb(owner) {
 }
 
 // The owner is unknown while the session loads; wait for it so a signed-in person never sees the guest list.
-function knownOwner() {
+export function knownOwner() {
   const owner = getActiveAccountOwner();
   if (owner !== undefined) return Promise.resolve(owner);
   return new Promise((resolve) => { const stop = subscribeActiveAccountOwner((next) => { if (next !== undefined) { stop(); resolve(next); } }); });
@@ -63,8 +63,9 @@ export function isQuotaError(error) {
   return error?.name === "QuotaExceededError" || error?.code === 22;
 }
 
-async function openDatabase() {
-  const name = localFilesDbName(await knownOwner());
+// `owner` pins the database (a file being added stays with the account that added it); undefined means the current one.
+async function openDatabase(owner) {
+  const name = localFilesDbName(owner === undefined ? await knownOwner() : owner);
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
@@ -73,8 +74,8 @@ async function openDatabase() {
   });
 }
 
-async function withStore(mode, work) {
-  const db = await openDatabase();
+async function withStore(mode, work, owner) {
+  const db = await openDatabase(owner);
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(STORE, mode);
     const request = work(transaction.objectStore(STORE));
@@ -87,7 +88,7 @@ export async function listLocalFiles() {
   const files = await withStore("readonly", (store) => store.getAll());
   return files.sort((left, right) => left.addedAt - right.addedAt);
 }
-export const saveLocalFile = (record) => withStore("readwrite", (store) => store.put(record));
+export const saveLocalFile = (record, owner) => withStore("readwrite", (store) => store.put(record), owner);
 export const removeLocalFile = (id) => withStore("readwrite", (store) => store.delete(id));
 export const clearLocalFiles = () => withStore("readwrite", (store) => store.clear());
 

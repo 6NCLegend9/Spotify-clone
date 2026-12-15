@@ -12,6 +12,7 @@ import {
   formatBytes,
   isAudioFile,
   isQuotaError,
+  knownOwner,
   listLocalFiles,
   readLocalFileDetails,
   removeLocalFile,
@@ -116,16 +117,26 @@ export default function LocalFilesView() {
     let added = 0;
     let duplicates = 0;
     try {
+      setAdding({ done: 0, total: audioFiles.length });
+      // Every file goes to the account that started adding; signing in or out midway stops the rest.
+      const owner = await knownOwner();
+      const switched = () => getActiveAccountOwner() !== owner;
       for (const [index, file] of audioFiles.entries()) {
         setAdding({ done: index, total: audioFiles.length });
         const key = `${file.name}:${file.size}`;
         if (known.has(key)) { duplicates += 1; continue; }
         const details = await readLocalFileDetails(file);
+        if (switched()) break;
         const record = { id: newId(), name: file.name, type: file.type, size: file.size, addedAt: Date.now(), ...details, blob: file };
-        await saveLocalFile(record);
+        await saveLocalFile(record, owner);
+        if (switched()) break;
         known.add(key);
         added += 1;
         setFiles((list) => [...list, record]);
+      }
+      if (switched()) {
+        setNotice({ tone: "warning", title: "Stopped adding files", message: "The account changed while files were being added. Add them again if you want them here." });
+        return;
       }
       const extra = [duplicates && `${plural(duplicates, "file")} already in Your files.`, skipped && `${plural(skipped, "file")} skipped: not music.`].filter(Boolean).join(" ");
       setNotice({ tone: "success", title: added ? `Added ${plural(added, "file")}` : "Nothing new to add", message: extra || undefined });
