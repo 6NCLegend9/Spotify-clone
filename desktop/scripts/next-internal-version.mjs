@@ -3,7 +3,7 @@
 // always goes above the newest internal tag, because installed apps never take a lower version.
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { compareReleaseVersions } from "../src/version.mjs";
 import { newestInternalTagVersion } from "./validate-release-version.mjs";
@@ -27,10 +27,35 @@ export function nextInternalVersion({ packageVersion, runNumber, tags }) {
   return `${base}-internal.${number}`;
 }
 
+// A re-run of Desktop CI on an older main commit must not ship that old code as the newest build:
+// skip when the source commit is already contained in (or equal to) the newest internal tag's commit.
+export function staleSourceReason({ sourceSha, newestTag, newestTagSha, isAncestor }) {
+  if (!newestTagSha) return "";
+  if (sourceSha === newestTagSha || isAncestor(sourceSha, newestTagSha)) {
+    return `${sourceSha} is already included in ${newestTag} (${newestTagSha}); not publishing older code as the newest internal build.`;
+  }
+  return "";
+}
+
+function gitIsAncestor(ancestor, descendant) {
+  const result = spawnSync("git", ["merge-base", "--is-ancestor", ancestor, descendant]);
+  if (result.status === 0 || result.status === 1) return result.status === 0;
+  throw new Error(`git merge-base --is-ancestor ${ancestor} ${descendant} failed: ${String(result.stderr).trim()}`);
+}
+
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
     const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     const tags = execFileSync("git", ["tag", "--list", "desktop-internal-v*"], { encoding: "utf8" }).split("\n");
+    const sourceSha = String(process.env.SOURCE_SHA || "").trim();
+    const newest = newestInternalTagVersion(tags);
+    if (sourceSha && newest) {
+      const newestTag = `desktop-internal-v${newest}`;
+      const newestTagSha = execFileSync("git", ["rev-list", "-n", "1", newestTag], { encoding: "utf8" }).trim();
+      const reason = staleSourceReason({ sourceSha, newestTag, newestTagSha, isAncestor: gitIsAncestor });
+      // Empty stdout tells the workflow to skip; the reason goes to the log.
+      if (reason) { console.error(reason); process.exit(0); }
+    }
     console.log(nextInternalVersion({ packageVersion: pkg.version, runNumber: process.env.GITHUB_RUN_NUMBER, tags }));
   } catch (error) {
     console.error(`::error::${error.message}`);

@@ -9,6 +9,7 @@ import JamRoom from "@/models/JamRoom";
 import { ApiRouteError, apiError, apiSuccess, handleApiError, readRequestJson } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
 import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
+import { deleteWeekPulseMarkers } from "@/utils/weekPulseStore.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -50,6 +51,8 @@ export async function POST(request) {
         { $pull: { collaborators: user._id, likedBy: user._id, pendingCollaborators: { user: user._id } }, $inc: { __v: 1 } },
         { session },
       );
+      // Raw collection: Mongoose drops $pull on paths the schema doesn't declare. Ids are ObjectIds like pendingCollaborators.
+      await Playlist.collection.updateMany({ "declinedInvites.user": current._id }, { $pull: { declinedInvites: { user: current._id } } }, { session });
       if (ids.length) {
         await UserData.updateMany(
           { $or: [{ playlists: { $in: ids } }, { likedPlaylists: { $in: ids } }] },
@@ -63,6 +66,7 @@ export async function POST(request) {
       // The retired tags API stored personal rows separately from the user's profile.
       await User.db.collection("tags").deleteMany({ scope: "personal", ownerId: current._id }, { session });
       await SongRequest.deleteMany({ user: user._id }, { session });
+      await deleteWeekPulseMarkers(String(user._id), { session });
       // Jam rooms store account ids as strings.
       const jamId = String(user._id);
       await JamRoom.deleteMany({ hostId: jamId }, { session });

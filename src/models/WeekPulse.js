@@ -13,7 +13,8 @@ schema.index({ weekKey: 1, plays: -1, id: 1 });
 schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 // One marker per (week, song, listener) so an account counts a song at most once a week.
-// listener is a hash of week + account id, so markers can't be joined across weeks.
+// listener is an HMAC (server secret) of week + account id, so markers can't be joined across weeks
+// or matched to an account without the secret.
 const listenerSchema = new mongoose.Schema({
   weekKey: { type: String, required: true, match: /^\d{4}-W\d{2}$/ },
   id: { type: String, required: true, match: /^[A-Za-z0-9_-]{11}$/ },
@@ -22,6 +23,8 @@ const listenerSchema = new mongoose.Schema({
 });
 listenerSchema.index({ weekKey: 1, id: 1, listener: 1 }, { unique: true });
 listenerSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// Account deletion and turning listening insights off delete by (week, listener).
+listenerSchema.index({ listener: 1, weekKey: 1 });
 
 export const WeekPulseListener = mongoose.models.weekPulseListener
   || mongoose.model("weekPulseListener", listenerSchema, "weekPulseListeners");

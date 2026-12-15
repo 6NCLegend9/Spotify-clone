@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { resolveReleaseMetadata } from "./resolve-release-metadata.mjs";
 import { newestInternalTagVersion, validateReleaseVersion } from "./validate-release-version.mjs";
-import { nextInternalVersion } from "./next-internal-version.mjs";
+import { nextInternalVersion, staleSourceReason } from "./next-internal-version.mjs";
 import { DesktopPolicy, installationEligibleForRollout } from "../src/policy.mjs";
 import { compareReleaseVersions, versionOlderThan } from "../src/version.mjs";
 
@@ -109,9 +109,38 @@ assert.throws(() => nextInternal(["desktop-internal-v1.2.0-internal.1"]), /Bump 
 assert.throws(() => nextInternalVersion({ packageVersion: "one", runNumber: "5", tags: [] }), /not semantic/);
 assert.throws(() => nextInternalVersion({ packageVersion: "1.1.0", runNumber: "", tags: [] }), /GITHUB_RUN_NUMBER/);
 assert.equal(validateReleaseVersion({ channel: "internal", requested: nextInternal(["desktop-internal-v1.1.0-internal.20000"]), minimum: "1.0.0", current: "1.1.0-internal.20000" }).channel, "internal");
+// Re-running Desktop CI on an older main commit must not publish it as the newest internal build.
+const history = { c1: [], c2: ["c1"], c3: ["c1", "c2"] }; // commit -> its ancestors
+const stale = (sourceSha, newestTagSha) => staleSourceReason({ sourceSha, newestTag: "desktop-internal-v1.1.0-internal.10002", newestTagSha,
+  isAncestor: (a, b) => history[b].includes(a) });
+assert.equal(stale("c3", "c2"), "", "a newer commit dispatches");
+assert.match(stale("c2", "c2"), /c2 is already included in desktop-internal-v1\.1\.0-internal\.10002/, "the same commit skips");
+assert.match(stale("c1", "c2"), /already included/, "an older commit skips");
+assert.equal(stale("c3", ""), "", "no internal tag yet dispatches");
+// The CLI against a real repository: empty stdout (skip) for an old commit, a version for a new one.
+{
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "heykasa-internal-tags-"));
+  const git = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).stdout.trim();
+  git("init", "-q");
+  const commit = message => { git("commit", "-q", "--allow-empty", "-m", message); return git("rev-parse", "HEAD"); };
+  const [oldSha, taggedSha, newSha] = [commit("a"), commit("b"), commit("c")];
+  git("tag", "desktop-internal-v1.1.0-internal.10002", taggedSha);
+  const cli = sourceSha => spawnSync(process.execPath, [fileURLToPath(new URL("./next-internal-version.mjs", import.meta.url))],
+    { cwd: repo, encoding: "utf8", env: { ...process.env, SOURCE_SHA: sourceSha, GITHUB_RUN_NUMBER: "5" } });
+  for (const sha of [oldSha, taggedSha]) {
+    const run = cli(sha);
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout, "", "an old or already-built commit prints no version");
+    assert.match(run.stderr, /already included/);
+  }
+  assert.match(cli(newSha).stdout, /^\d+\.\d+\.\d+-internal\.10005\n$/);
+  fs.rmSync(repo, { recursive: true, force: true });
+}
 const autoWorkflow = fs.readFileSync(new URL("../../.github/workflows/desktop-internal-auto.yml", import.meta.url), "utf8");
 assert.match(autoWorkflow, /version="\$\(node desktop\/scripts\/next-internal-version\.mjs\)"/);
 assert.match(autoWorkflow, /git fetch --quiet --tags origin/);
+assert.match(autoWorkflow, /fetch-depth: 0/, "merge-base needs the history behind the newest internal tag");
+assert.match(autoWorkflow, /if \[ -z "\$version" \]; then\n.*skipped.*\n\s+exit 0/, "an empty version skips without dispatching");
 assert.match(autoWorkflow, /--ref main/);
 // Only a successful Desktop CI run (unit checks and the Windows end-to-end job) of a push to main
 // publishes, and the build is of exactly the commit CI tested.

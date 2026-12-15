@@ -187,18 +187,24 @@ test("account deletion removes only the owner's legacy personal tags and their J
     "@/utils/sessionAuth": { getSessionUser: async () => owner },
     "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
     "@/utils/mailSender": esmDefault(async () => {}),
+    "@/utils/weekPulseStore.mjs": { deleteWeekPulseMarkers: async (userId, options) => { markerDeletes.push([userId, Boolean(options?.session)]); } },
   });
+  const markerDeletes = [];
   const invitedTo = await Playlist.create({ name: "Theirs", user: collaborator._id, pendingCollaborators: [
     { user: owner._id, invitedAt: new Date() }, { user: outsider._id, invitedAt: new Date() },
-  ], declinedInvites: [{ user: owner._id, declinedAt: new Date() }, { user: outsider._id, declinedAt: new Date() }] });
+  ] });
+  await Playlist.collection.updateOne({ _id: invitedTo._id }, { $set: { declinedInvites: [
+    { user: owner._id, declinedAt: new Date() }, { user: outsider._id, declinedAt: new Date() },
+  ] } });
   const result = await route.POST(request("POST", "/api/deleteAccount", { confirm: "DELETE", acknowledged: true }));
   assert.equal(result.status, 200);
   assert.equal(await User.exists({ _id: owner._id }), null);
   assert.deepEqual((await tags.distinct("displayName")).sort(), ["Everyone", "Theirs"]);
   assert.deepEqual((await Playlist.findById(invitedTo._id).lean()).pendingCollaborators.map((invite) => String(invite.user)),
     [String(outsider._id)], "the deleted account's pending invites are removed");
-  assert.deepEqual((await Playlist.findById(invitedTo._id).lean()).declinedInvites.map((entry) => String(entry.user)),
-    [String(outsider._id)], "the deleted account's declines are removed");
+  assert.deepEqual((await Playlist.collection.findOne({ _id: invitedTo._id })).declinedInvites.map((invite) => String(invite.user)),
+    [String(outsider._id)], "the deleted account's declined invites are removed");
+  assert.deepEqual(markerDeletes, [[String(owner._id), true]], "Week on Kasa markers are deleted inside the transaction");
   const rooms = await JamRoom.find({}).sort({ code: 1 }).lean();
   assert.deepEqual(rooms.map(({ code, members, removedMembers }) => [code, members, removedMembers]), [
     ["JOINED", [otherId], []],
