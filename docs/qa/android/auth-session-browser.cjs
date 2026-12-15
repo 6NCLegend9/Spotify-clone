@@ -45,10 +45,9 @@ let browser, page;
         sessionRequests++;
         if (sessionMode === "real-guest") return route.continue();
         body = sessionMode === "account" ? { user: { id: "507f1f77bcf86cd799439013", name: "Synthetic account", email: "qa@example.invalid" }, expires: "2099-01-01T00:00:00Z" } : null;
-      } else if (["/api/settings", "/api/language", "/api/userPlaylists", "/api/favourite", "/api/history", "/api/followedArtists"].includes(url.pathname)) {
+      } else if (["/api/settings", "/api/userPlaylists", "/api/favourite", "/api/history", "/api/followedArtists"].includes(url.pathname)) {
         protectedRequests.push(url.pathname);
         if (url.pathname === "/api/settings") body = { authenticated: sessionMode === "account", settings: {} };
-        if (url.pathname === "/api/language") body = { success: true, authenticated: sessionMode === "account", language: ["english"] };
         if (url.pathname === "/api/userPlaylists") body = { success: true, data: { playlists: [] } };
         if (url.pathname === "/api/favourite") body = { success: true, data: { favourites: [] } };
         if (url.pathname === "/api/followedArtists") body = { success: true, data: [], artists: [] };

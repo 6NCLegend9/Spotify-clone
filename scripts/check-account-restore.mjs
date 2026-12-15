@@ -17,7 +17,6 @@ test("keeps only valid ids and bounded, de-duplicated lists", () => {
     favourites: ["dQw4w9WgXcQ", "dQw4w9WgXcQ", "bad id", 7, "<script>", ...Array.from({ length: 600 }, (_, n) => `v${String(n).padStart(10, "0")}`)],
     searches: [" lo-fi ", "LO-FI", "x".repeat(500), 12],
     notInterested: ["dQw4w9WgXcQ", "$where"],
-    language: ["English", "<b>", "Español"],
     followedArtistsMeta: [{ name: "Artist", channelId: "UC" + "a".repeat(22), thumbnail: "javascript:alert(1)" }, { name: "Bad", channelId: "evil" }],
   }));
   assert.equal(plan.favourites[0], "dQw4w9WgXcQ");
@@ -25,7 +24,6 @@ test("keeps only valid ids and bounded, de-duplicated lists", () => {
   assert.ok(plan.favourites.every((v) => /^[A-Za-z0-9_-]{11}$/.test(v)));
   assert.deepEqual(plan.searches, ["lo-fi", "x".repeat(100)]);
   assert.deepEqual(plan.notInterested, ["dQw4w9WgXcQ"]);
-  assert.deepEqual(plan.language, ["English", "Español"]);
   assert.equal(plan.followedArtistsMeta.length, 1);
   assert.equal(plan.followedArtistsMeta[0].thumbnail, "");
 });

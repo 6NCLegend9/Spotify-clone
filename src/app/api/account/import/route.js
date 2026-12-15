@@ -72,7 +72,6 @@ export async function POST(request) {
         notInterested: mergeUnique(current.notInterested, plan.notInterested, room(current.notInterested, RESTORE_LIMITS.notInterested)),
         genres: mergeUnique(current.genres, plan.genres, room(current.genres, RESTORE_LIMITS.labels), lower),
         tags: mergeUnique(current.tags, plan.tags, room(current.tags, RESTORE_LIMITS.labels), lower),
-        language: mergeUnique(current.language, plan.language, room(current.language, RESTORE_LIMITS.languages), lower),
         settings: { ...(current.settings || {}), ...plan.settings },
         // Current saves win over the file: only pairs the account lacks are added.
         transitions: plan.transitions.filter((entry) => !(current.transitions || []).some((item) => item.from === entry.from && item.to === entry.to))

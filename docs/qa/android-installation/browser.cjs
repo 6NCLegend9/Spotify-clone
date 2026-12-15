@@ -81,7 +81,6 @@ const results = [];
       let body = { success: true, data: [] };
       if (url.pathname === "/api/auth/session") body = { user: { id: "507f1f77bcf86cd799439013", name: "Installation QA", email: "qa@example.invalid" }, expires: "2099-01-01T00:00:00Z" };
       if (url.pathname === "/api/settings") body = { success: true, authenticated: true, settings: { privateSession: false, explicitContent: true }, genres: [] };
-      if (url.pathname === "/api/language") body = { success: true, authenticated: true, language: ["English"] };
       if (url.pathname === "/api/genres") body = { success: true, genres: [], tree: [], personal: [] };
       if (url.pathname === "/api/userPlaylists") body = { success: true, data: { playlists: [] } };
       if (url.pathname === "/api/followedArtists") body = { success: true, data: [], artists: [] };

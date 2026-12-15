@@ -64,7 +64,7 @@ export default function PrivacyPage() {
             when you added them, listening history and completed plays, recent searches, skipped
             tracks, followed artists, items marked &quot;not interested&quot;, snoozed tracks,
             playlists (names, tracks, dates, visibility and collaborators) and
-            the genres, tags and languages you choose.</p>
+            the genres and tags you choose.</p>
           <p className={bodyClass}><strong>Song requests.</strong> When you use &quot;Request this song&quot;,
             we keep the text you typed, your account, when you asked and whether we found the song.</p>
           <p className={bodyClass}><strong>Settings.</strong> Playback, sound, crossfade, lyrics,

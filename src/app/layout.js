@@ -4,7 +4,6 @@ import "./studio.css";
 import SongsHistory from "@/components/SongsHistory";
 import SettingsSync from "@/components/SettingsSync";
 import AppearanceSync from "@/components/AppearanceSync";
-import LanguageSync from "@/components/LanguageSync";
 import Providers from "@/redux/Providers";
 import TopProgressBar from "@/components/topProgressBar/TopProgressBar";
 import NavigationProgress from "@/components/NavigationProgress";
@@ -265,7 +264,6 @@ export default function RootLayout({ children }) {
               <SongsHistory />
               <SettingsSync />
               <AppearanceSync />
-              <LanguageSync />
               <AppShell>{children}</AppShell>
             </AuthProvider>
           </Providers>

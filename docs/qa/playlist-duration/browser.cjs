@@ -49,7 +49,6 @@ const results = [];
         let body = { success: true, data: [] };
         if (url.pathname === '/api/auth/session') body = { user: { id: '507f1f77bcf86cd799439013', name: 'Playlist QA', email: 'qa@example.invalid' }, expires: '2099-01-01T00:00:00Z' };
         if (url.pathname === '/api/settings') body = { authenticated: true, settings: { explicitContent: false, privateSession: false } };
-        if (url.pathname === '/api/language') body = { authenticated: true, language: [] };
         if (url.pathname === '/api/favourite') body = { success: true, data: { favourites: ids, favouriteDurations: durationMap } };
         if (url.pathname === '/api/userPlaylists/songs') body = { success: true, data: { _id: '507f1f77bcf86cd799439012', name: 'QA playlist', user: { _id: '507f1f77bcf86cd799439013', userName: 'Playlist QA' }, songs: ids, songDurations: durationMap, collaborators: [] } };
         if (url.pathname === '/api/userPlaylists') body = { success: true, data: { playlists: [] } };
@@ -124,7 +123,6 @@ const results = [];
     let body = { success: true, data: [] };
     if (url.pathname === '/api/auth/session') { await sessionReady; body = {}; }
     if (url.pathname === '/api/settings') body = { authenticated: false, settings: {} };
-    if (url.pathname === '/api/language') body = { authenticated: false, language: [] };
     if (url.pathname === '/api/recommendations') { publicReads++; body = { sections: { featuredPlaylists: [{ id: 'PL_QA_COLLECTION_1234', title: 'Guest discovery collection', channel: 'QA creator' }] } }; }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });

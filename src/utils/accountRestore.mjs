@@ -19,7 +19,6 @@ export const RESTORE_LIMITS = Object.freeze({
   followedArtists: 100,
   notInterested: 500,
   labels: 50,
-  languages: 12,
   playlists: 200,
   playlistSongs: 500,
   likedPlaylists: 500,
@@ -49,7 +48,6 @@ const uniqueBy = (items, key, max) => {
 };
 const videoIds = (value, max) => uniqueBy(list(value).filter((id) => typeof id === "string" && VIDEO_ID.test(id)), (id) => id, max);
 const labels = (value) => uniqueBy(list(value).map((v) => text(v, 60)).filter(Boolean), (v) => v.toLowerCase(), RESTORE_LIMITS.labels);
-const LANGUAGE = /^[\p{L}][\p{L}\p{M}\s-]{1,39}$/u;
 // Consent-style choices are not carried over: the person turns them on again
 // on the new account, where the app asks for them properly.
 const NOT_RESTORED_SETTINGS = new Set(["discordPresence", "discordPresenceConsent", "browserNotifications", "listeningInsights", "privateSession", "shareListening"]);
@@ -144,7 +142,6 @@ export function planAccountRestore(file) {
     notInterested: videoIds(profile.notInterested, RESTORE_LIMITS.notInterested),
     genres: labels(profile.genres),
     tags: labels(profile.tags),
-    language: uniqueBy(list(profile.language).map((v) => text(v, 40).replace(/\s+/g, " ")).filter((v) => LANGUAGE.test(v)), (v) => v.toLocaleLowerCase("en"), RESTORE_LIMITS.languages),
     explicitContent: typeof profile.explicitContent === "boolean" ? profile.explicitContent : undefined,
     settings: restoredSettings(profile.settings),
     // Saved song transitions from the export; bad or extra entries are dropped.

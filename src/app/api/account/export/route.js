@@ -69,7 +69,6 @@ export async function GET(request) {
             tagIds: userData.tagIds,
             likedPlaylists: userData.likedPlaylists,
             explicitContent: userData.explicitContent,
-            language: userData.language,
             settings: userData.settings,
             createdAt: userData.createdAt,
             updatedAt: userData.updatedAt,

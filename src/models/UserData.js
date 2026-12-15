@@ -64,10 +64,6 @@ const fileSchema = new mongoose.Schema(
                 ref: "playlist"
             }
         ],
-        language: {
-            type: Array,
-            default: []
-        },
         genres: {
             type: [String],
             default: []

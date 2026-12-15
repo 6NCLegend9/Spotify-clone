@@ -35,7 +35,6 @@ on:
       - 'src/app/settings/page.jsx'
       - 'src/components/PlaylistCover.jsx'
       - 'src/components/PullToRefresh.jsx'
-      - 'src/components/LanguageSync.jsx'
       - 'src/hooks/useCrowdRadio.js'
       - 'src/redux/features/playerSlice.js'
       - 'src/utils/playbackSnapshot.mjs'
