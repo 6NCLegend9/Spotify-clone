@@ -13,7 +13,6 @@ const NON_RUNTIME_PREFIXES = Object.freeze([
   "android/",
   "ios/",
   "media-service/",
-  ".superdesign/",
 ]);
 
 function normalizedPath(value) {

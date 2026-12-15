@@ -37,7 +37,6 @@ yarn-error.log*
 .vercel
 
 # Superdesign working files
-.superdesign/tmp/
 
 # typescript
 *.tsbuildinfo
