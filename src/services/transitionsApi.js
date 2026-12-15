@@ -11,19 +11,54 @@ const SAVE_ERROR = {
 // another account's transitions.
 let accountEpoch = 0;
 
+async function fetchTransitions(dispatch, signal) {
+  const json = await requestJson("/api/transitions", {
+    signal,
+    fallbackTitle: "Transitions unavailable",
+    fallbackMessage: "We couldn't load your saved transitions.",
+  });
+  if (!Array.isArray(json?.data)) throw new Error("Transitions did not load.");
+  if (!signal?.aborted) dispatch(loadTransitions(json.data));
+}
+
 // Clears the previous account's transitions, then loads this account's list.
 export function syncTransitions(owner, signal) {
   return async (dispatch) => {
     accountEpoch += 1;
     dispatch(resetTransitions());
     if (!owner?.startsWith("account:")) return;
-    const json = await requestJson("/api/transitions", {
-      signal,
-      fallbackTitle: "Transitions unavailable",
-      fallbackMessage: "We couldn't load your saved transitions.",
+    await fetchTransitions(dispatch, signal);
+  };
+}
+
+export const TRANSITION_RETRIES = 5;
+
+// syncTransitions, and if that fails, tries again when the device is back online or the tab is shown,
+// at most TRANSITION_RETRIES times, at least 2, 4, 8… seconds apart. Aborting `signal` (account change) stops it.
+export function keepTransitionsLoaded(owner, signal, env = globalThis) {
+  return (dispatch, getState) => {
+    let tries = 0, nextAt = 0, running = false, timer = null;
+    const retry = () => {
+      clearTimeout(timer);
+      if (signal.aborted || running || getState().transitions.loaded || tries >= TRANSITION_RETRIES) return;
+      if (env.document?.visibilityState === "hidden") return;
+      const wait = nextAt - Date.now();
+      if (wait > 0) { timer = setTimeout(retry, wait); return; }
+      tries += 1;
+      nextAt = Date.now() + 1000 * 2 ** tries;
+      running = true;
+      fetchTransitions(dispatch, signal).catch(() => {}).finally(() => { running = false; });
+    };
+    return dispatch(syncTransitions(owner, signal)).catch(() => {
+      if (signal.aborted) return;
+      env.addEventListener("online", retry);
+      env.document?.addEventListener("visibilitychange", retry);
+      signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        env.removeEventListener("online", retry);
+        env.document?.removeEventListener("visibilitychange", retry);
+      });
     });
-    if (!Array.isArray(json?.data)) throw new Error("Transitions did not load.");
-    if (!signal?.aborted) dispatch(loadTransitions(json.data));
   };
 }
 
