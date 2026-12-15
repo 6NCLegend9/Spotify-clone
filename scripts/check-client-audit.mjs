@@ -211,3 +211,57 @@ test("a database blip (lookupUnavailable) keeps the signed-in account's data; an
   delete globalThis.qaSession;
   delete globalThis.qaRef;
 });
+
+test("a song the server skipped for now (pendingIds) shows its retry screen, never 'removed'", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { default: ts } = await import("typescript");
+  const src = new URL("../src/", import.meta.url).href;
+  const landingUrl = `${src}components/SongLanding.jsx`;
+  const source = ts.transpileModule(readFileSync(new URL(landingUrl), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  // Hooks are a tiny inline runtime; elements are plain { type, props } objects; the server answer is globalThis.qaResponse.
+  register(`data:text/javascript,${encodeURIComponent(`
+    let landing;
+    export const initialize = (data) => { landing = data.source; };
+    const stub = (code) => ({ url: "data:text/javascript," + encodeURIComponent(code), shortCircuit: true });
+    const landingStubs = {
+      "react": "export const useState = (value) => globalThis.qaState(value); export const useEffect = (fn) => { globalThis.qaEffects.push(fn); };",
+      "react/jsx-runtime": "export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx;",
+      "react-redux": "export const useDispatch = () => () => {};",
+      "lucide-react": "export const Play = () => null;",
+      "@/components/StatusScreen/StatusScreen": "export default function StatusScreen() {}",
+      "@/utils/playHome": "export const playHomeTracks = () => {};",
+    };
+    export const resolve = (specifier, context, next) => {
+      if (context.parentURL === ${JSON.stringify(landingUrl)} && specifier in landingStubs) return stub(landingStubs[specifier]);
+      if (specifier === "@/services/http") return stub("export const requestJson = async () => globalThis.qaResponse;");
+      if (!specifier.startsWith("@/")) return next(specifier, context);
+      const path = specifier.slice(2);
+      return next(${JSON.stringify(src)} + path + (/\\.[a-z]+$/.test(path) ? "" : ".js"), context);
+    };
+    export const load = (url, context, next) => url === ${JSON.stringify(landingUrl)}
+      ? { format: "module", source: landing, shortCircuit: true } : next(url, context);
+  `)}`, { data: { source } });
+  const { hydrateYouTubeTracks } = await import("../src/services/libraryApi.js");
+  const { default: SongLanding } = await import(landingUrl);
+  const id = "abcdefghijk";
+
+  globalThis.qaResponse = { tracks: [], pendingIds: [id] };
+  const [pending] = await hydrateYouTubeTracks([id], { retainUnavailable: true });
+  assert.equal(pending.metadataPending, true, "skipped, not gone");
+  assert.notEqual(pending.unavailableReason, "Video unavailable or private");
+
+  const screen = async (response) => {
+    globalThis.qaResponse = response;
+    const slots = [];
+    let slot = 0;
+    globalThis.qaState = (initial) => { const key = slot++; if (!(key in slots)) slots[key] = initial; return [slots[key], (value) => { slots[key] = value; }]; };
+    const render = () => { slot = 0; globalThis.qaEffects = []; return SongLanding({ id }); };
+    render();
+    globalThis.qaEffects.forEach((fn) => fn());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return render().props;
+  };
+  assert.match((await screen({ tracks: [], pendingIds: [id] })).message, /couldn’t load this song’s details right now/);
+  assert.equal((await screen({ tracks: [] })).title, "This song isn’t available", "a song the server didn't skip is still missing");
+  for (const name of ["qaResponse", "qaState", "qaEffects"]) delete globalThis[name];
+});

@@ -39,6 +39,13 @@ function libraryLoadError(error, fallback) {
     : toUserError(error, fallback);
 }
 
+// A saved song whose details didn't load (request failed or the server skipped it); never "removed".
+const PENDING_TRACK = Object.freeze({
+  title: "Song details unavailable", channel: "", thumbnail: "",
+  unavailable: true, metadataPending: true,
+  unavailableReason: "Retry loading song details",
+});
+
 export async function hydrateYouTubeTracks(values = [], { retainUnavailable = false, durations = {} } = {}) {
   const ids = validYouTubeIds(values);
   if (ids.length === 0) return [];
@@ -84,11 +91,13 @@ export async function hydrateYouTubeTracks(values = [], { retainUnavailable = fa
           message: "We couldn’t load the tracks in this collection. Please try again.",
         });
       }
-      return data.tracks;
+      return data;
     }),
   );
 
-  const fetched = responses.flat();
+  const fetched = responses.flatMap((data) => data.tracks);
+  // Ids the server skipped this time (guest details limit): not gone, just not loaded yet.
+  const pending = new Set(responses.flatMap((data) => (Array.isArray(data.pendingIds) ? data.pendingIds : [])));
   fetched.forEach((track) => {
     if (knownDuration(track.duration)) cache[track.id] = { track, expiresAt: now + TRACK_CACHE_TTL_MS };
     else delete cache[track.id];
@@ -102,10 +111,10 @@ export async function hydrateYouTubeTracks(values = [], { retainUnavailable = fa
   // A successful details response omits deleted/private videos. Keep their saved
   // positions visible; request failures still throw instead of marking songs unavailable.
   if (!retainUnavailable) return withSavedDurations(ids.map((id) => tracksById.get(id)).filter(Boolean), durations);
-  return withSavedDurations(ids.map((id) => tracksById.get(id) || {
+  return withSavedDurations(ids.map((id) => tracksById.get(id) || (pending.has(id) ? { id, duration: 0, ...PENDING_TRACK } : {
     id, title: "Unavailable song", channel: "",
     thumbnail: "", duration: 0, unavailable: true, unavailableReason: "Video unavailable or private",
-  }), durations);
+  })), durations);
 }
 
 export async function getFavouriteLibrary() {
@@ -172,11 +181,7 @@ export async function hydratePlaylistTracks(playlist) {
 export function playlistTracksWithMetadata(playlist, metadata = []) {
   const byId = new Map(metadata.filter(track => !track.metadataPending).map(track => [track.id, track]));
   return withSavedDurations(getPlaylistItems(playlist).map(item => ({
-    ...(byId.get(item.id) || {
-      title: "Song details unavailable", channel: "", thumbnail: "",
-      unavailable: true, metadataPending: true,
-      unavailableReason: "Retry loading song details",
-    }),
+    ...(byId.get(item.id) || PENDING_TRACK),
     id: item.id, playlistEntryId: item.entryId,
     addedAt: item.addedAt || valueFromDateMap(playlist.songAddedAt, item.id),
   })), playlist.songDurations);
