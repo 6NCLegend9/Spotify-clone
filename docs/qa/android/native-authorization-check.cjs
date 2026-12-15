@@ -201,6 +201,6 @@ const auth = issued => ({ authorization: `Bearer ${issued.nativeGrant}` });
     './nativePlaybackAuthorization.mjs': { revokeDeviceNativePlaybackGrants: async () => order.push('revoke') },
   });
   await logout.signOutWithPrivacy({ redirect: false });
-  assert.equal(order.join(','), 'clear,cache,revoke,signout', 'Local native ownership retires immediately and server revocation retains cookie authentication');
+  assert.equal(order.join(','), 'revoke,signout,clear,cache', 'Server revocation keeps cookie authentication; this device is cleared only after the sign-out request succeeded');
   console.log('PASS native scoped source allowlist, audio/profile bounds, hashed opaque grants, signed installation cookie, fresh session revocation, cookie-free native create/poll/renew/cancel/refresh, session-bounded grant lifetime, no bearer fallback/escalation, per-device logout, expiry, database failures and in-flight revoke cleanup');
 })().catch(error => { console.error(error); process.exitCode = 1; });

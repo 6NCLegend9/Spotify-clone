@@ -16,12 +16,13 @@ export default function SongLanding({ id }) {
 
   useEffect(() => {
     let cancelled = false;
-    hydrateYouTubeTracks([id])
+    hydrateYouTubeTracks([id], { retainUnavailable: true })
       .then((tracks) => {
         if (cancelled) return;
-        const found = tracks.find((item) => item.id === id && !item.unavailable);
-        setTrack(found || null);
-        setState(found ? "ready" : "missing");
+        const result = tracks.find((item) => item.id === id);
+        const found = result && !result.unavailable ? result : null;
+        setTrack(found);
+        setState(found ? "ready" : result?.metadataPending ? "error" : "missing");
       })
       .catch(() => { if (!cancelled) setState("error"); });
     return () => { cancelled = true; };
@@ -30,7 +31,8 @@ export default function SongLanding({ id }) {
   if (state === "missing") {
     return <StatusScreen {...statusPage(404)} title="This song isn’t available" message="It may have been removed by its uploader, or it can’t be played in your country." />;
   }
-  if (state === "error") return <StatusScreen {...statusPage(503)} />;
+  // Details that didn't load (request failed or skipped for now) are not a removed song.
+  if (state === "error") return <StatusScreen {...statusPage(503)} title="Song details didn’t load" message="We couldn’t load this song’s details right now. Try again in a minute." />;
   const title = cleanTitle(track?.title || "");
   return (
     <main className="page text-white">

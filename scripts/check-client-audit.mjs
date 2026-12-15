@@ -169,3 +169,148 @@ test("a guest's first cache clear tells code waiting for the account owner (Your
   stop();
   assert.deepEqual(heard, [null], "waiters hear null once, so the guest list loads instead of waiting forever");
 });
+
+test("a database blip (lookupUnavailable) keeps the signed-in account's data; another account in the JWT still clears", async () => {
+  const src = new URL("../src/", import.meta.url).href;
+  const boundaryUrl = `${src}components/AccountPrivacyBoundary.jsx`;
+  // Hooks run inline: each call of the component is one render, effects run at once, one ref kept across renders.
+  register(`data:text/javascript,${encodeURIComponent(`
+    const stub = (code) => ({ url: "data:text/javascript," + encodeURIComponent(code), shortCircuit: true });
+    export const resolve = (specifier, context, next) => {
+      if (context.parentURL === ${JSON.stringify(boundaryUrl)}) {
+        if (specifier === "react") return stub("export const useRef = (value) => (globalThis.qaRef ??= { current: value }); export const useEffect = (fn) => { fn(); };");
+        if (specifier === "next-auth/react") return stub("export const useSession = () => globalThis.qaSession;");
+      }
+      return next(specifier.startsWith("@/") ? ${JSON.stringify(src)} + specifier.slice(2) : specifier, context);
+    };
+    export const load = (url, context, next) => url === ${JSON.stringify(boundaryUrl)}
+      ? next(url, { ...context, format: "module" }) : next(url, context);
+  `)}`);
+  const cleared = [];
+  globalThis.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent: (event) => cleared.push(event.type) };
+  const storage = await import("../src/utils/accountStorage.mjs");
+  const { default: Boundary } = await import(boundaryUrl);
+  const render = (status, user) => { globalThis.qaSession = { status, data: user ? { user } : null }; Boundary(); };
+
+  render("authenticated", { id: "abc" });
+  assert.equal(storage.getActiveAccountOwner(), "account:abc");
+  cleared.length = 0;
+  render("authenticated", { lookupUnavailable: true }); // blip: no id from the database lookup
+  assert.equal(storage.getActiveAccountOwner(), "account:abc", "still this account");
+  assert.deepEqual(cleared, [], "no ACCOUNT_DATA_CLEARED during the blip");
+  render("authenticated", { id: "abc" });
+  assert.deepEqual(cleared, [], "recovering is not a switch either");
+  render("authenticated", { id: "other", lookupUnavailable: true });
+  assert.equal(storage.getActiveAccountOwner(), "account:other", "a JWT for another account is a real switch");
+  assert.ok(cleared.includes(storage.ACCOUNT_DATA_CLEARED));
+
+  globalThis.qaRef = undefined; // first load during a blip: the JWT id is used as usual
+  render("authenticated", { id: "first", lookupUnavailable: true });
+  assert.equal(storage.getActiveAccountOwner(), "account:first");
+  delete globalThis.window;
+  delete globalThis.qaSession;
+  delete globalThis.qaRef;
+});
+
+test("a song the server skipped for now (pendingIds) shows its retry screen, never 'removed'", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { default: ts } = await import("typescript");
+  const src = new URL("../src/", import.meta.url).href;
+  const landingUrl = `${src}components/SongLanding.jsx`;
+  const source = ts.transpileModule(readFileSync(new URL(landingUrl), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  // Hooks are a tiny inline runtime; elements are plain { type, props } objects; the server answer is globalThis.qaResponse.
+  register(`data:text/javascript,${encodeURIComponent(`
+    let landing;
+    export const initialize = (data) => { landing = data.source; };
+    const stub = (code) => ({ url: "data:text/javascript," + encodeURIComponent(code), shortCircuit: true });
+    const landingStubs = {
+      "react": "export const useState = (value) => globalThis.qaState(value); export const useEffect = (fn) => { globalThis.qaEffects.push(fn); };",
+      "react/jsx-runtime": "export const jsx = (type, props) => ({ type, props }); export const jsxs = jsx;",
+      "react-redux": "export const useDispatch = () => () => {};",
+      "lucide-react": "export const Play = () => null;",
+      "@/components/StatusScreen/StatusScreen": "export default function StatusScreen() {}",
+      "@/utils/playHome": "export const playHomeTracks = () => {};",
+    };
+    export const resolve = (specifier, context, next) => {
+      if (context.parentURL === ${JSON.stringify(landingUrl)} && specifier in landingStubs) return stub(landingStubs[specifier]);
+      if (specifier === "@/services/http") return stub("export const requestJson = async () => globalThis.qaResponse;");
+      if (!specifier.startsWith("@/")) return next(specifier, context);
+      const path = specifier.slice(2);
+      return next(${JSON.stringify(src)} + path + (/\\.[a-z]+$/.test(path) ? "" : ".js"), context);
+    };
+    export const load = (url, context, next) => url === ${JSON.stringify(landingUrl)}
+      ? { format: "module", source: landing, shortCircuit: true } : next(url, context);
+  `)}`, { data: { source } });
+  const { hydrateYouTubeTracks } = await import("../src/services/libraryApi.js");
+  const { default: SongLanding } = await import(landingUrl);
+  const id = "abcdefghijk";
+
+  globalThis.qaResponse = { tracks: [], pendingIds: [id] };
+  const [pending] = await hydrateYouTubeTracks([id], { retainUnavailable: true });
+  assert.equal(pending.metadataPending, true, "skipped, not gone");
+  assert.notEqual(pending.unavailableReason, "Video unavailable or private");
+
+  const screen = async (response) => {
+    globalThis.qaResponse = response;
+    const slots = [];
+    let slot = 0;
+    globalThis.qaState = (initial) => { const key = slot++; if (!(key in slots)) slots[key] = initial; return [slots[key], (value) => { slots[key] = value; }]; };
+    const render = () => { slot = 0; globalThis.qaEffects = []; return SongLanding({ id }); };
+    render();
+    globalThis.qaEffects.forEach((fn) => fn());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return render().props;
+  };
+  assert.match((await screen({ tracks: [], pendingIds: [id] })).message, /couldn’t load this song’s details right now/);
+  assert.equal((await screen({ tracks: [] })).title, "This song isn’t available", "a song the server didn't skip is still missing");
+  for (const name of ["qaResponse", "qaState", "qaEffects"]) delete globalThis[name];
+});
+
+test("logging out offline keeps everything; this device's data is cleared only after the server signed it out", async () => {
+  const src = new URL("../src/", import.meta.url).href;
+  const signOutUrl = `${src}utils/signOut.js`;
+  register(`data:text/javascript,${encodeURIComponent(`
+    const stub = (code) => ({ url: "data:text/javascript," + encodeURIComponent(code), shortCircuit: true });
+    const stubs = {
+      "next-auth/react": "export const signOut = (options) => globalThis.qaSignOut(options);",
+      "@/services/http": "export const invalidateClientCache = () => globalThis.qaOrder.push('cache');",
+      "./nativePlaybackAuthorization.mjs": "export const revokeDeviceNativePlaybackGrants = async () => { globalThis.qaOrder.push('revoke'); return true; };",
+    };
+    export const resolve = (specifier, context, next) => context.parentURL === ${JSON.stringify(signOutUrl)} && specifier in stubs
+      ? stub(stubs[specifier])
+      : next(specifier === "./userError" ? "./userError.js" : specifier, context);
+  `)}`);
+  const storage = await import("../src/utils/accountStorage.mjs");
+  const { signOutWithPrivacy } = await import(signOutUrl);
+  const navigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const setOnline = (onLine) => Object.defineProperty(globalThis, "navigator", { value: { onLine }, configurable: true });
+  globalThis.window = { dispatchEvent() {}, location: { href: "/library" } };
+  globalThis.qaOrder = [];
+  storage.setActiveAccountOwner("account:abc");
+  let generation = storage.accountStorageGeneration();
+
+  setOnline(false);
+  globalThis.qaSignOut = async () => { globalThis.qaOrder.push("signout"); };
+  await assert.rejects(signOutWithPrivacy({ callbackUrl: "/" }), (error) => error.message === "You’re offline. Connect to the internet to log out.");
+  assert.deepEqual(globalThis.qaOrder, [], "no request, nothing cleared");
+  assert.equal(storage.getActiveAccountOwner(), "account:abc");
+  assert.equal(storage.accountStorageGeneration(), generation);
+
+  setOnline(true);
+  globalThis.qaSignOut = async () => { globalThis.qaOrder.push("signout"); throw new Error("sign-out request failed"); };
+  await assert.rejects(signOutWithPrivacy({ callbackUrl: "/" }));
+  assert.equal(storage.accountStorageGeneration(), generation, "a failed request leaves the caches alone");
+  assert.equal(storage.getActiveAccountOwner(), "account:abc");
+
+  globalThis.qaOrder = [];
+  globalThis.qaSignOut = async (options) => { globalThis.qaOrder.push(`signout:${options.redirect}`); return { url: "https://heykasa.test/" }; };
+  await signOutWithPrivacy({ callbackUrl: "/" });
+  assert.deepEqual(globalThis.qaOrder, ["revoke", "signout:false", "cache"], "revoke while signed in, then sign out, then clear");
+  assert.equal(storage.accountStorageGeneration(), generation + 1);
+  assert.equal(storage.getActiveAccountOwner(), null);
+  assert.equal(globalThis.window.location.href, "https://heykasa.test/", "then goes where next-auth said");
+  assert.deepEqual(await signOutWithPrivacy({ redirect: false }), { url: "https://heykasa.test/" }, "redirect: false hands back the result");
+
+  if (navigator) Object.defineProperty(globalThis, "navigator", navigator); else delete globalThis.navigator;
+  for (const name of ["window", "qaOrder", "qaSignOut"]) delete globalThis[name];
+});
