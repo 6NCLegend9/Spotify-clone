@@ -40,3 +40,25 @@ test("the in-app notice announces this policy version", () => {
   const notice = PRODUCT_NOTIFICATIONS.find((item) => item.href === "/privacy");
   assert.equal(notice.createdAt.slice(0, 10), "2026-12-15");
 });
+
+test("web matches the phones' Song | Video switch, mini player and tab bar", () => {
+  const media = read("src/components/MusicPlayer/MediaPresentation.tsx");
+  assert.match(media, /role="radiogroup" aria-label="Show"/);
+  assert.match(media, /role="radio" data-mode=\{name\}\s+aria-checked=\{video === value\} tabIndex=\{video === value \? 0 : -1\} onClick=\{\(\) => persistVideoMode\(value\)\}/, "roving tabindex, same persisted state");
+  assert.match(media, /\["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"\]/);
+  assert.match(read("src/components/MusicPlayer/mediaPresentation.module.css"), /\.modeSwitch button \{ width: 81px; height: 38px;/);
+  const dock = read("src/components/MusicPlayer/PlayerDock.tsx");
+  assert.match(dock, /<div className=\{styles\.mobile\}>\s*<div className=\{styles\.mobileFavourite\}>\{props\.favourite\}<\/div>/, "heart first in the phone row");
+  assert.match(dock, /dy < -28[\s\S]*Math\.abs\(dx\) > 58/, "swipe thresholds from NowPlaying.kt");
+  assert.match(read("src/components/MusicPlayer/playerDock.module.css"), /@media \(max-width: 359px\) \{ \.mobilePrevious, \.mobileFavourite \{ display: none; \} \}/);
+  const css = read("src/app/globals.css");
+  assert.match(css, /\.app-tab \{[^}]*min-height: 55px;[^}]*font-size: 11px;\s*font-weight: 700;\s*color: var\(--muted\);/);
+  assert.doesNotMatch(read("src/components/Layout/MobileTabBar.jsx"), /size=\{26\}/);
+});
+
+test("the newest screens follow the user's accent", () => {
+  for (const file of ["src/components/LocalFiles/LocalFilesView.jsx", "src/components/Equalizer/EqualizerPanel.jsx", "src/components/SongRequestButton.jsx"]) {
+    assert.doesNotMatch(read(file), /#[0-9a-fA-F]{6}\b/, `${file} uses tokens`);
+  }
+  assert.match(read("src/components/SongRequestButton.jsx"), /<EmptyState[\s\S]*secondaryLabel="Browse music"/);
+});

@@ -372,8 +372,12 @@ export default function AppShell({ children }) {
       </div>
       </JamProvider>
       <Toaster
-        position="top-center"
-        containerStyle={{
+        // Phones show notices at the bottom, above the mini player and tab bar, as the apps do.
+        position={isPhoneViewport ? "bottom-center" : "top-center"}
+        containerStyle={isPhoneViewport ? {
+          zIndex: 2147483647,
+          bottom: "calc(var(--mobile-player-h) + var(--mobile-tabbar-h) + 12px)",
+        } : {
           zIndex: 2147483647,
           top: "max(12px, env(safe-area-inset-top, 0px))",
         }}
