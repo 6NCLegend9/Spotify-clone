@@ -40,6 +40,9 @@ jobs:
         with:
           # The commit Desktop CI tested (a manual run uses the current main).
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # Full history and tags: the stale-commit check runs git merge-base --is-ancestor against
+          # the commit of the newest desktop-internal-v* tag.
+          fetch-depth: 0
       - name: Dispatch Desktop Release (internal channel)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,6 +52,11 @@ jobs:
           set -euo pipefail
           git fetch --quiet --tags origin
           version="$(node desktop/scripts/next-internal-version.mjs)"
+          # Empty: SOURCE_SHA is the same as or older than the newest internal build (a re-run of an old commit).
+          if [ -z "$version" ]; then
+            echo "### Unsigned desktop build skipped: \`$SOURCE_SHA\` is not newer than the newest internal build" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "Publishing unsigned internal desktop build $version from $SOURCE_SHA"
           gh workflow run desktop-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f channel=internal -f version="$version" -f minimum_version=1.0.0 -f source_sha="$SOURCE_SHA"
