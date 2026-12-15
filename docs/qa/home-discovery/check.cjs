@@ -72,7 +72,7 @@ const route = load('src/app/api/recommendations/route.js', {
   } },
   '@/utils/text': { cleanTitle: s => s, cleanArtist: s => s },
   '@/utils/explicitContent.mjs': explicit,
-  '@/utils/rateLimit': { getClientKey: () => 'test', isRateLimited: async () => ({ limited, retryAfter: 60 }) },
+  '@/utils/rateLimit': { getClientKey: () => 'test', rateLimitUserId: async () => '', isRateLimited: async () => ({ limited, retryAfter: 60 }) },
   '@/utils/recommendationSeeds.mjs': seeds,
   '@/utils/officialMusicSearch.mjs': music,
   '@/utils/songIdentity.mjs': identities,

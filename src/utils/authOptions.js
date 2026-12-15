@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import dbConnect from "@/utils/dbconnect";
 import GoogleProvider from "next-auth/providers/google";
 import UserData from "@/models/UserData";
-import { isRateLimited } from "@/utils/rateLimit";
+import { clientAddress, isRateLimited } from "@/utils/rateLimit";
 import {
   AuthError,
   AUTH_FAILURE_CODES,
@@ -40,7 +40,7 @@ export const authOptions = {
     CredentialsProvider({
       name: "Credentials",
       credentials: {},
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const email = normalizeEmail(credentials?.email);
         const password =
           typeof credentials?.password === "string"
@@ -52,11 +52,15 @@ export const authOptions = {
         }
         try {
           await dbConnect();
-          const rateLimit = await isRateLimited(`credentials:${email}`, {
-            windowMs: 15 * 60_000,
-            max: 10,
-          });
-          if (rateLimit.limited) {
+          // Per address and email, so a stranger cannot lock the owner out of their own account,
+          // plus a per-address ceiling so one address cannot try many accounts.
+          const client = clientAddress(req);
+          const window = { windowMs: 15 * 60_000 };
+          const [perAddress, perAccount] = await Promise.all([
+            isRateLimited(`credentials-ip:${client}`, { ...window, max: 50 }),
+            isRateLimited(`credentials:${client}:${email}`, { ...window, max: 10 }),
+          ]);
+          if (perAddress.limited || perAccount.limited) {
             logServerDiagnostic("provider", { code: "RATE_LIMITED" });
             throw new AuthError(AUTH_FAILURE_CODES.rateLimited);
           }

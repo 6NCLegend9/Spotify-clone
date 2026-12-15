@@ -5,7 +5,7 @@ import Genre from "@/models/Genre";
 import { searchMusicGenreSongs, searchMusicSimilarSongs, youtubeFetch } from "@/utils/youtubeApi";
 import { cleanArtist, cleanTitle } from "@/utils/text";
 import { isTrackAllowed } from "@/utils/explicitContent.mjs";
-import { getClientKey, isRateLimited } from "@/utils/rateLimit";
+import { getClientKey, isRateLimited, rateLimitUserId } from "@/utils/rateLimit";
 import { ensureSystemGenres } from "@/services/genreCatalog";
 import { normalizeGenreName } from "@/utils/genreTaxonomy";
 import {
@@ -165,7 +165,8 @@ function uniqueSongs(videos) {
 
 export async function GET(request) {
   try {
-    const rateLimit = await isRateLimited(getClientKey(request), { windowMs: 60_000, max: 12 });
+    const userId = await rateLimitUserId(request);
+    const rateLimit = await isRateLimited(getClientKey(request, "", userId), { windowMs: 60_000, max: 12 });
     if (rateLimit.limited) {
       return apiError("RATE_LIMITED", {
         retryAfter: rateLimit.retryAfter,

@@ -115,7 +115,7 @@ const shared = {
     handleApiError: (error) => Response.json({ error: String(error?.stack || error) }, { status: 500 }),
     readRequestJson: (request) => request.json(),
   },
-  "@/utils/rateLimit": { getClientKey: () => "qa", isRateLimited: async () => ({ limited: false }) },
+  "@/utils/rateLimit": { getClientKey: () => "qa", rateLimitUserId: async () => "", isRateLimited: async () => ({ limited: false }) },
   "@/utils/youtubeApi": youtube,
   "@/utils/dbconnect": { __esModule: true, default: async () => {} },
   "@/models/CatalogSong": { __esModule: true, default: model("catalogSongs") },
