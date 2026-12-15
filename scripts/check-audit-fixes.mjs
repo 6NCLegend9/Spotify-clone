@@ -283,3 +283,77 @@ test("Week on Kasa: one $inc upsert per account and song each week (catalog song
   assert.equal(calls.length, 5, "YouTube mode keeps only the once-per-account rule");
   assert.deepEqual(weekPulse.publicPulseTracks([{ id: "dQw4w9WgXcQ", plays: 2 }, { id: "aaaaaaaaaaa", plays: 9 }]), [{ id: "aaaaaaaaaaa" }, { id: "dQw4w9WgXcQ" }]);
 });
+
+// The real UpdatesBell in Chromium with fixture HTTP. Skipped where Playwright/esbuild or Chromium are missing
+// (the CI "check" job installs neither); run locally with node --test scripts/check-audit-fixes.mjs.
+async function bellPage() {
+  let chromium, esbuild;
+  try { ({ chromium } = await import("playwright")); esbuild = await import("esbuild"); } catch { return null; }
+  const { existsSync } = await import("node:fs");
+  if (!existsSync(chromium.executablePath())) return null;
+  const src = new URL("../src/", import.meta.url).pathname;
+  const stubs = {
+    "next/link": "export default ({ href, ...props }) => require('react').createElement('a', { ...props, href });",
+    "react-redux": "const store = { getState: () => ({ settings: {} }) }; const dispatch = () => {}; export const useDispatch = () => dispatch; export const useStore = () => store;",
+    "react-hot-toast": "const toast = (m) => window.qaToasts.push(String(m)); toast.success = toast; toast.error = toast; export default toast;",
+    "lucide-react": "export const Bell = () => null; export const X = () => null;",
+    "@/hooks/useAccountScope": "export default () => ({ key: 'A', owner: 'A', status: 'authenticated', isCurrent: () => true, isCurrentView: () => true });",
+    "@/services/http": "export const requestJson = (url, options = {}) => new Promise((resolve) => window.qaRequests.push({ url, method: options.method || 'GET', resolve }));",
+    "@/redux/features/playerSlice": "export const startYoutubePlayback = (payload) => ({ type: 'qa', payload });",
+  };
+  const built = await esbuild.build({
+    stdin: { contents: "import { createElement } from 'react'; import { createRoot } from 'react-dom/client'; import Bell from '@/components/UpdatesBell'; createRoot(document.getElementById('root')).render(createElement(Bell));", resolveDir: src, loader: "js" },
+    bundle: true, write: false, format: "iife", jsx: "automatic", loader: { ".js": "jsx" }, define: { "process.env.NODE_ENV": '"development"' }, logLevel: "silent",
+    plugins: [{ name: "qa", setup(build) {
+      build.onResolve({ filter: /.*/ }, (args) => args.path in stubs ? { path: args.path, namespace: "stub" } : args.path.startsWith("@/") ? build.resolve("./" + args.path.slice(2), { resolveDir: src, kind: args.kind }) : undefined);
+      build.onLoad({ filter: /.*/, namespace: "stub" }, (args) => ({ contents: stubs[args.path], loader: "js", resolveDir: src }));
+    } }],
+  });
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  page.on("pageerror", (error) => console.error("UpdatesBell page error:", error.message));
+  await page.setContent("<!doctype html><div id='root'></div>");
+  await page.evaluate(() => { window.qaToasts = []; window.qaRequests = []; });
+  await page.addScriptTag({ content: built.outputFiles[0].text });
+  return { browser, page };
+}
+const inviteItem = (n) => ({ id: `invite:64b00000000000000000000${n}:1`, type: "invite", title: "Playlist invite", body: `Invite ${n}`, unread: false, href: "", invite: { playlistId: `64b00000000000000000000${n}`, playlistName: `List ${n}` } });
+
+test("answering an invite keeps keyboard focus in the panel and a load already in flight cannot bring it back", async (t) => {
+  const qa = await bellPage();
+  if (!qa) return t.skip("Playwright, esbuild or Chromium not available");
+  const { browser, page } = qa;
+  try {
+    // Answers the oldest open request with that method.
+    const answer = async (method, value) => {
+      await page.waitForFunction((method) => window.qaRequests.some((entry) => entry.method === method), method);
+      await page.evaluate(({ method, value }) => {
+        const index = window.qaRequests.findIndex((entry) => entry.method === method);
+        window.qaRequests.splice(index, 1)[0].resolve(value);
+      }, { method, value });
+    };
+    await answer("GET", { items: [inviteItem(1), inviteItem(2), inviteItem(3)] });
+    await page.getByRole("button", { name: "Open notifications" }).click();
+    // Decline the middle invite: focus moves to the next row's first button.
+    await page.getByRole("button", { name: "Decline invite to List 2" }).focus();
+    await page.keyboard.press("Enter");
+    await answer("PATCH", { success: true });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Accept invite to List 3", null, { timeout: 2000 });
+    // Last row: focus moves to the previous row.
+    await page.getByRole("button", { name: "Accept invite to List 3" }).press("Enter");
+    await answer("PATCH", { success: true, data: { playlist: null } });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Accept invite to List 1", null, { timeout: 2000 });
+    // A refresh starts, then the last invite is declined before the refresh answers with it.
+    await page.evaluate(() => window.dispatchEvent(new Event("heykasa:follows-changed")));
+    assert.deepEqual(await page.evaluate(() => window.qaRequests.map(({ method, url }) => `${method} ${url}`)), ["GET /api/notifications"], "a refresh is in flight");
+    await page.getByRole("button", { name: "Decline invite to List 1" }).press("Enter");
+    await answer("PATCH", { success: true });
+    await page.waitForFunction(() => document.activeElement?.id === "updates-title", null, { timeout: 2000 });
+    await answer("GET", { items: [inviteItem(1)] });
+    await page.waitForTimeout(100);
+    assert.equal(await page.getByRole("button", { name: "Decline invite to List 1" }).count(), 0, "the answered invite stays gone");
+    assert.deepEqual(await page.evaluate(() => window.qaToasts), ["Invite to “List 2” declined.", "You joined “List 3”. It’s in your library now.", "Invite to “List 1” declined."]);
+  } finally {
+    await browser.close();
+  }
+});

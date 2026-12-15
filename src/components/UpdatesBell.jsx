@@ -120,6 +120,8 @@ function AccountUpdatesBell({ scope }) {
   const panelRef = useRef(null);
   const buttonRef = useRef(null);
   const knownUnreadRef = useRef(new Set());
+  // Row id to focus once an answered invite's row is gone ("" = the panel heading).
+  const focusAfterAnswerRef = useRef(null);
   const lastCheckRef = useRef(0);
   const authenticated = status === "authenticated";
 
@@ -240,8 +242,27 @@ function AccountUpdatesBell({ scope }) {
     }
   };
 
+  // Runs after the answered row is removed and the buttons are enabled again.
+  useEffect(() => {
+    if (answeringId || focusAfterAnswerRef.current === null) return;
+    const id = focusAfterAnswerRef.current;
+    focusAfterAnswerRef.current = null;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const row = id ? [...panel.querySelectorAll("[data-notification-id]")].find((element) => element.dataset.notificationId === id) : null;
+    (row?.querySelector("button:not(:disabled), a[href]") || panel.querySelector("#updates-title"))?.focus();
+  }, [answeringId, items]);
+
+  const removeAnsweredRow = (item) => {
+    const index = items.findIndex((entry) => entry.id === item.id);
+    focusAfterAnswerRef.current = (items[index + 1] || items[index - 1])?.id || "";
+    setItems((current) => current.filter((entry) => entry.id !== item.id));
+  };
+
   const answerInvite = async (item, accept) => {
     if (!authenticated || !isCurrent() || answeringId || !item?.invite?.playlistId) return;
+    // A load already in flight must not bring the answered invite back.
+    loadVersionRef.current += 1;
     setAnsweringId(item.id);
     const name = item.invite.playlistName;
     try {
@@ -254,7 +275,8 @@ function AccountUpdatesBell({ scope }) {
         fallbackMessage: "Please try again in a moment.",
       });
       if (!isCurrent()) return;
-      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      loadVersionRef.current += 1;
+      removeAnsweredRow(item);
       if (accept) {
         notifyPlaylistChanged({ owner: scopeRef.current.owner, playlist: response?.data?.playlist });
         toast.success(`You joined “${name}”. It’s in your library now.`);
@@ -264,7 +286,8 @@ function AccountUpdatesBell({ scope }) {
     } catch (error) {
       if (!isCurrent() || error?.name === "AbortError") return;
       // An expired or withdrawn invite cannot be answered again.
-      if (error?.code === "NOT_FOUND") setItems((current) => current.filter((entry) => entry.id !== item.id));
+      if (error?.code === "NOT_FOUND") removeAnsweredRow(item);
+      else focusAfterAnswerRef.current = item.id; // the disabled button lost focus; return it to this row
       toast.error(error?.message || "Please try again in a moment.");
     } finally {
       if (mountedRef.current) setAnsweringId("");
@@ -327,7 +350,7 @@ function AccountUpdatesBell({ scope }) {
             className="fixed right-3 top-[72px] z-50 w-[calc(100vw-1.5rem)] max-w-[26rem] overflow-hidden rounded-2xl border border-white/10 bg-[#0C1C38] text-white shadow-dock md:right-6"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-              <h2 id="updates-title" className="text-lg font-semibold">Notifications</h2>
+              <h2 id="updates-title" tabIndex={-1} className="text-lg font-semibold">Notifications</h2>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -349,6 +372,7 @@ function AccountUpdatesBell({ scope }) {
               ) : items.map((item) => (
                 <article
                   key={item.id}
+                  data-notification-id={item.id}
                   className={`rounded-xl border p-3.5 ${item.unread ? "border-[#0E7385]/25 bg-[#0E7385]/5" : "border-white/10 bg-white/5"}`}
                 >
                   <div className="updates-item">
