@@ -61,7 +61,7 @@ import {
   shouldAllowRendererNavigation,
 } from "./security.mjs";
 import { DesktopUpdater } from "./updater.mjs";
-import { isPlaybackCommand, sanitizePlaybackState } from "./playback.mjs";
+import { isPlaybackCommand, onlyProgressChanged, sanitizePlaybackState } from "./playback.mjs";
 import { shouldResetRendererCache } from "./cachePolicy.mjs";
 import { effectiveUpdateChannel, rendererSelectableUpdateChannel } from "./updateChannel.mjs";
 import { DESKTOP_BUILD_CHANNEL } from "./buildInfo.mjs";
@@ -1197,7 +1197,13 @@ function registerIpcHandlers() {
   }));
 
   secureHandle("heykasa:playback:report", (state) => {
+    const previous = playbackState;
     playbackState = sanitizePlaybackState(state);
+    if (onlyProgressChanged(previous, playbackState)) {
+      // Once a second while playing: only the mini player's progress line needs it.
+      if (miniWindow && !miniWindow.isDestroyed()) miniWindow.webContents.send("heykasa:playback:state", playbackState);
+      return playbackState;
+    }
     broadcastPlayback();
     syncMediaKeys();
     return playbackState;

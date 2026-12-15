@@ -5,6 +5,12 @@ import { useSelector, useStore } from "react-redux";
 import { useJam } from "@/components/Jam/JamProvider";
 import { DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_PREV_EVENT, DESKTOP_SKIP_EVENT } from "@/utils/jam.mjs";
 import { nowPlayingUpdate } from "@/utils/androidNowPlaying.mjs";
+import { playbackOwner } from "@/utils/playbackOwner.mjs";
+import { useLocalPlayer, getLocalPlayerState } from "@/components/LocalFiles/localPlayerStore";
+import { youtubePlaybackClock } from "@/components/MusicPlayer/playbackClock";
+
+// Whole seconds for the desktop (its mini player draws a progress line); 0..86400 like its sanitizer.
+const wholeSeconds = (value) => Math.min(86400, Math.max(0, Math.floor(Number(value) || 0)));
 
 function desktopPlaybackApi() {
   if (typeof window === "undefined") return null;
@@ -27,22 +33,32 @@ export default function useDesktopPlaybackBridge() {
   const canPlay = Boolean(video?.id) && !isJamGuest;
   const canSkip = Boolean(video?.id) && (!isJamGuest || jam?.hasAux === true);
   const canPrev = Boolean(video?.id) && !isJamGuest;
+  // A loaded "Your files" track owns the desktop's controls, title and tray until a YouTube song starts.
+  const localActive = useLocalPlayer((state) => state.active);
+  const localPlaying = useLocalPlayer((state) => state.playing);
+  const localFile = useLocalPlayer((state) => state.files.find((file) => file.id === state.currentId) || null);
+  const owner = playbackOwner({ localActive, youtubeHasTrack: Boolean(video?.id) });
 
   useEffect(() => {
     const api = desktopPlaybackApi();
     if (!api) return undefined;
-    void api.report({
-      hasTrack: Boolean(video?.id),
-      playing: Boolean(isPlaying && video?.id),
-      canPlay,
-      canSkip,
-      canPrev,
-      title: video?.title || "",
-      artist: video?.channel || "",
-      artwork: video?.thumbnail || "",
-    });
-    return undefined;
-  }, [canPlay, canPrev, canSkip, isPlaying, video]);
+    // shortcut: local artwork is a data: URL the desktop drops (https only), so none is sent.
+    const base = owner === "local"
+      ? { hasTrack: true, playing: localPlaying, canPlay: true, canSkip: true, canPrev: true, title: localFile?.title || "", artist: localFile?.artist || "", artwork: "" }
+      : { hasTrack: Boolean(video?.id), playing: Boolean(isPlaying && video?.id), canPlay, canSkip, canPrev, title: video?.title || "", artist: video?.channel || "", artwork: video?.thumbnail || "" };
+    const progress = () => (owner === "local" ? getLocalPlayerState() : youtubePlaybackClock.read());
+    let sent = null;
+    const send = () => {
+      const { position, duration } = progress();
+      sent = wholeSeconds(position);
+      void api.report({ ...base, position: sent, duration: wholeSeconds(duration) });
+    };
+    send();
+    if (!base.playing) return undefined;
+    // Once a second at most: the IPC round-trip redraws the mini player's progress line.
+    const timer = window.setInterval(() => { if (wholeSeconds(progress().position) !== sent) send(); }, 1000);
+    return () => window.clearInterval(timer);
+  }, [canPlay, canPrev, canSkip, isPlaying, localFile, localPlaying, owner, video]);
 
   // Android app: the system media card and keep-screen-on follow the page's player.
   // The app sends card buttons back as the same window events the Windows app uses.

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { EventEmitter } from "node:events";
-import { sanitizePlaybackState } from "../src/playback.mjs";
+import { onlyProgressChanged, sanitizePlaybackState } from "../src/playback.mjs";
 import { catalogTrack } from "../../src/utils/catalogShape.mjs";
 
 // Execute the actual Electron lifecycle functions with controlled window events.
@@ -196,8 +196,35 @@ for (const crash of [false, true]) {
   // The same report useDesktopPlaybackBridge sends for state.player.youtubeVideo.
   const state = sanitizePlaybackState({ hasTrack: true, playing: true, canPlay: true, canSkip: true, canPrev: true,
     title: track.title, artist: track.channel, artwork: track.thumbnail, ...track });
-  assert.deepEqual(state, { hasTrack: true, playing: true, canPlay: true, canSkip: true, canPrev: true,
+  assert.deepEqual(state, { duration: 280, hasTrack: true, playing: true, canPlay: true, canSkip: true, canPrev: true,
     title: "California Love", artist: "2Pac, Dr. Dre", artwork: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg" });
   assert.equal(sanitizePlaybackState({ hasTrack: true, title: "Untitled", artist: catalogTrack({ _id: "x", title: "Untitled" }).channel }).artist, "");
 }
-console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure, renderer crash and catalog song state");
+{
+  // Progress for the mini player's line: whole seconds, clamped, left out when not finite.
+  const report = { hasTrack: true, playing: true, canPlay: true, title: "A", position: 12.9, duration: 200.2 };
+  assert.deepEqual([sanitizePlaybackState(report).position, sanitizePlaybackState(report).duration], [12, 200]);
+  assert.deepEqual([sanitizePlaybackState({ ...report, position: -4, duration: 1e9 }).position, sanitizePlaybackState({ ...report, position: -4, duration: 1e9 }).duration], [0, 86400]);
+  for (const bad of [NaN, Infinity, "12", null, undefined, {}]) {
+    const state = sanitizePlaybackState({ ...report, position: bad, duration: bad });
+    assert.equal("position" in state, false, `position ${String(bad)} is dropped`);
+    assert.equal("duration" in state, false, `duration ${String(bad)} is dropped`);
+  }
+  assert.equal("position" in sanitizePlaybackState(null), false);
+  const a = sanitizePlaybackState(report), b = sanitizePlaybackState({ ...report, position: 13 });
+  assert.equal(onlyProgressChanged(a, b), true, "a tick only moves the line");
+  assert.equal(onlyProgressChanged(a, sanitizePlaybackState({ ...report, playing: false })), false, "pause refreshes tray/thumbar/title");
+  assert.equal(onlyProgressChanged(sanitizePlaybackState(null), a), false, "the first track refreshes everything");
+  const reportStart = source.indexOf('secureHandle("heykasa:playback:report"');
+  const reportHandler = source.slice(reportStart, source.indexOf("ipcMain.handle", reportStart));
+  assert.match(reportHandler, /onlyProgressChanged\(previous, playbackState\)/);
+  assert.match(reportHandler, /miniWindow\.webContents\.send\("heykasa:playback:state", playbackState\)/, "progress-only reports still reach the mini player");
+  // The mini player draws the phones' 2px line and updates it from heykasa:playback:state without re-rendering the controls.
+  const html = fs.readFileSync(new URL("../src/miniPlayer.html", import.meta.url), "utf8");
+  assert.match(html, /\.progress \{ position: absolute; left: 11px; right: 11px; bottom: 0; height: 2px;/);
+  assert.match(html, /<div class="progress" aria-hidden="true"><span id="progress"/);
+  assert.match(html, /position \/ duration/);
+  assert.match(html, /if \(key === renderedKey && line\) \{ line\.style\.width = progressWidth\(state\); return; \}/);
+  for (const id of ["prev", "play", "skip", "open", "hide"]) assert.match(html, new RegExp(`id="${id}"`), `keeps #${id}`);
+}
+console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure, renderer crash, catalog song state and progress reports");

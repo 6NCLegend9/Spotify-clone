@@ -50,3 +50,6 @@ export function publishPlaybackTick({
   commitPosition?.(snapshot.position);
   return timestamp;
 }
+
+// The YouTube player's clock, shared so useDesktopPlaybackBridge can report position/duration.
+export const youtubePlaybackClock = createPlaybackClockStore();
