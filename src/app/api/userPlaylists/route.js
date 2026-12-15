@@ -23,7 +23,7 @@ import {
 } from "@/utils/playlistThemes";
 import { getAuthenticatedAccount } from "@/utils/userAccount";
 import { youtubeFetch } from "@/utils/youtubeApi";
-import { canViewPlaylist, hasInvite, libraryPlaylistFilter, withInvite, withoutInvite } from "@/utils/playlistAccess.mjs";
+import { canViewPlaylist, hasInvite, libraryPlaylistFilter, recentlyDeclined, withDecline, withInvite, withoutInvite } from "@/utils/playlistAccess.mjs";
 import { filterDiscoveryMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { mutateDocument } from "@/utils/documentMutation.mjs";
 import { getPlaylistItems, playlistItemChanges } from "@/utils/playlistItems.mjs";
@@ -310,7 +310,7 @@ export async function PATCH(req){
             changes.subgenre = typeof value === "string" ? value.trim().slice(0, 48) : "";
         } else if (action === "cover") {
             changes.coverImage = await validatedCover(value == null ? "" : value);
-        } else if (action === "addCollaborator") {
+        } else if (action === "addCollaborator" || action === "withdrawInvite") {
             const collaboratorEmail = typeof email === "string"
                 ? email.trim().toLowerCase().slice(0, 254)
                 : "";
@@ -320,7 +320,7 @@ export async function PATCH(req){
                 });
             }
             collaborator = await User.findOne({ email: collaboratorEmail }).select("_id").lean();
-            if (collaborator && collaborator._id.toString() === user._id.toString()) {
+            if (action === "addCollaborator" && collaborator && collaborator._id.toString() === user._id.toString()) {
                 return apiError("VALIDATION_ERROR", {
                     message: "You already own this playlist",
                 });
@@ -337,7 +337,10 @@ export async function PATCH(req){
             });
         }
 
+        // Set when an invite write is skipped, so the same work is done either way (see below).
+        let skipped = false;
         const playlist = await mutateDocument(Playlist, playlistId, (current) => {
+            skipped = false;
             const collaborators = current.collaborators || [];
             const now = Date.now();
             if (answering) {
@@ -351,6 +354,8 @@ export async function PATCH(req){
             let fields = changes;
             if (answering) {
                 fields = { pendingCollaborators: withoutInvite(current.pendingCollaborators, user._id, now) };
+                // Remembered so the owner's re-invites within 30 days do not notify them again.
+                if (action === "declineInvite") fields.declinedInvites = withDecline(current.declinedInvites, user._id, now);
                 if (action === "acceptInvite") {
                     if (collaborators.length >= MAX_COLLABORATORS) {
                         throw new ApiRouteError("VALIDATION_ERROR", { message: `This playlist already has ${MAX_COLLABORATORS} collaborators` });
@@ -362,9 +367,19 @@ export async function PATCH(req){
                 if (collaborators.length >= MAX_COLLABORATORS) {
                     throw new ApiRouteError("VALIDATION_ERROR", { message: `A playlist can have up to ${MAX_COLLABORATORS} collaborators` });
                 }
-                if (!collaborator || collaborators.some((id) => String(id) === String(collaborator._id))) return null;
+                if (!collaborator || collaborators.some((id) => String(id) === String(collaborator._id))
+                    || recentlyDeclined(current.declinedInvites, collaborator._id, now)) {
+                    skipped = true;
+                    return null;
+                }
                 // An invite, not access: they join only after accepting it from their notifications.
                 fields = { pendingCollaborators: withInvite(current.pendingCollaborators, collaborator._id, now) };
+            } else if (action === "withdrawInvite") {
+                if (!collaborator || !hasInvite(current.pendingCollaborators, collaborator._id, now)) {
+                    skipped = true;
+                    return null;
+                }
+                fields = { pendingCollaborators: withoutInvite(current.pendingCollaborators, collaborator._id, now) };
             } else if (action === "removeCollaborator") {
                 const remaining = collaborators.filter((id) => String(id) !== body.collaboratorId);
                 if (remaining.length === collaborators.length) return null;
@@ -373,9 +388,17 @@ export async function PATCH(req){
             if (Object.entries(fields).every(([key, entry]) => current[key] === entry)) return null;
             return { ...fields, ...playlistItemChanges(current, getPlaylistItems(current)) };
         }, leaving ? { collaborators: user._id } : answering ? { "pendingCollaborators.user": user._id } : { user: user._id });
-        // Same answer whether or not the email has an account: no playlist, no collaborator fields.
+        if (skipped) {
+            // One lookup + one write on every path: this update cannot match (__v is never negative).
+            // shortcut: query plans and payload sizes still differ slightly, so timing is closer, not identical; add a fixed response delay if that ever matters.
+            await Playlist.findOneAndUpdate({ _id: playlist._id, __v: -1 }, { $inc: { __v: 1 } }, { returnDocument: "after", runValidators: true }).lean();
+        }
+        // Same answer whether or not the email has an account or an invite: no playlist, no collaborator fields.
         if (action === "addCollaborator") {
             return NextResponse.json({ success: true, message: "If that email has a HeyKasa account, they'll get an invite." });
+        }
+        if (action === "withdrawInvite") {
+            return NextResponse.json({ success: true, message: "If you invited that email, the invite is withdrawn." });
         }
         if (leaving) return NextResponse.json({ success: true, message: "You left this playlist." });
         if (action === "declineInvite") return NextResponse.json({ success: true, message: "Invite declined." });

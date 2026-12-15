@@ -51,6 +51,14 @@ const fileSchema = new mongoose.Schema(
         invitedAt: { type: Date, required: true },
       }
     ],
+    // Who declined an invite here and when: re-invites within 30 days are skipped. Never serialized.
+    declinedInvites: [
+      {
+        _id: false,
+        user: { type: mongoose.Schema.Types.ObjectId, ref: "user", required: true },
+        declinedAt: { type: Date, required: true },
+      }
+    ],
     visibility: {
       type: String,
       enum: ["public", "private"],
@@ -104,6 +112,7 @@ const fileSchema = new mongoose.Schema(
 fileSchema.index({ user: 1, updatedAt: -1 });
 fileSchema.index({ collaborators: 1 });
 fileSchema.index({ "pendingCollaborators.user": 1 });
+fileSchema.index({ "declinedInvites.user": 1 });
 fileSchema.index({ likedBy: 1 });
 
 export default mongoose.models.playlist || mongoose.model("playlist", fileSchema, "playlist");

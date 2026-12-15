@@ -50,6 +50,24 @@ export function withInvite(pending, userId, now = Date.now()) {
     .slice(-MAX_PENDING_INVITES);
 }
 
+// A decline is remembered (newest last, capped) so re-invites within the TTL are
+// skipped silently instead of notifying the person again.
+export const MAX_DECLINED_INVITES = 50;
+
+export function recentlyDeclined(declined, userId, now = Date.now()) {
+  const id = identity(userId);
+  return Boolean(id) && (Array.isArray(declined) ? declined : []).some((entry) => {
+    const at = new Date(entry?.declinedAt ?? NaN).getTime();
+    return identity(entry?.user) === id && Number.isFinite(at) && at <= now && now - at < INVITE_TTL_MS;
+  });
+}
+
+export function withDecline(declined, userId, now = Date.now()) {
+  const id = identity(userId);
+  return [...(Array.isArray(declined) ? declined : []).filter((entry) => identity(entry?.user) !== id), { user: userId, declinedAt: new Date(now) }]
+    .slice(-MAX_DECLINED_INVITES);
+}
+
 // Playlists (owner populated with userName) → the invites this user can still answer.
 export function invitesForUser(playlists, userId, now = Date.now()) {
   const id = identity(userId);

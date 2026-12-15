@@ -190,13 +190,15 @@ test("account deletion removes only the owner's legacy personal tags and their J
   });
   const invitedTo = await Playlist.create({ name: "Theirs", user: collaborator._id, pendingCollaborators: [
     { user: owner._id, invitedAt: new Date() }, { user: outsider._id, invitedAt: new Date() },
-  ] });
+  ], declinedInvites: [{ user: owner._id, declinedAt: new Date() }, { user: outsider._id, declinedAt: new Date() }] });
   const result = await route.POST(request("POST", "/api/deleteAccount", { confirm: "DELETE", acknowledged: true }));
   assert.equal(result.status, 200);
   assert.equal(await User.exists({ _id: owner._id }), null);
   assert.deepEqual((await tags.distinct("displayName")).sort(), ["Everyone", "Theirs"]);
   assert.deepEqual((await Playlist.findById(invitedTo._id).lean()).pendingCollaborators.map((invite) => String(invite.user)),
     [String(outsider._id)], "the deleted account's pending invites are removed");
+  assert.deepEqual((await Playlist.findById(invitedTo._id).lean()).declinedInvites.map((entry) => String(entry.user)),
+    [String(outsider._id)], "the deleted account's declines are removed");
   const rooms = await JamRoom.find({}).sort({ code: 1 }).lean();
   assert.deepEqual(rooms.map(({ code, members, removedMembers }) => [code, members, removedMembers]), [
     ["JOINED", [otherId], []],
@@ -493,9 +495,18 @@ test("an invite gives no access until accepted; accept, decline, expiry and leav
   await read(await patch({ action: "declineInvite" }));
   assert.deepEqual((await stored()).pendingCollaborators, []);
   assert.deepEqual((await stored()).collaborators.map(String), [String(collaborator._id)]);
+  assert.deepEqual((await stored()).declinedInvites.map((entry) => String(entry.user)), [String(outsider._id)]);
 
   actor = owner;
+  const reinvite = await read(await patch({ action: "addCollaborator", email: "outsider@example.test" }));
+  assert.equal(reinvite.message, "If that email has a HeyKasa account, they'll get an invite.", "the owner's answer does not change");
+  assert.deepEqual((await stored()).pendingCollaborators, [], "a re-invite within 30 days of a decline is skipped");
+  actor = outsider;
+  assert.deepEqual(await invites(), [], "so the declined person is not notified again");
+  await Playlist.updateOne({ _id: playlist._id }, { $set: { "declinedInvites.0.declinedAt": new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
+  actor = owner;
   await read(await patch({ action: "addCollaborator", email: "outsider@example.test" }));
+  assert.deepEqual((await stored()).pendingCollaborators.map((entry) => String(entry.user)), [String(outsider._id)], "a decline older than 30 days no longer blocks");
   await Playlist.updateOne({ _id: playlist._id }, { $set: { "pendingCollaborators.0.invitedAt": new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
   actor = outsider;
   assert.deepEqual(await invites(), [], "an expired invite is not shown");
@@ -506,6 +517,53 @@ test("an invite gives no access until accepted; accept, decline, expiry and leav
   await read(await patch({ action: "removeCollaborator", collaboratorId: String(collaborator._id) }));
   assert.deepEqual(await library(), [], "leaving removes it from the library");
   await read(await songs.POST(songRequest("POST", playlist, { song: C })), 403);
+  assert.deepEqual((await stored()).declinedInvites.map((entry) => String(entry.user)), [String(outsider._id)], "leaving is not a decline");
+  actor = owner;
+  await read(await patch({ action: "addCollaborator", email: "collaborator@example.test" }));
+  assert.deepEqual((await stored()).pendingCollaborators.map((entry) => String(entry.user)), [String(collaborator._id)], "someone who left can be invited again");
+});
+
+test("the owner can withdraw an invite; the answer and the database work are the same whatever the email", async () => {
+  const playlist = await fixture({ visibility: "private" });
+  let writes = 0, reads = 0;
+  const counted = new Proxy(Playlist, { get(target, key) {
+    const value = Reflect.get(target, key);
+    if (key === "findOneAndUpdate") return (...args) => { writes += 1; return value.apply(target, args); };
+    if (key === "findById") return (...args) => { reads += 1; return value.apply(target, args); };
+    return typeof value === "function" ? value.bind(target) : value;
+  } });
+  const { main: route } = handlers(counted);
+  const patch = (body) => route.PATCH(request("PATCH", "/api/userPlaylists", { playlistId: String(playlist._id), ...body }));
+  const pending = async () => (await Playlist.findById(playlist._id).lean()).pendingCollaborators.map((entry) => String(entry.user));
+  const work = async (body) => {
+    writes = 0; reads = 0;
+    const answer = await read(await patch(body));
+    return { answer, writes, reads };
+  };
+
+  const invited = await work({ action: "addCollaborator", email: "collaborator@example.test" });
+  const noAccount = await work({ action: "addCollaborator", email: "nobody@example.test" });
+  assert.deepEqual(noAccount, invited, "one lookup and one write either way");
+  assert.deepEqual(await pending(), [String(collaborator._id)]);
+
+  actor = collaborator;
+  await read(await patch({ action: "withdrawInvite", email: "collaborator@example.test" }), 403);
+  assert.deepEqual(await pending(), [String(collaborator._id)], "only the owner withdraws");
+
+  actor = owner;
+  const withdrawn = await work({ action: "withdrawInvite", email: "Collaborator@Example.test " });
+  assert.equal(withdrawn.answer.message, "If you invited that email, the invite is withdrawn.");
+  assert.equal(JSON.stringify(withdrawn.answer).includes("Collaborator"), false);
+  assert.deepEqual(await pending(), [], "the invite is gone");
+  assert.equal((await Playlist.findById(playlist._id).lean()).declinedInvites?.length || 0, 0, "a withdrawal is not a decline");
+  const notInvited = await work({ action: "withdrawInvite", email: "outsider@example.test" });
+  const unknown = await work({ action: "withdrawInvite", email: "nobody@example.test" });
+  assert.deepEqual(notInvited, withdrawn);
+  assert.deepEqual(unknown, withdrawn);
+  await read(await patch({ action: "withdrawInvite", email: "" }), 400);
+
+  actor = collaborator;
+  await read(await patch({ action: "acceptInvite" }), 404);
 });
 
 test("the owner removes any collaborator, a collaborator can only leave, an outsider can do neither", async () => {

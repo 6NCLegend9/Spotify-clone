@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  INVITE_TTL_MS, MAX_PENDING_INVITES, activeInvites, canEditPlaylist, canViewPlaylist, hasInvite,
-  invitedPlaylistFilter, invitesForUser, libraryPlaylistFilter, withInvite, withoutInvite,
+  INVITE_TTL_MS, MAX_DECLINED_INVITES, MAX_PENDING_INVITES, activeInvites, canEditPlaylist, canViewPlaylist, hasInvite,
+  invitedPlaylistFilter, invitesForUser, libraryPlaylistFilter, recentlyDeclined, withDecline, withInvite, withoutInvite,
 } from "../src/utils/playlistAccess.mjs";
 import { NOTIFICATION_ID, buildNotificationItems } from "../src/utils/accountNotifications.mjs";
 import { serializePlaylist } from "../src/utils/playlistThemes.js";
@@ -69,4 +69,25 @@ test("the invitee sees each live invite once with the inviter and playlist names
   const seen = buildNotificationItems({ authenticated: true, followedCount: 1, invites, seenIds: [sam.id], now: NOW });
   assert.equal(seen.items.find((item) => item.id === sam.id).unread, false);
   assert.equal(buildNotificationItems({ authenticated: false, invites }).items.some((item) => item.type === "invite"), false);
+});
+
+test("a decline blocks re-invites for 30 days, keeps one entry per person and the newest 50", () => {
+  const declined = withDecline([{ user: "me", declinedAt: new Date(NOW - 40 * DAY) }], "me", NOW);
+  assert.deepEqual(declined.map((entry) => [entry.user, entry.declinedAt.getTime()]), [["me", NOW]], "renewed, not duplicated");
+  assert.equal(recentlyDeclined(declined, "me", NOW), true);
+  assert.equal(recentlyDeclined(declined, "me", NOW + INVITE_TTL_MS - 1), true);
+  assert.equal(recentlyDeclined(declined, "me", NOW + INVITE_TTL_MS), false, "expires after 30 days");
+  assert.equal(recentlyDeclined(declined, "someone else", NOW), false);
+  assert.equal(recentlyDeclined([{ user: "me" }, null], "me", NOW), false, "malformed entries are ignored");
+  assert.equal(recentlyDeclined(undefined, "me", NOW), false);
+  const full = Array.from({ length: MAX_DECLINED_INVITES }, (_, index) => ({ user: `u${index}`, declinedAt: new Date(NOW - DAY) }));
+  const next = withDecline(full, "new", NOW);
+  assert.equal(next.length, MAX_DECLINED_INVITES);
+  assert.equal(next.some((entry) => entry.user === "u0"), false, "oldest dropped");
+  assert.equal(next.at(-1).user, "new");
+});
+
+test("the playlist DTO never carries who declined", () => {
+  const dto = serializePlaylist({ _id: "p1", name: "Road trip", user: "owner", collaborators: [], declinedInvites: [{ user: "guest", declinedAt: new Date(NOW) }] }, "owner");
+  assert.doesNotMatch(JSON.stringify(dto), /declined|guest/);
 });

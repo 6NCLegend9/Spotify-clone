@@ -80,7 +80,7 @@ export async function deletePlaylist(id) {
 
 // update playlist settings or collaborators
 export async function updatePlaylist(playlistId, action, value) {
-  const payload = action === "addCollaborator"
+  const payload = action === "addCollaborator" || action === "withdrawInvite"
     ? { playlistId, action, email: value }
     : action === "removeCollaborator"
       ? { playlistId, action, collaboratorId: value }
