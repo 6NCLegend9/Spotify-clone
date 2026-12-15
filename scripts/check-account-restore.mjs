@@ -109,3 +109,16 @@ test("saved song transitions restore from the export, bad entries dropped", () =
   assert.deepEqual(plan.transitions, [{ from: "dQw4w9WgXcQ", to: "hTWKbfoikeg", style: "blend", bars: 4 }]);
   assert.deepEqual(planAccountRestore(exportFile({})).transitions, []);
 });
+
+test("not-interested: restore and the feedback write keep the same 500-song cap", async () => {
+  const { RESTORE_LIMITS } = await import("../src/utils/accountRestore.mjs");
+  const { MAX_NOT_INTERESTED, updateFeedback } = await import("../src/utils/recommendationFeedback.mjs");
+  assert.equal(MAX_NOT_INTERESTED, 500);
+  assert.equal(RESTORE_LIMITS.notInterested, MAX_NOT_INTERESTED);
+  const ids = Array.from({ length: 500 }, (_, i) => `id${String(i).padStart(9, "0")}`);
+  const { notInterested } = updateFeedback({ notInterested: ids }, "notInterested", "newest00001", false);
+  assert.equal(notInterested.length, 500, "a restored full list is not cut to 200 by the next click");
+  assert.deepEqual([notInterested[0], notInterested.at(-1)], [ids[1], "newest00001"]);
+  const { snoozedTracks } = updateFeedback({ snoozedTracks: ids.slice(0, 200) }, "snoozedTracks", "newest00001", false);
+  assert.equal(snoozedTracks.length, 200);
+});
