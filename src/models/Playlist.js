@@ -43,6 +43,14 @@ const fileSchema = new mongoose.Schema(
         ref: "user"
       }
     ],
+    // Invited by the owner, not yet accepted: no access and not in their library.
+    pendingCollaborators: [
+      {
+        _id: false,
+        user: { type: mongoose.Schema.Types.ObjectId, ref: "user", required: true },
+        invitedAt: { type: Date, required: true },
+      }
+    ],
     visibility: {
       type: String,
       enum: ["public", "private"],
@@ -95,6 +103,7 @@ const fileSchema = new mongoose.Schema(
 
 fileSchema.index({ user: 1, updatedAt: -1 });
 fileSchema.index({ collaborators: 1 });
+fileSchema.index({ "pendingCollaborators.user": 1 });
 fileSchema.index({ likedBy: 1 });
 
 export default mongoose.models.playlist || mongoose.model("playlist", fileSchema, "playlist");

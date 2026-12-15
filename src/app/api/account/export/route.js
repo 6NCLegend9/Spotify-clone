@@ -8,6 +8,7 @@ import JamRoom from "@/models/JamRoom";
 import { apiError, handleApiError } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
 import { retainedListeningEvents } from "@/utils/listeningInsights.mjs";
+import { invitedPlaylistFilter, invitesForUser } from "@/utils/playlistAccess.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -26,12 +27,13 @@ export async function GET(request) {
       return apiError("RATE_LIMITED", { retryAfter: rateLimit.retryAfter });
     }
 
-    const [userData, playlists, personalGenres, songRequests, jamRooms] = await Promise.all([
+    const [userData, playlists, personalGenres, songRequests, jamRooms, invited] = await Promise.all([
       user.userData ? UserData.findById(user.userData).lean() : Promise.resolve(null),
       Playlist.find({ user: user._id }).lean(),
       Genre.find({ scope: "personal", ownerId: user._id }).select("displayName parentId category createdAt updatedAt").lean(),
       SongRequest.find({ user: user._id }).select("query status songId createdAt -_id").lean(),
       JamRoom.find({ hostId: String(user._id) }).select("name persistent savedQueue savedTrack startedAt hostSeenAt -_id").lean(),
+      Playlist.find(invitedPlaylistFilter(user._id)).select("name user pendingCollaborators").populate("user", "userName").limit(50).lean(),
     ]);
 
     const exportPayload = {
@@ -100,6 +102,8 @@ export async function GET(request) {
         createdAt: playlist.createdAt,
         updatedAt: playlist.updatedAt,
       })),
+      // Invites you have not answered yet. Invites you sent are not listed: they name other people's accounts.
+      playlistInvites: invitesForUser(invited, user._id),
       personalGenres: personalGenres.map(({ _id, displayName, parentId, createdAt, updatedAt }) => ({ id: _id, displayName, parentId, createdAt, updatedAt })),
     };
 

@@ -23,7 +23,7 @@ import {
 } from "@/utils/playlistThemes";
 import { getAuthenticatedAccount } from "@/utils/userAccount";
 import { youtubeFetch } from "@/utils/youtubeApi";
-import { canViewPlaylist, libraryPlaylistFilter } from "@/utils/playlistAccess.mjs";
+import { canViewPlaylist, hasInvite, libraryPlaylistFilter, withInvite, withoutInvite } from "@/utils/playlistAccess.mjs";
 import { filterDiscoveryMusicResults } from "@/utils/officialMusicSearch.mjs";
 import { mutateDocument } from "@/utils/documentMutation.mjs";
 import { getPlaylistItems, playlistItemChanges } from "@/utils/playlistItems.mjs";
@@ -251,11 +251,13 @@ export async function PATCH(req){
         if (!existing) {
             return apiError("NOT_FOUND", { message: "Playlist not found" });
         }
-        // A collaborator may remove only themselves (leave); everything else is the owner's.
+        // A collaborator may remove only themselves (leave) and an invitee may answer
+        // their own invite; everything else is the owner's.
         const leaving = action === "removeCollaborator"
             && existing.user.toString() !== user._id.toString()
             && body.collaboratorId === user._id.toString();
-        if (!leaving && existing.user.toString() !== user._id.toString()) {
+        const answering = action === "acceptInvite" || action === "declineInvite";
+        if (!leaving && !answering && existing.user.toString() !== user._id.toString()) {
             return apiError("FORBIDDEN", {
                 message: "Only the playlist owner can make this change",
             });
@@ -323,6 +325,8 @@ export async function PATCH(req){
                     message: "You already own this playlist",
                 });
             }
+        } else if (answering) {
+            // Checked against the stored invite below.
         } else if (action === "removeCollaborator") {
             if (typeof body.collaboratorId !== "string" || !mongoose.isObjectIdOrHexString(body.collaboratorId)) {
                 return apiError("VALIDATION_ERROR", { message: "A valid collaborator is required" });
@@ -335,17 +339,32 @@ export async function PATCH(req){
 
         const playlist = await mutateDocument(Playlist, playlistId, (current) => {
             const collaborators = current.collaborators || [];
-            if (leaving ? !collaborators.some((id) => String(id) === String(user._id)) : String(current.user) !== String(user._id)) {
+            const now = Date.now();
+            if (answering) {
+                if (!hasInvite(current.pendingCollaborators, user._id, now)) {
+                    if (action === "declineInvite") return null;
+                    throw new ApiRouteError("NOT_FOUND", { message: "This invite has expired or was withdrawn." });
+                }
+            } else if (leaving ? !collaborators.some((id) => String(id) === String(user._id)) : String(current.user) !== String(user._id)) {
                 throw new ApiRouteError("FORBIDDEN");
             }
             let fields = changes;
-            if (action === "addCollaborator") {
+            if (answering) {
+                fields = { pendingCollaborators: withoutInvite(current.pendingCollaborators, user._id, now) };
+                if (action === "acceptInvite") {
+                    if (collaborators.length >= MAX_COLLABORATORS) {
+                        throw new ApiRouteError("VALIDATION_ERROR", { message: `This playlist already has ${MAX_COLLABORATORS} collaborators` });
+                    }
+                    fields.collaborators = [...collaborators.filter((id) => String(id) !== String(user._id)), user._id];
+                }
+            } else if (action === "addCollaborator") {
                 // The limit is checked before the lookup result is used, so it never tells whether the email has an account.
                 if (collaborators.length >= MAX_COLLABORATORS) {
                     throw new ApiRouteError("VALIDATION_ERROR", { message: `A playlist can have up to ${MAX_COLLABORATORS} collaborators` });
                 }
                 if (!collaborator || collaborators.some((id) => String(id) === String(collaborator._id))) return null;
-                fields = { collaborators: [...collaborators, collaborator._id] };
+                // An invite, not access: they join only after accepting it from their notifications.
+                fields = { pendingCollaborators: withInvite(current.pendingCollaborators, collaborator._id, now) };
             } else if (action === "removeCollaborator") {
                 const remaining = collaborators.filter((id) => String(id) !== body.collaboratorId);
                 if (remaining.length === collaborators.length) return null;
@@ -353,12 +372,13 @@ export async function PATCH(req){
             }
             if (Object.entries(fields).every(([key, entry]) => current[key] === entry)) return null;
             return { ...fields, ...playlistItemChanges(current, getPlaylistItems(current)) };
-        }, leaving ? { collaborators: user._id } : { user: user._id });
+        }, leaving ? { collaborators: user._id } : answering ? { "pendingCollaborators.user": user._id } : { user: user._id });
         // Same answer whether or not the email has an account: no playlist, no collaborator fields.
         if (action === "addCollaborator") {
-            return NextResponse.json({ success: true, message: "If that email has a HeyKasa account, they now have access." });
+            return NextResponse.json({ success: true, message: "If that email has a HeyKasa account, they'll get an invite." });
         }
         if (leaving) return NextResponse.json({ success: true, message: "You left this playlist." });
+        if (action === "declineInvite") return NextResponse.json({ success: true, message: "Invite declined." });
         await Playlist.populate(playlist, [
             { path: "user", select: "userName imageUrl" },
             { path: "collaborators", select: "userName imageUrl" },

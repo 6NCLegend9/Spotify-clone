@@ -46,8 +46,8 @@ export async function POST(request) {
       const owned = await Playlist.find({ user: user._id }).select("_id").session(session).lean();
       const ids = owned.map((playlist) => playlist._id);
       await Playlist.updateMany(
-        { $or: [{ collaborators: user._id }, { likedBy: user._id }] },
-        { $pull: { collaborators: user._id, likedBy: user._id }, $inc: { __v: 1 } },
+        { $or: [{ collaborators: user._id }, { likedBy: user._id }, { "pendingCollaborators.user": user._id }] },
+        { $pull: { collaborators: user._id, likedBy: user._id, pendingCollaborators: { user: user._id } }, $inc: { __v: 1 } },
         { session },
       );
       if (ids.length) {

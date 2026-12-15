@@ -25,6 +25,11 @@ export function releaseNotificationId(videoId) {
   return `release:${videoId}`;
 }
 
+// The date is part of the id so a renewed invite shows as unread again.
+export function inviteNotificationId(invite) {
+  return `invite:${invite.playlistId}:${Date.parse(invite.invitedAt)}`;
+}
+
 export function sanitizeNotificationIds(values) {
   if (!Array.isArray(values)) return [];
   const seen = new Set();
@@ -70,6 +75,7 @@ export function followedAtByChannel(userData) {
 export function buildNotificationItems({
   authenticated = false,
   releases = [],
+  invites = [],
   followedCount = 0,
   seenIds = [],
   followedAtByChannel: followTimes = new Map(),
@@ -93,6 +99,23 @@ export function buildNotificationItems({
   }
 
   if (authenticated) {
+    for (const invite of invites) {
+      const id = inviteNotificationId(invite);
+      if (!NOTIFICATION_ID.test(id)) continue;
+      items.push({
+        id,
+        type: "invite",
+        title: "Playlist invite",
+        body: `${invite.ownerName} invited you to collaborate on “${invite.playlistName}”.`,
+        href: "",
+        createdAt: invite.invitedAt,
+        unread: !seen.has(id),
+        image: "",
+        playable: null,
+        invite: { playlistId: invite.playlistId, playlistName: invite.playlistName },
+      });
+    }
+
     for (const release of releases) {
       const published = Date.parse(release?.publishedAt || "");
       if (!Number.isFinite(published) || !release?.id) continue;

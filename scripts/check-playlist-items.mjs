@@ -14,6 +14,7 @@ import * as durations from "../src/utils/playlistDuration.mjs";
 import * as mutation from "../src/utils/documentMutation.mjs";
 import * as themes from "../src/utils/playlistThemes.js";
 import * as access from "../src/utils/playlistAccess.mjs";
+import * as accountNotifications from "../src/utils/accountNotifications.mjs";
 import * as input from "../src/utils/inputText.mjs";
 import * as origin from "../src/utils/trustedOrigin.js";
 import * as apiCore from "../src/utils/apiResponseCore.mjs";
@@ -187,10 +188,15 @@ test("account deletion removes only the owner's legacy personal tags and their J
     "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
     "@/utils/mailSender": esmDefault(async () => {}),
   });
+  const invitedTo = await Playlist.create({ name: "Theirs", user: collaborator._id, pendingCollaborators: [
+    { user: owner._id, invitedAt: new Date() }, { user: outsider._id, invitedAt: new Date() },
+  ] });
   const result = await route.POST(request("POST", "/api/deleteAccount", { confirm: "DELETE", acknowledged: true }));
   assert.equal(result.status, 200);
   assert.equal(await User.exists({ _id: owner._id }), null);
   assert.deepEqual((await tags.distinct("displayName")).sort(), ["Everyone", "Theirs"]);
+  assert.deepEqual((await Playlist.findById(invitedTo._id).lean()).pendingCollaborators.map((invite) => String(invite.user)),
+    [String(outsider._id)], "the deleted account's pending invites are removed");
   const rooms = await JamRoom.find({}).sort({ code: 1 }).lean();
   assert.deepEqual(rooms.map(({ code, members, removedMembers }) => [code, members, removedMembers]), [
     ["JOINED", [otherId], []],
@@ -426,14 +432,80 @@ test("invalid boundary and command payloads are rejected without mutating the pl
   assert.deepEqual((await Playlist.findById(playlist._id)).songs, []);
 });
 
-test("adding a collaborator answers the same whether or not the email has an account", async () => {
+test("adding a collaborator only invites them and answers the same whether or not the email has an account", async () => {
   const playlist = await fixture({ visibility: "private" });
   const patch = (body) => main.PATCH(request("PATCH", "/api/userPlaylists", { playlistId: String(playlist._id), ...body }));
   const known = await read(await patch({ action: "addCollaborator", email: "collaborator@example.test" }));
   const unknown = await read(await patch({ action: "addCollaborator", email: "nobody@example.test" }));
   assert.deepEqual(known, unknown);
+  assert.equal(known.message, "If that email has a HeyKasa account, they'll get an invite.");
   assert.equal(JSON.stringify(known).includes("Collaborator"), false, "no user name, id or picture in the answer");
-  assert.deepEqual((await Playlist.findById(playlist._id).lean()).collaborators.map(String), [String(collaborator._id)]);
+  const stored = await Playlist.findById(playlist._id).lean();
+  assert.deepEqual(stored.collaborators, []);
+  assert.deepEqual(stored.pendingCollaborators.map((invite) => String(invite.user)), [String(collaborator._id)]);
+  const ownerView = await read(await main.GET(request("GET", "/api/userPlaylists")));
+  assert.deepEqual(ownerView.data.playlists[0].collaborators, []);
+  assert.doesNotMatch(JSON.stringify(ownerView), /pendingCollaborators|Collaborator|collaborator@/, "the owner sees nothing about the invite");
+});
+
+test("an invite gives no access until accepted; accept, decline, expiry and leaving", async () => {
+  collaborator.userData = (await UserData.create({}))._id;
+  outsider.userData = (await UserData.create({}))._id;
+  const playlist = await fixture({ songs: [A], visibility: "private" });
+  const patch = (body) => main.PATCH(request("PATCH", "/api/userPlaylists", { playlistId: String(playlist._id), ...body }));
+  const stored = () => Playlist.findById(playlist._id).lean();
+  const library = async () => (await read(await main.GET(request("GET", "/api/userPlaylists")))).data.playlists.map((item) => String(item._id));
+  const notifications = load("../src/app/api/notifications/route.js", {
+    "@/models/Playlist": esmDefault(Playlist), "@/utils/apiResponse": api, "@/utils/playlistAccess.mjs": access,
+    "@/utils/accountNotifications.mjs": accountNotifications,
+    "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
+    "@/utils/userAccount": { getAuthenticatedAccount: async () => ({ user: actor, userData: await UserData.findById(actor.userData).lean(), email: actor.email }) },
+    "@/utils/followedReleases.mjs": { loadFollowedReleases: async () => [] },
+  });
+  const invites = async () => (await read(await notifications.GET(request("GET", "/api/notifications")))).items.filter((item) => item.type === "invite");
+
+  await read(await patch({ action: "addCollaborator", email: "collaborator@example.test" }));
+  actor = collaborator;
+  assert.deepEqual(await library(), [], "not in the invitee's library before accepting");
+  await read(await songs.GET(request("GET", `/api/userPlaylists/songs?playlist=${playlist._id}`)), 404);
+  await read(await songs.POST(songRequest("POST", playlist, { song: B })), 403);
+  const [invite] = await invites();
+  assert.equal(invite.body, "Owner invited you to collaborate on “QA playlist”.");
+  assert.equal(invite.invite.playlistId, String(playlist._id));
+
+  actor = outsider;
+  await read(await patch({ action: "acceptInvite" }), 404);
+  await read(await patch({ action: "declineInvite" }));
+  assert.equal((await stored()).pendingCollaborators.length, 1, "someone else cannot answer the invite");
+
+  actor = collaborator;
+  const accepted = await read(await patch({ action: "acceptInvite" }));
+  assert.deepEqual(accepted.data.playlist.collaborators.map((person) => String(person._id)), [String(collaborator._id)]);
+  assert.deepEqual((await stored()).pendingCollaborators, []);
+  assert.deepEqual(await library(), [String(playlist._id)]);
+  assert.deepEqual(await invites(), []);
+  await read(await songs.POST(songRequest("POST", playlist, { song: B })));
+  await read(await patch({ action: "acceptInvite" }), 404); // an invite is used once
+
+  actor = owner;
+  await read(await patch({ action: "addCollaborator", email: "outsider@example.test" }));
+  actor = outsider;
+  await read(await patch({ action: "declineInvite" }));
+  assert.deepEqual((await stored()).pendingCollaborators, []);
+  assert.deepEqual((await stored()).collaborators.map(String), [String(collaborator._id)]);
+
+  actor = owner;
+  await read(await patch({ action: "addCollaborator", email: "outsider@example.test" }));
+  await Playlist.updateOne({ _id: playlist._id }, { $set: { "pendingCollaborators.0.invitedAt": new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
+  actor = outsider;
+  assert.deepEqual(await invites(), [], "an expired invite is not shown");
+  await read(await patch({ action: "acceptInvite" }), 404);
+  assert.deepEqual(await library(), []);
+
+  actor = collaborator;
+  await read(await patch({ action: "removeCollaborator", collaboratorId: String(collaborator._id) }));
+  assert.deepEqual(await library(), [], "leaving removes it from the library");
+  await read(await songs.POST(songRequest("POST", playlist, { song: C })), 403);
 });
 
 test("the owner removes any collaborator, a collaborator can only leave, an outsider can do neither", async () => {
