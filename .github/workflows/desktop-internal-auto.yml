@@ -1,12 +1,21 @@
 name: Desktop Internal Auto Release
 
-# Until a Windows code-signing certificate is configured, every push to main
-# also publishes an unsigned internal build so the website download always
-# offers the newest desktop app. Signed stable releases are unaffected.
+# Until a Windows code-signing certificate is configured, a push to main that
+# changes the desktop app publishes an unsigned internal build, and the website
+# download always serves the newest one. Website-only pushes need no new build:
+# the app loads the live site. Signed stable releases are unaffected.
 on:
   push:
     branches:
       - main
+    paths:
+      - "desktop/**"
+      - "src/generated/desktopContract.mjs"
+      - "src/app/api/desktop/**"
+      - "public/icon-256x256.png"
+      - "LICENSE"
+      - ".github/workflows/desktop-internal-auto.yml"
+      - ".github/workflows/desktop-release.yml"
   workflow_dispatch:
 
 permissions:

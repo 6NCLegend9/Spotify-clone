@@ -33,7 +33,7 @@ function harness(hasTrack = true) {
     show() { assert(!this.destroyed); this.visible = true; }
     destroy() { this.destroyed = true; this.hide(); this.emit("closed"); }
     loadURL() { return this.loading; }
-    getBounds() { return { width: 360, height: 148 }; }
+    getBounds() { return { width: 360, height: 78 }; }
     setPosition() {}
     setMenu() {}
     setAlwaysOnTop() {}
@@ -189,6 +189,40 @@ for (const crash of [false, true]) {
   vm.runInContext("playbackState.hasTrack = false; syncMediaKeys()", context); assert.equal(keys.size, 0);
 }
 {
+  // Another app holds MediaPlayPause: Next/Previous are still ours and must be released at the end.
+  const keys = new Map();
+  const context = vm.createContext({
+    globalShortcut: {
+      isRegistered: key => keys.has(key),
+      register: (key, run) => { if (key === "MediaPlayPause") return false; keys.set(key, run); return true; },
+      unregister: key => keys.delete(key),
+    },
+    sendPlaybackCommand() {},
+  });
+  const start = source.indexOf("const MEDIA_KEYS");
+  vm.runInContext(`let playbackState = { hasTrack: false }; ${source.slice(start, source.indexOf("function broadcastPlayback(", start))}`, context);
+  vm.runInContext("playbackState.hasTrack = true; syncMediaKeys(); syncMediaKeys()", context);
+  assert.deepEqual([...keys.keys()].sort(), ["MediaNextTrack", "MediaPreviousTrack"]);
+  vm.runInContext("playbackState.hasTrack = false; syncMediaKeys()", context);
+  assert.equal(keys.size, 0, "Next/Previous are released although Play/Pause was never ours");
+}
+{
+  // Windows menus treat "&" as an accelerator marker; the tray's now-playing line must keep it.
+  let template, tooltip;
+  const context = vm.createContext({
+    tray: { isDestroyed: () => false, setContextMenu() {}, setToolTip: text => { tooltip = text; } },
+    Menu: { buildFromTemplate: items => { template = items; } },
+    miniWindow: null, runtimeFeature: () => true, mainWindow: null, PRODUCT_NAME: "HeyKasa",
+    updateThumbar() {}, refreshAppearanceAccent() {},
+  });
+  vm.runInContext(`let playbackState = { hasTrack: true, playing: true, title: "Bridge Over Troubled Water", artist: "Simon & Garfunkel" };
+    ${between("updateTrayMenu", "createTray")}\n${between("broadcastPlayback", "positionMiniPlayer")}`, context);
+  vm.runInContext("broadcastPlayback()", context);
+  assert.equal(template[0].label, "Playing · Bridge Over Troubled Water — Simon && Garfunkel");
+  assert.equal(tooltip, "Playing · Bridge Over Troubled Water — Simon & Garfunkel", "tooltips show text as is");
+  assert.deepEqual(template.filter(item => item.label?.includes("&")).length, 1, "fixed labels are untouched");
+}
+{
   // A catalog song (MusicBrainz artist ids, artists[], bpm, key) reaches the mini player, tray and
   // title as the same title/artist/artwork state a YouTube song does; the extra fields never pass through.
   const track = catalogTrack({ _id: "dQw4w9WgXcQ", title: "California Love", durationSec: 280, bpm: 92, key: "F minor",
@@ -235,16 +269,18 @@ for (const crash of [false, true]) {
   });
   vm.runInContext(`let playbackState = sanitizePlaybackState(null);\n${between("broadcastPlayback", "positionMiniPlayer")}\n${reportHandler}`, context);
   const report = state => { calls = []; return handlers["heykasa:playback:report"](state); };
+  const current = () => vm.runInContext("playbackState", context);
   const song = { hasTrack: true, playing: true, canPlay: true, canSkip: true, canPrev: true, title: "A", artist: "Artist", position: 3, duration: 200 };
   const everything = title => [`title ${title} · HeyKasa`, `tip Playing · ${title}`, "tray menu", "thumbar", "mini heykasa:playback:state", "accent", "media keys"];
 
-  assert.equal(report(song).title, "A");
+  assert.equal(report(song), true, "the page gets an acknowledgement, not its state echoed back");
+  assert.equal(current().title, "A");
   assert.deepEqual(calls, everything("A — Artist"), "the first song refreshes everything");
-  assert.equal(report({ ...song, position: 4 }).position, 4);
-  assert.deepEqual(calls, ["mini heykasa:playback:state"], "a tick reaches only the mini player");
-  assert.equal(miniState.position, 4, "with the new position");
+  assert.equal(report({ ...song, position: 4 }), true);
+  assert.deepEqual(calls, ["mini heykasa:mini:progress"], "a tick reaches only the mini player");
+  assert.deepEqual({ ...miniState }, { position: 4, duration: 200 }, "only the new position and duration, never the cover");
   report({ ...song, position: 4, duration: 201 });
-  assert.deepEqual(calls, ["mini heykasa:playback:state"], "a late duration is progress too");
+  assert.deepEqual(calls, ["mini heykasa:mini:progress"], "a late duration is progress too");
   report({ ...song, title: "B", position: 0 });
   assert.deepEqual(calls, everything("B — Artist"), "a new title refreshes the title, tray and thumbar");
   report({ ...song, title: "B", position: 0, playing: false });
@@ -256,6 +292,25 @@ for (const crash of [false, true]) {
   assert.deepEqual(calls, [], "a tick with no mini player open does nothing");
   report({ hasTrack: false });
   assert.deepEqual(calls, ["title HeyKasa", "tip HeyKasa", "tray menu", "thumbar", "accent", "media keys"], "the end of the queue clears the title and tray");
+
+  // The page leaves the cover out unless it changed: an omitted cover keeps the last one,
+  // an explicit "" (a new track without a cover) clears it.
+  miniGone = false;
+  const cover = "https://i.ytimg.com/vi/x/hqdefault.jpg";
+  report({ ...song, artwork: cover });
+  const { artwork: _omitted, ...withoutCover } = song;
+  report({ ...withoutCover, position: 5 });
+  assert.equal(current().artwork, cover, "a tick without the cover keeps it");
+  assert.deepEqual(calls, ["mini heykasa:mini:progress"], "and is still only progress");
+  report({ ...withoutCover, playing: false });
+  assert.equal(current().artwork, cover, "a pause without the cover keeps it");
+  assert.equal(miniState.artwork, cover, "the mini player's full state still has the cover");
+  report({ ...song, title: "C", artwork: "" });
+  assert.equal(current().artwork, "", "a new track without a cover clears the old one");
+  report({ ...song, title: "D", artwork: "javascript:alert(1)" });
+  assert.equal(current().artwork, "", "a bad cover is still rejected");
+  for (const bad of [null, "x", 7]) assert.equal(report(bad), true);
+  assert.equal(current().hasTrack, false, "a malformed report is an empty state");
 }
 {
   // The mini player's own script, run against a minimal page: what it draws and when it redraws.
@@ -273,9 +328,12 @@ for (const crash of [false, true]) {
     const document = { activeElement: null, documentElement: { style: { setProperty() {} } },
       getElementById: id => id === "root" ? root : id === "progress" ? line
         : id === "hide" || markup.includes(`id="${id}"`) ? { addEventListener() {}, focus() {}, disabled: false } : null };
-    const api = { getState: () => new Promise(() => {}), onState: fn => { listener = fn; }, ready: () => Promise.resolve(true) };
+    let progressListener;
+    const api = { getState: () => new Promise(() => {}), onState: fn => { listener = fn; }, onProgress: fn => { progressListener = fn; }, ready: () => Promise.resolve(true) };
     vm.runInNewContext(script, { window: { heykasaMini: api }, document, requestAnimationFrame() {} });
-    return { show: state => { listener(state); return line?.style.width; }, get renders() { return renders; }, get markup() { return markup; } };
+    return { show: state => { listener(state); return line?.style.width; },
+      progress: value => { progressListener(value); return line?.style.width; },
+      get renders() { return renders; }, get markup() { return markup; } };
   }
   const song = { hasTrack: true, playing: true, canPlay: true, canSkip: true, canPrev: true, title: "A", artist: "Artist", position: 30, duration: 120 };
   const page = miniPage();
@@ -288,6 +346,9 @@ for (const crash of [false, true]) {
   assert.equal(page.show({ ...song, position: -5 }), "0%", "never before the start");
   assert.equal(page.show({ ...song, duration: 0 }), "0%", "no line until the duration is known");
   assert.equal(page.show({ ...song, position: undefined, duration: undefined }), "0%");
+  assert.equal(page.progress({ position: 90, duration: 120 }), "75%", "the small progress message moves the line");
+  assert.equal(page.progress({ position: 500, duration: 120 }), "100%");
+  assert.equal(page.progress({}), "0%");
   assert.equal(page.renders, 1, "progress alone never redraws the controls under the pointer");
   assert.match(page.markup, /id="play" aria-label="Pause"/);
   assert.equal(page.show({ ...song, playing: false }), "25%");
@@ -300,6 +361,7 @@ for (const crash of [false, true]) {
   assert.match(page.markup, /id="skip" aria-label="Next track" disabled/);
   page.show({ hasTrack: false });
   assert.match(page.markup, /Play a song in HeyKasa\./);
+  assert.equal(page.progress({ position: 1, duration: 2 }), undefined, "progress with no song drawn is ignored");
   page.show({ ...song, playing: false, title: "B", artist: "Other", canSkip: false });
   assert.equal(page.renders, 7, "the same song after an empty queue is drawn again");
   // A first draw clamps the same way as an update.

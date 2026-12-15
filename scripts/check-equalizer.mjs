@@ -291,7 +291,8 @@ test("playback owner: a loaded file answers media keys and desktop controls, You
   const bridge = read("src/hooks/useDesktopPlaybackBridge.js");
   assert.match(bridge, /playbackOwner\(\{ localActive, youtubeHasTrack: Boolean\(video\?\.id\) \}\)/);
   assert.match(bridge, /canSkip: localCanSkip, canPrev: true, title: localFile\?\.title/);
-  assert.match(bridge, /reportDesktopProgress\(api, base, owner === "local" \? localClock : youtubePlaybackClock\)/);
+  assert.match(bridge, /reportDesktopProgress\(api, base, owner === "local" \? localClock : youtubePlaybackClock, sentArtwork\.current\)/);
+  assert.match(bridge, /const sentArtwork = useRef\(\{\}\);/);
   assert.match(bridge, /detail: \{ source: "desktop" \}/);
   assert.match(read("src/components/MusicPlayer/playbackClock.js"), /export const youtubePlaybackClock = createPlaybackClockStore\(\)/);
   assert.match(youtube, /const playbackClock = youtubePlaybackClock;/);
@@ -327,4 +328,39 @@ test("desktop progress follows paused seeks, deduplicates ticks and stops on sou
   assert.equal(reports.length, 5);
   reportDesktopProgress(api, { hasTrack: false }, clock);
   assert.deepEqual(reports.at(-1), [0, 0]);
+});
+
+test("desktop progress sends the cover once per track or cover change, and \"\" for a new track without one", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const clock = createPlaybackClockStore({ position: 1, duration: 30 });
+  const reports = [];
+  const api = { report: (value) => reports.push(value) };
+  const memory = {};
+  const cover = "data:image/jpeg;base64,/9j/4AAQ";
+  const song = { hasTrack: true, playing: true, title: "A", artist: "X", artwork: cover };
+  const stopA = reportDesktopProgress(api, song, clock, memory);
+  clock.publish({ position: 2, duration: 30 });
+  t.mock.timers.tick(1000);
+  assert.equal(reports[0].artwork, cover, "the first report carries the cover");
+  assert.equal(reports.length, 2);
+  assert.equal("artwork" in reports[1], false, "progress ticks leave the cover out");
+  stopA();
+  // Pausing starts a new report run for the same track: no cover again.
+  reportDesktopProgress(api, { ...song, playing: false }, clock, memory)();
+  assert.equal(reports.at(-1).playing, false);
+  assert.equal("artwork" in reports.at(-1), false, "a pause does not resend the cover");
+  // The cover changed (e.g. the file's tags were read): send it.
+  reportDesktopProgress(api, { ...song, artwork: "https://i.ytimg.com/vi/b/hqdefault.jpg" }, clock, memory)();
+  assert.equal(reports.at(-1).artwork, "https://i.ytimg.com/vi/b/hqdefault.jpg");
+  // A new track without a cover sends "" so the desktop clears the old one.
+  reportDesktopProgress(api, { ...song, title: "B", artwork: "" }, clock, memory)();
+  assert.equal(reports.at(-1).artwork, "");
+  // Same cover on a new track (one album): still sent, since the track changed.
+  reportDesktopProgress(api, { ...song, title: "C", artwork: "" }, clock, memory)();
+  assert.equal(reports.at(-1).artwork, "");
+  reportDesktopProgress(api, { hasTrack: false }, clock, memory);
+  assert.equal(reports.at(-1).artwork, "", "the end of the queue clears the cover too");
+  // Without shared memory every run sends the cover (old behaviour, safe default).
+  reportDesktopProgress(api, song, clock)();
+  assert.equal(reports.at(-1).artwork, cover);
 });

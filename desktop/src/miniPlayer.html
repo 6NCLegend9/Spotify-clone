@@ -12,7 +12,7 @@
       body::before { content: ""; position: absolute; inset: -8%; z-index: 0; background-image: var(--appearance-bg, none); background-size: cover; background-position: var(--appearance-position, 50% 50%); filter: blur(var(--appearance-blur)); transform: scale(var(--appearance-zoom)); }
       body::after { content: ""; position: absolute; inset: 0; z-index: 1; background: rgba(4,10,24, var(--appearance-darkness)); pointer-events: none; }
       button { font: inherit; }
-      .shell { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; height: calc(100% - 20px); margin: 10px; padding: 0 3px 0 8px; border: 1px solid rgba(255,255,255,.1); border-radius: 13px; background: #122749; }
+      .shell { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; height: calc(100% - 20px); margin: 10px 34px 10px 10px; padding: 0 3px 0 8px; border: 1px solid rgba(255,255,255,.1); border-radius: 13px; background: #122749; }
       .lead { display: flex; align-items: center; gap: 9px; min-width: 0; }
       img, .art { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 7px; object-fit: cover; background: linear-gradient(135deg, #0E7385, #19325A); }
       .copy { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
@@ -30,7 +30,8 @@
       .progress { position: absolute; left: 11px; right: 11px; bottom: 0; height: 2px; background: rgba(255,255,255,.1); pointer-events: none; }
       .progress span { display: block; height: 100%; width: 0; background: var(--accent); }
       .empty { grid-column: 1 / -1; display: grid; place-items: center; font-size: 13px; color: #A9B8CC; }
-      .close { position: absolute; z-index: 3; top: 2px; right: 2px; width: 28px; height: 28px; border: 0; border-radius: 999px; background: transparent; color: #A9B8CC; cursor: pointer; }
+      /* In the 34px right gutter, so it never sits over the card's corner or the Next button. */
+      .close { position: absolute; z-index: 3; top: 0; right: 0; width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; color: #A9B8CC; cursor: pointer; }
       .close:hover, .close:focus-visible { color: #F2EEE6; }
     </style>
   </head>
@@ -132,6 +133,11 @@
       }
       api?.getState?.().then(render).catch(() => render());
       api?.onState?.(render);
+      // Once a second while playing main sends only { position, duration }: move the line, nothing else.
+      api?.onProgress?.((progress = {}) => {
+        const line = document.getElementById("progress");
+        if (line) line.style.width = progressWidth(progress);
+      });
       api?.appearance?.get?.().then(applyAppearance).catch(() => applyAppearance());
       api?.appearance?.onChanged?.(applyAppearance);
     </script>

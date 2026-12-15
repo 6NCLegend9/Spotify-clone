@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useSelector, useStore } from "react-redux";
 import { useJam } from "@/components/Jam/JamProvider";
 import { DESKTOP_PLAY_PAUSE_EVENT, DESKTOP_PREV_EVENT, DESKTOP_SKIP_EVENT } from "@/utils/jam.mjs";
@@ -39,6 +39,8 @@ export default function useDesktopPlaybackBridge() {
   const localCanSkip = useLocalPlayer(canSkipLocalFile);
   const localFile = useLocalPlayer((state) => state.files.find((file) => file.id === state.currentId) || null);
   const owner = playbackOwner({ localActive, youtubeHasTrack: Boolean(video?.id) });
+  // Which cover the desktop already has, across effect runs (see desktopProgress.mjs).
+  const sentArtwork = useRef({});
 
   useEffect(() => {
     const api = desktopPlaybackApi();
@@ -47,7 +49,7 @@ export default function useDesktopPlaybackBridge() {
     const base = owner === "local"
       ? { hasTrack: true, playing: localPlaying, canPlay: true, canSkip: localCanSkip, canPrev: true, title: localFile?.title || "", artist: localFile?.artist || "", artwork: localFile?.artwork || "" }
       : { hasTrack: Boolean(video?.id), playing: Boolean(isPlaying && video?.id), canPlay, canSkip, canPrev, title: video?.title || "", artist: video?.channel || "", artwork: video?.thumbnail || "" };
-    return reportDesktopProgress(api, base, owner === "local" ? localClock : youtubePlaybackClock);
+    return reportDesktopProgress(api, base, owner === "local" ? localClock : youtubePlaybackClock, sentArtwork.current);
   }, [canPlay, canPrev, canSkip, isPlaying, localCanSkip, localFile, localPlaying, owner, video]);
 
   // Android app: the system media card and keep-screen-on follow the page's player.

@@ -28,7 +28,8 @@ export function resolveReleaseMetadata({ eventName, ref, repository, sha, packag
   if (!automatic && eventName !== "workflow_dispatch") throw new Error("Unsupported release event.");
   const channel = automatic ? "stable" : inputs.channel;
   if (!["stable", "beta", "internal"].includes(channel)) throw new Error("Invalid release channel.");
-  if ((automatic || channel === "stable") && ref !== "refs/heads/main") throw new Error("Stable releases must use main.");
+  // Installed apps auto-install every channel's builds, so no channel may publish from a branch.
+  if (ref !== "refs/heads/main") throw new Error("Desktop releases must use main.");
 
   let requested, minimum;
   if (automatic) {
@@ -45,6 +46,7 @@ export function resolveReleaseMetadata({ eventName, ref, repository, sha, packag
     requested = nextPatch(candidates.at(-1));
   } else {
     requested = version(inputs.version, "requested version", channel === "stable");
+    if (channel === "internal" && !/-internal\./.test(requested)) throw new Error('Internal versions must contain "-internal.".');
     minimum = version(inputs.minimum_version || "1.0.0", "minimum supported version");
     if (compareReleaseVersions(minimum, requested) > 0) throw new Error("Minimum supported version exceeds the requested version.");
   }

@@ -16,7 +16,7 @@ const cases = [
 for (const { name, area, anchor } of cases) test(name, () => {
   let position;
   const context = vm.createContext({
-    miniWindow: { isDestroyed: () => false, getBounds: () => ({ width: 360, height: 148 }), setPosition: (x, y) => { position = { x, y }; } },
+    miniWindow: { isDestroyed: () => false, getBounds: () => ({ width: 360, height: 78 }), setPosition: (x, y) => { position = { x, y }; } },
     tray: anchor ? { isDestroyed: () => false, getBounds: () => anchor } : null,
     screen: { getCursorScreenPoint: () => ({ x: area.x + 50, y: area.y + 50 }), getDisplayNearestPoint: () => ({ workArea: area }) },
   });
@@ -24,5 +24,5 @@ for (const { name, area, anchor } of cases) test(name, () => {
   assert(position.x >= area.x + 8, "left edge remains inside the selected display");
   assert(position.y >= area.y + 8, "top edge remains inside the work area");
   assert(position.x + 360 <= area.x + area.width - 8, "right edge remains reachable");
-  assert(position.y + 148 <= area.y + area.height - 8, "bottom edge remains reachable");
+  assert(position.y + 78 <= area.y + area.height - 8, "bottom edge remains reachable");
 });

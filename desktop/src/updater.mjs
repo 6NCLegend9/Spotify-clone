@@ -28,8 +28,10 @@ function httpsUrl(value) {
 }
 
 export class DesktopUpdater {
-  constructor({ app, store, onStatus = () => {}, rolloutPercent = () => 0 }) {
+  // main.mjs passes Electron's net.fetch (system proxy and certificate store), like DesktopPolicy.
+  constructor({ app, store, onStatus = () => {}, rolloutPercent = () => 0, fetchImpl = (url, options) => fetch(url, options) }) {
     this.app = app;
+    this.fetchImpl = fetchImpl;
     this.store = store;
     this.onStatus = onStatus;
     this.getRolloutPercent = rolloutPercent;
@@ -42,16 +44,8 @@ export class DesktopUpdater {
     this.suspended = false;
     this.checkGeneration = 0;
 
-    this.feedBaseUrl = String(
-      app.isPackaged
-        ? UPDATE_FEED_BASE_URL
-        : process.env.HEYKASA_DESKTOP_UPDATE_URL || UPDATE_FEED_BASE_URL || "",
-    ).trim();
-    this.manifestBaseUrl = String(
-      app.isPackaged
-        ? UPDATE_MANIFEST_URL
-        : process.env.HEYKASA_DESKTOP_MANIFEST_URL || UPDATE_MANIFEST_URL || "",
-    ).trim();
+    this.feedBaseUrl = String(UPDATE_FEED_BASE_URL || "").trim();
+    this.manifestBaseUrl = String(UPDATE_MANIFEST_URL || "").trim();
 
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = store.get("autoUpdate") !== false;
@@ -132,7 +126,7 @@ export class DesktopUpdater {
   async releaseManifest() {
     const url = this.configuredManifestUrl();
     if (!url) throw new Error("The desktop release manifest endpoint is not configured.");
-    const response = await fetch(url, {
+    const response = await this.fetchImpl(url, {
       headers: { accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(UPDATE_PREFLIGHT_TIMEOUT_MS),
