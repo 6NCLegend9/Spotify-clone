@@ -5,14 +5,13 @@ import { sameRadioSongFamily } from "./songIdentity.mjs";
 //
 // Pure, dependency-free, and framework-agnostic so it can be unit-tested with
 // `node --test` and reused from any client component. It re-ranks and filters a
-// pool of candidate tracks around a seed using three dials:
+// pool of candidate tracks around a seed using two dials:
 //   - varietyLevel  : how aggressively same-artist tracks are spread apart
 //   - selectionDepth: familiar (hits) -> discover (balanced) -> deep-dives (novel)
-//   - mood          : real-time keyword re-rank (chill/workout/focus/party/energy)
 //
 // The app's YouTube tracks do not carry reliable audio features or view counts,
-// so ranking uses the signals that ARE present: artist (channel), genre/seed,
-// original relevance order, and title/genre keywords.
+// so ranking uses the signals that ARE present: artist (channel), genre/seed
+// and original relevance order.
 
 /**
  * @typedef {Object} RadioTrack
@@ -45,10 +44,6 @@ export function trackId(track) {
   if (typeof track.id === "string" || typeof track.id === "number") return track.id;
   if (track.id && typeof track.id === "object") return track.id.videoId ?? track.id.playlistId ?? null;
   return track.videoId ?? null;
-}
-
-function trackTitle(track) {
-  return track?.title || track?.name || "";
 }
 
 function trackArtist(track) {
@@ -169,7 +164,6 @@ export function spreadByArtist(tracks, varietyLevel = "med") {
  * @param {RadioTrack[]} [options.candidates]   Pool of tracks to rank/filter.
  * @param {"low"|"med"|"high"} [options.varietyLevel]
  * @param {"familiar"|"discover"|"deep-dives"} [options.selectionDepth]
- * @param {string|null} [options.mood]          One of RADIO_MOODS, or null.
  * @param {number} [options.limit]              Max tracks to return (default 50).
  * @returns {RadioTrack[]}
  */

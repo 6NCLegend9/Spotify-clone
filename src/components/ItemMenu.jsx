@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Ellipsis as FiMoreHorizontal } from "lucide-react";
 import { placeAnchoredMenu } from "@/utils/anchoredMenu.mjs";

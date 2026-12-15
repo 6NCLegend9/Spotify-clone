@@ -54,7 +54,6 @@ import { useJam } from "@/components/Jam/JamProvider";
 import useSyncedLyrics from "@/hooks/useSyncedLyrics";
 import { requestJson } from "@/services/http";
 import { applyLatestOutputVolume, armVolumeRestore, youtubePlaybackVolume, bandsForPreset } from "@/utils/eqPresets";
-import { THUMB_FALLBACK } from "@/utils/imageOptimize";
 import {
   ANDROID_VISIBILITY_EVENT,
   DESKTOP_PLAY_PAUSE_EVENT,
