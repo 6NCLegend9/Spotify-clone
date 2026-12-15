@@ -130,6 +130,41 @@ test("login lockout: a stranger cannot lock the owner out; per-email and failed-
   for (let i = 0; i < 60; i += 1) assert.equal(await attempt(`noaddress${i}@example.invalid`, ""), invalidCredentials);
 });
 
+test("session: a database blip keeps the signed identity (lookupUnavailable), a revoked session is still rejected", async () => {
+  class SessionLookupUnavailableError extends Error {}
+  let lookup = async () => { throw new SessionLookupUnavailableError("down"); };
+  const { authOptions } = loadServer("../src/utils/authOptions.js", {
+    "next-auth/providers/credentials": esm((options) => options),
+    "next-auth/providers/google": esm(() => null),
+    "@/models/User": esm({}), "@/models/UserData": esm({}), bcryptjs: esm({}),
+    "@/utils/dbconnect": esm(async () => {}),
+    "@/utils/rateLimit": { clientAddress: () => "unknown", isRateLimited: async () => ({ limited: false }) },
+    "@/utils/authErrors": authErrors,
+    "@/utils/userAccount": { ensureUserData: async () => {} },
+    "@/utils/siteConfig": { GOOGLE_SIGN_IN_ENABLED: false },
+    "@/utils/sessionAuth": { resolveSessionUser: (token) => lookup(token), SessionLookupUnavailableError },
+    "@/utils/sessionIdentity.mjs": identities,
+    "@/utils/appOrigin.mjs": {}, "@/utils/trustedOrigin": {},
+    "@/utils/diagnostics.mjs": { logServerDiagnostic: () => {} },
+    "@/utils/arcadeAccess": { canUseArcade: () => false },
+  }, { NODE_ENV: "test" });
+  const { jwt, session } = authOptions.callbacks;
+  const signed = { id: USER_ID, sub: USER_ID, sessionVersion: 2, email: "owner@example.invalid", userName: "Owner" };
+  const blip = await jwt({ token: signed });
+  assert.equal(blip.sessionLookupUnavailable, true);
+  const kept = await session({ session: { user: {} }, token: blip });
+  assert.ok(kept, "a database blip must not look like a sign-out");
+  assert.deepEqual([kept.user.id, kept.user.email, kept.user.name, kept.user.lookupUnavailable], [USER_ID, "owner@example.invalid", "Owner", true]);
+
+  lookup = async () => ({ _id: USER_ID });
+  const recovered = await jwt({ token: blip });
+  assert.equal(recovered.sessionLookupUnavailable, undefined);
+  assert.equal((await session({ session: { user: {} }, token: recovered })).user.lookupUnavailable, undefined);
+
+  lookup = async () => null; // sessionVersion bumped: the database says this session is revoked.
+  await assert.rejects(jwt({ token: blip }), /no longer valid/);
+});
+
 test("unexpected API errors log their name, code and message without connection-string credentials", () => {
   const error = Object.assign(new Error(`connect failed for mongodb+srv://admin:s3cr3t@cluster0.example.net/app and mongodb://u:p@10.0.0.2:27017 ${"x ".repeat(200)}`), { name: "MongoServerSelectionError", code: "ECONNREFUSED" });
   const details = errorLogDetails(error, "get playlists");

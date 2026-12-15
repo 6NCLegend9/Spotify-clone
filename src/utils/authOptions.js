@@ -52,8 +52,10 @@ export const authOptions = {
         }
         try {
           await dbConnect();
-          // Per address and email, so a stranger cannot lock the owner out of their own account;
-          // a loose per-email bucket, so many addresses together cannot guess one account without end;
+          // Per address and email, so a stranger at ONE address cannot lock the owner out;
+          // a loose per-email bucket, so many addresses together cannot guess one account without end.
+          // That bucket counts every try, so a stranger using about 10 addresses CAN lock the owner out
+          // for up to 15 minutes (letting a right password past it would turn it into a guess oracle);
           // and a per-address ceiling on FAILED tries only, so people sharing one address (a school,
           // a carrier) do not block each other. No ceiling for an unknown address: not one shared bucket.
           const client = clientAddress(req);
@@ -153,8 +155,11 @@ export const authOptions = {
     },
 
     async session({ session, token }) {
-      if (!token || token.sessionLookupUnavailable) return null;
+      if (!token) return null;
       session.user = session.user || {};
+      // The database could not confirm the session (a blip, not a revocation): keep the signed
+      // identity so the app does not look signed out. API routes still 503 until it is back.
+      if (token.sessionLookupUnavailable) session.user.lookupUnavailable = true;
       session.user.id = token.id;
       session.user.email = token.email;
       session.user.name = token.userName || token.name;
