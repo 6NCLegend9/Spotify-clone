@@ -239,8 +239,6 @@ Blob publishing scripts and their npm commands are no longer supported.
 
 `.github/workflows/desktop-ci.yml` validates the server/desktop contract, native syntax, runtime dependency audit, and Windows packaging. It uploads unsigned CI artifacts only; it does not publish an end-user update feed.
 
-`.github/workflows/desktop-preview.yml` is also an unsigned Actions-artifact smoke path.
-
 `.github/workflows/desktop-release.yml` attempts stable releases automatically after pushes to `main`, and also supports manual internal/beta/stable releases. After resolving metadata, it checks the protected signing setup before the web or Windows build. Automatic and manual signed releases fail with a blocked-release diagnostic when signing inputs are missing or invalid. No installer is built or published in that case. Internal releases do not require signing secrets or approval of the signing environment.
 
 Once the required signing inputs are present (or an internal release is requested), the workflow:
@@ -326,7 +324,7 @@ The workflow uses the same strict check for automatic and manual signed releases
 - `HEYKASA_WINDOWS_CSC_PASSWORD`: the certificate password.
 - `HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET`: a private manifest signing key, also configured with the **same value** in the production Vercel project. Do not replace an existing production key casually.
 
-If a run fails at `Check signing inputs before building` or `Validate signed release secrets`, the installer has not been built or published. A successful Desktop Preview or Desktop Package CI run provides an unsigned artifact, not a signed stable release. Older automatic runs could report success while skipping every build and publication job. After correcting the environment configuration, rerun the entire release workflow or dispatch a stable release from `main`; rerunning failed jobs cannot resume a formerly successful skipped release. Confirm the production manifest reports the intended version with `published: true` and `signed: true`, then verify that version installs over an existing `1.0.0` installation. Automatic versioning, Authenticode verification, immutable versioned tags and production endpoint verification remain required.
+If a run fails at `Check signing inputs before building` or `Validate signed release secrets`, the installer has not been built or published. A successful Desktop Package CI run or internal release provides an unsigned artifact, not a signed stable release. Older automatic runs could report success while skipping every build and publication job. After correcting the environment configuration, rerun the entire release workflow or dispatch a stable release from `main`; rerunning failed jobs cannot resume a formerly successful skipped release. Confirm the production manifest reports the intended version with `published: true` and `signed: true`, then verify that version installs over an existing `1.0.0` installation. Automatic versioning, Authenticode verification, immutable versioned tags and production endpoint verification remain required.
 
 Once publication succeeds, verify `/api/desktop/manifest?channel=stable` reports `published: true` and `signed: true`, and `/api/desktop/update/stable/latest.yml` serves the matching version. The existing production verifier performs these checks. A production key change requires an authorized Vercel deployment before it affects clients. The configured rollout percentage still controls which installations receive an automatic update.
 

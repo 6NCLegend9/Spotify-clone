@@ -2,13 +2,6 @@ name: Production Windows Desktop Smoke
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - fix/android-installation-guidance
-    paths:
-      - docs/qa/desktop/production-smoke.cjs
-      - docs/qa/desktop/production-smoke.ps1
-      - .github/workflows/desktop-production-smoke.yml
 
 permissions:
   contents: read
