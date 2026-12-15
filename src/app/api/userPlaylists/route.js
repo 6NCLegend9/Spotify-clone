@@ -251,7 +251,11 @@ export async function PATCH(req){
         if (!existing) {
             return apiError("NOT_FOUND", { message: "Playlist not found" });
         }
-        if (existing.user.toString() !== user._id.toString()) {
+        // A collaborator may remove only themselves (leave); everything else is the owner's.
+        const leaving = action === "removeCollaborator"
+            && existing.user.toString() !== user._id.toString()
+            && body.collaboratorId === user._id.toString();
+        if (!leaving && existing.user.toString() !== user._id.toString()) {
             return apiError("FORBIDDEN", {
                 message: "Only the playlist owner can make this change",
             });
@@ -313,11 +317,15 @@ export async function PATCH(req){
                     message: "A collaborator email is required",
                 });
             }
-            collaborator = await User.findOne({ email: collaboratorEmail });
+            collaborator = await User.findOne({ email: collaboratorEmail }).select("_id").lean();
             if (collaborator && collaborator._id.toString() === user._id.toString()) {
                 return apiError("VALIDATION_ERROR", {
                     message: "You already own this playlist",
                 });
+            }
+        } else if (action === "removeCollaborator") {
+            if (typeof body.collaboratorId !== "string" || !mongoose.isObjectIdOrHexString(body.collaboratorId)) {
+                return apiError("VALIDATION_ERROR", { message: "A valid collaborator is required" });
             }
         } else {
             return apiError("VALIDATION_ERROR", {
@@ -326,28 +334,38 @@ export async function PATCH(req){
         }
 
         const playlist = await mutateDocument(Playlist, playlistId, (current) => {
-            if (String(current.user) !== String(user._id)) throw new ApiRouteError("FORBIDDEN");
+            const collaborators = current.collaborators || [];
+            if (leaving ? !collaborators.some((id) => String(id) === String(user._id)) : String(current.user) !== String(user._id)) {
+                throw new ApiRouteError("FORBIDDEN");
+            }
             let fields = changes;
             if (action === "addCollaborator") {
-                const collaborators = current.collaborators || [];
-                if (!collaborator || collaborators.some((id) => String(id) === String(collaborator._id))) return null;
+                // The limit is checked before the lookup result is used, so it never tells whether the email has an account.
                 if (collaborators.length >= MAX_COLLABORATORS) {
                     throw new ApiRouteError("VALIDATION_ERROR", { message: `A playlist can have up to ${MAX_COLLABORATORS} collaborators` });
                 }
+                if (!collaborator || collaborators.some((id) => String(id) === String(collaborator._id))) return null;
                 fields = { collaborators: [...collaborators, collaborator._id] };
+            } else if (action === "removeCollaborator") {
+                const remaining = collaborators.filter((id) => String(id) !== body.collaboratorId);
+                if (remaining.length === collaborators.length) return null;
+                fields = { collaborators: remaining };
             }
             if (Object.entries(fields).every(([key, entry]) => current[key] === entry)) return null;
             return { ...fields, ...playlistItemChanges(current, getPlaylistItems(current)) };
-        }, { user: user._id });
+        }, leaving ? { collaborators: user._id } : { user: user._id });
+        // Same answer whether or not the email has an account: no playlist, no collaborator fields.
+        if (action === "addCollaborator") {
+            return NextResponse.json({ success: true, message: "If that email has a HeyKasa account, they now have access." });
+        }
+        if (leaving) return NextResponse.json({ success: true, message: "You left this playlist." });
         await Playlist.populate(playlist, [
             { path: "user", select: "userName imageUrl" },
             { path: "collaborators", select: "userName imageUrl" },
         ]);
         return NextResponse.json({
             success: true,
-            message: action === "addCollaborator"
-                ? "If that email has a HeyKasa account, they now have access."
-                : "Playlist updated",
+            message: "Playlist updated",
             data: { playlist: serializePlaylist(playlist, user._id) }
         });
     } catch (e) {

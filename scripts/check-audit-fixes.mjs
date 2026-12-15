@@ -127,3 +127,30 @@ test("unexpected API errors log their name, code and message without connection-
   assert.doesNotMatch(JSON.stringify(details), /s3cr3t|admin:|u:p@/);
   assert.equal(errorLogDetails("plain", "x").message, "plain");
 });
+
+test("account export includes the friend code, saved song lengths and the hosted Jam rooms", async () => {
+  const query = (rows, seen) => ({ select: (fields) => { seen?.push(fields); return { lean: async () => rows }; }, lean: async () => rows });
+  const jamQueries = [];
+  const route = loadServer("../src/app/api/account/export/route.js", {
+    "next/server": { NextResponse: Response },
+    "@/utils/sessionAuth": { getSessionUser: async () => ({ _id: { toString: () => USER_ID }, userData: "data", email: "qa@example.invalid" }) },
+    "@/models/UserData": esm({ findById: () => query({ friendCode: "KASA-1234", favouriteDurations: { dQw4w9WgXcQ: 213 } }) }),
+    "@/models/Playlist": esm({ find: () => query([]) }),
+    "@/models/Genre": esm({ find: () => query([]) }),
+    "@/models/SongRequest": esm({ find: () => query([]) }),
+    "@/models/JamRoom": esm({ find: (filter) => { jamQueries.push(filter); return query([
+      { name: "Friday", persistent: true, savedQueue: [{ id: "dQw4w9WgXcQ" }], savedTrack: { id: "dQw4w9WgXcQ" }, startedAt: Date.UTC(2026, 11, 1), hostSeenAt: new Date(Date.UTC(2026, 11, 2)) },
+    ]); } }),
+    "@/utils/apiResponse": { apiError: (code) => Response.json({ code }, { status: 500 }), handleApiError: (error) => { throw error; } },
+    "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
+    "@/utils/listeningInsights.mjs": { retainedListeningEvents: () => [] },
+  });
+  const body = await (await route.GET(new Request("https://heykasa.test/api/account/export"))).json();
+  assert.deepEqual(jamQueries, [{ hostId: USER_ID }], "Jam rooms keep account ids as strings");
+  assert.equal(body.profile.friendCode, "KASA-1234");
+  assert.deepEqual(body.profile.favouriteDurations, { dQw4w9WgXcQ: 213 });
+  assert.deepEqual(body.jamRooms, [{
+    name: "Friday", persistent: true, savedQueue: [{ id: "dQw4w9WgXcQ" }], savedTrack: { id: "dQw4w9WgXcQ" },
+    createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
+  }]);
+});
