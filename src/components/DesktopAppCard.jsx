@@ -141,8 +141,7 @@ export default function DesktopAppCard() {
   const releaseLabel = useMemo(() => {
     if (!manifest) return manifestState === "error" ? "Release information unavailable" : "Checking release…";
     if (!manifest.published) return manualDownload
-      ? [manualDownload.preview ? `Unsigned preview v${manualDownload.version}` : "Legacy installer",
-        formatBytes(manualDownload.sizeBytes)].filter(Boolean).join(" · ")
+      ? [`Unsigned preview v${manualDownload.version}`, formatBytes(manualDownload.sizeBytes)].filter(Boolean).join(" · ")
       : "No installer available";
     const details = [publishedReleaseVersion, formatBytes(manifest.sizeBytes)].filter(Boolean);
     return details.join(" · ") || "Windows x64";

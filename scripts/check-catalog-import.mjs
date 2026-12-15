@@ -58,7 +58,7 @@ mongoose.connection.useDb = () => mongoose;
 export default mongoose;
 `;
 
-function runImport({ env: extraEnv = {}, fakeDb, withSongs = true } = {}) {
+function runImport({ env: extraEnv = {}, fakeDb, withSongs = true, allowFailure = false } = {}) {
   const work = mkdtempSync(path.join(tmpdir(), "catalog-import-"));
   try {
     dump(path.join(work, "core"), {
@@ -150,6 +150,7 @@ function runImport({ env: extraEnv = {}, fakeDb, withSongs = true } = {}) {
     const stub = path.join(work, "listenbrainz-stub.mjs");
     writeFileSync(stub, `globalThis.fetch = async (url, init) => {
       if (!String(url).includes("/1/popularity/recording")) throw new Error("unexpected fetch " + url);
+      if (process.env.POPULARITY_STATUS) return new Response("", { status: Number(process.env.POPULARITY_STATUS) });
       const mbids = JSON.parse(init.body).recording_mbids;
       return new Response(JSON.stringify(mbids.map((mbid, i) => ({ recording_mbid: mbid, total_user_count: 100 - i, total_listen_count: 1000 }))), { status: 200 });
     };\n`);
@@ -163,9 +164,16 @@ function runImport({ env: extraEnv = {}, fakeDb, withSongs = true } = {}) {
       writeFileSync(stub, `import { register } from "node:module";\nregister(${JSON.stringify(pathToFileURL(path.join(work, "hooks.mjs")).href)});\n${readFileSync(stub, "utf8")}`);
       Object.assign(env, { MONGODB_URL: "mongodb://fake.invalid/catalogtest", FAKE_DB: JSON.stringify(fakeDb) });
     }
-    const log = execFileSync(process.execPath, ["--import", pathToFileURL(stub).href, path.join(root, "scripts/catalog/import.mjs"), "core", "derived", "canonical", "acousticbrainz"], { cwd: work, env, stdio: "pipe" }).toString();
+    let log, status = 0;
+    try {
+      log = execFileSync(process.execPath, ["--import", pathToFileURL(stub).href, path.join(root, "scripts/catalog/import.mjs"), "core", "derived", "canonical", "acousticbrainz"], { cwd: work, env, stdio: "pipe" }).toString();
+    } catch (error) {
+      if (!allowFailure || typeof error.status !== "number") throw error;
+      ({ status } = error);
+      log = `${error.stdout}${error.stderr}`;
+    }
     const db = fakeDb ? JSON.parse(readFileSync(path.join(work, "fake-db.json"), "utf8")) : null;
-    return { report: JSON.parse(readFileSync(path.join(work, "catalog-import.json"), "utf8")), log, db };
+    return { report: JSON.parse(readFileSync(path.join(work, "catalog-import.json"), "utf8")), log, db, status };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -205,6 +213,16 @@ test("an empty MONGODB_URL (push runs get none) is a clean dry run", () => {
   assert.equal(report.written, false);
   assert.equal(report.songs, 2);
   assert.match(log, /\| Written to the database \| no \(dry run\) \|/);
+});
+
+test("a dry run fails when popularity stops or nothing is built", () => {
+  const broken = runImport({ env: { POPULARITY_STATUS: "400" }, allowFailure: true });
+  assert.equal(broken.status, 1);
+  assert.match(broken.report.popularityError, /ListenBrainz popularity 400/);
+  assert.match(broken.log, /dry run failed/);
+  const empty = runImport({ withSongs: false, allowFailure: true });
+  assert.deepEqual([empty.status, empty.report.songs], [1, 0]);
+  assert.equal(runImport().status, 0);
 });
 
 test("the shrink guard compares with the catalog as it was before this run's upserts", () => {

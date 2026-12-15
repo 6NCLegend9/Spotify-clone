@@ -8,6 +8,7 @@ import {
 } from "../../../../utils/desktopRelease.mjs";
 import {
   fetchVerifiedDesktopGithubRelease,
+  githubFetch,
   verifyDesktopReleaseEnvelope,
 } from "../../../../utils/desktopReleaseTrust.mjs";
 import { desktopRolloutPercent } from "../../../../utils/desktopRollout.mjs";
@@ -119,13 +120,6 @@ async function fetchVerifiedManifest(manifestUrl, expectedChannel) {
   return payload;
 }
 
-// Without a token GitHub allows 60 API requests an hour per server IP; the optional
-// GITHUB_TOKEN raises that. Only api.github.com gets it, never the download hosts.
-function githubFetch(url, options = {}) {
-  const token = process.env.GITHUB_TOKEN;
-  if (!token || new URL(url).origin !== "https://api.github.com") return fetch(url, options);
-  return fetch(url, { ...options, headers: { ...options.headers, authorization: `Bearer ${token}` } });
-}
 const verifiedRelease = (channel) => fetchVerifiedDesktopGithubRelease(channel, { fetchImpl: githubFetch });
 
 async function githubReleaseManifest(channel) {

@@ -80,14 +80,15 @@ test("rate-limit keys: signed-in callers by account id, guests by address, NextA
   assert.equal(guest.clientAddress({ headers: {} }), "unknown");
 });
 
-test("login lockout: a stranger's failed tries cannot lock the owner out, and one address has a ceiling", async () => {
+test("login lockout: a stranger cannot lock the owner out; per-email and failed-tries-per-address ceilings", async () => {
   const rateLimit = limiter();
   const { authOptions } = loadServer("../src/utils/authOptions.js", {
     "next-auth/providers/credentials": esm((options) => options),
     "next-auth/providers/google": esm(() => null),
-    "@/models/User": esm({ findOne: () => ({ select: async () => null }) }),
+    // good*@ accounts exist with the password "Right-password-1!".
+    "@/models/User": esm({ findOne: ({ email }) => ({ select: async () => (email.startsWith("good") ? { email, password: "hash", isVerified: true } : null) }) }),
     "@/models/UserData": esm({}),
-    bcryptjs: esm({ compare: async () => false }),
+    bcryptjs: esm({ compare: async (password) => password === "Right-password-1!" }),
     "@/utils/dbconnect": esm(async () => {}),
     "@/utils/rateLimit": rateLimit,
     "@/utils/authErrors": authErrors,
@@ -100,9 +101,9 @@ test("login lockout: a stranger's failed tries cannot lock the owner out, and on
     "@/utils/arcadeAccess": {},
   }, { NODE_ENV: "test" });
   const [provider] = authOptions.providers;
-  const attempt = async (email, ip) => {
+  const attempt = async (email, ip, password = "Wrong-password-1!") => {
     try {
-      await provider.authorize({ email, password: "Wrong-password-1!" }, { headers: { "x-forwarded-for": ip } });
+      await provider.authorize({ email, password }, { headers: ip ? { "x-forwarded-for": ip } : {} });
     } catch (error) {
       return error.code || error.message;
     }
@@ -112,20 +113,46 @@ test("login lockout: a stranger's failed tries cannot lock the owner out, and on
   for (let i = 0; i < 10; i += 1) assert.equal(await attempt("owner@example.invalid", "203.0.113.66"), invalidCredentials);
   assert.equal(await attempt("owner@example.invalid", "203.0.113.66"), rateLimited);
   assert.equal(await attempt("owner@example.invalid", "198.51.100.20"), invalidCredentials, "the owner's own address is not locked");
-  for (let i = 0; i < 39; i += 1) assert.equal(await attempt(`spray${i}@example.invalid`, "203.0.113.66"), invalidCredentials);
-  assert.equal(await attempt("another@example.invalid", "203.0.113.66"), rateLimited, "50 tries per address per 15 minutes");
+  // 10 failures so far from .66 (the rate-limited try is not a failed guess); 40 more reach the ceiling.
+  for (let i = 0; i < 40; i += 1) assert.equal(await attempt(`spray${i}@example.invalid`, "203.0.113.66"), invalidCredentials);
+  assert.equal(await attempt("another@example.invalid", "203.0.113.66"), rateLimited, "50 failed tries per address per 15 minutes");
+  assert.equal(await attempt("good0@example.invalid", "203.0.113.66", "Right-password-1!"), rateLimited, "the ceiling holds for right passwords too");
+
+  // 60 people behind one school address sign in fine: successful sign-ins do not count.
+  for (let i = 0; i < 60; i += 1) assert.equal(await attempt(`good${i}@example.invalid`, "198.51.100.77", "Right-password-1!"), "signed in");
+  assert.equal(await attempt("typo@example.invalid", "198.51.100.77"), invalidCredentials);
+
+  // One account guessed from many addresses: 100 tries per email per 15 minutes.
+  for (let i = 0; i < 100; i += 1) assert.equal(await attempt("victim@example.invalid", `192.0.2.${i}`), invalidCredentials);
+  assert.equal(await attempt("victim@example.invalid", "192.0.2.200"), rateLimited);
+
+  // No address: no shared per-address bucket (per-account limits still apply).
+  for (let i = 0; i < 60; i += 1) assert.equal(await attempt(`noaddress${i}@example.invalid`, ""), invalidCredentials);
 });
 
 test("unexpected API errors log their name, code and message without connection-string credentials", () => {
-  const error = Object.assign(new Error(`connect failed for mongodb+srv://admin:s3cr3t@cluster0.example.net/app and mongodb://u:p@10.0.0.2:27017 ${"x".repeat(400)}`), { name: "MongoServerSelectionError", code: "ECONNREFUSED" });
+  const error = Object.assign(new Error(`connect failed for mongodb+srv://admin:s3cr3t@cluster0.example.net/app and mongodb://u:p@10.0.0.2:27017 ${"x ".repeat(200)}`), { name: "MongoServerSelectionError", code: "ECONNREFUSED" });
   const details = errorLogDetails(error, "get playlists");
   assert.equal(details.context, "get playlists");
   assert.equal(details.name, "MongoServerSelectionError");
   assert.equal(details.errorCode, "ECONNREFUSED");
-  assert.equal(details.message.length, 300);
+  assert.equal(details.message.length, 200);
   assert.match(details.message, /mongodb\+srv:\/\/cluster0\.example\.net\/app/);
   assert.doesNotMatch(JSON.stringify(details), /s3cr3t|admin:|u:p@/);
   assert.equal(errorLogDetails("plain", "x").message, "plain");
+});
+
+test("unexpected API error logs hide emails, tokens and user input", () => {
+  const message = (text) => errorLogDetails(new Error(text), "x").message;
+  assert.equal(message("no user for Jane.Doe+kasa@mail.example.co.uk, retry"), "no user for [email], retry");
+  assert.equal(message(`bad token ${"aB3_-".repeat(7)}x end`), "bad token [token] end");
+  assert.equal(message(`id ${"a".repeat(31)} kept`), `id ${"a".repeat(31)} kept`, "shorter runs (ids, words) stay");
+  assert.equal(message('E11000 duplicate key error collection: app.users index: email_1 dup key: { email: "qa@example.invalid" }'),
+    "E11000 duplicate key error collection: app.users index: email_1 dup key: [redacted]");
+  assert.equal(message('Cast to ObjectId failed for value "my secret note" (type string) at path "_id" for model "Playlist"'),
+    'Cast to ObjectId failed for value [redacted] (type string) at path "_id" for model "Playlist"');
+  assert.equal(message("Cast to Number failed for value \"{ a: 'b c' }\" at path \"plays\""), 'Cast to Number failed for value [redacted] at path "plays"');
+  assert.equal(message("y".repeat(10) + " ".repeat(300)).length, 200);
 });
 
 test("account export includes the friend code, saved song lengths and the hosted Jam rooms", async () => {

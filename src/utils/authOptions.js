@@ -52,29 +52,34 @@ export const authOptions = {
         }
         try {
           await dbConnect();
-          // Per address and email, so a stranger cannot lock the owner out of their own account,
-          // plus a per-address ceiling so one address cannot try many accounts.
+          // Per address and email, so a stranger cannot lock the owner out of their own account;
+          // a loose per-email bucket, so many addresses together cannot guess one account without end;
+          // and a per-address ceiling on FAILED tries only, so people sharing one address (a school,
+          // a carrier) do not block each other. No ceiling for an unknown address: not one shared bucket.
           const client = clientAddress(req);
           const window = { windowMs: 15 * 60_000 };
-          const [perAddress, perAccount] = await Promise.all([
-            isRateLimited(`credentials-ip:${client}`, { ...window, max: 50 }),
+          // shortcut: the ceiling is read here and counted after a failure (not atomic), so parallel tries can pass 50 by a few; fine for a soft ceiling.
+          const addressKey = client !== "unknown" && `credentials-ip:${client}`;
+          const addressFailures = { ...window, max: 50 };
+          const results = await Promise.all([
             isRateLimited(`credentials:${client}:${email}`, { ...window, max: 10 }),
+            isRateLimited(`credentials-email:${email}`, { ...window, max: 100 }),
+            addressKey ? isRateLimited(addressKey, { ...addressFailures, count: false }) : { limited: false },
           ]);
-          if (perAddress.limited || perAccount.limited) {
+          if (results.some((result) => result.limited)) {
             logServerDiagnostic("provider", { code: "RATE_LIMITED" });
             throw new AuthError(AUTH_FAILURE_CODES.rateLimited);
           }
+          const failed = async () => {
+            if (addressKey) await isRateLimited(addressKey, addressFailures);
+            logServerDiagnostic("provider", { code: "UNAUTHORIZED" });
+            throw new AuthError(AUTH_FAILURE_CODES.invalidCredentials);
+          };
           const user = await User.findOne({ email }).select("+password");
 
-          if (!user || !user.password) {
-            logServerDiagnostic("provider", { code: "UNAUTHORIZED" });
-            throw new AuthError(AUTH_FAILURE_CODES.invalidCredentials);
-          }
+          if (!user || !user.password) await failed();
           const passwordMatches = await bcrypt.compare(password, user.password);
-          if (!passwordMatches) {
-            logServerDiagnostic("provider", { code: "UNAUTHORIZED" });
-            throw new AuthError(AUTH_FAILURE_CODES.invalidCredentials);
-          }
+          if (!passwordMatches) await failed();
           if (!user.isVerified) {
             logServerDiagnostic("provider", { code: "UNAUTHORIZED" });
             throw new AuthError(AUTH_FAILURE_CODES.unverified);

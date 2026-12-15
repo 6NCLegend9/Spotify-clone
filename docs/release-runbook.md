@@ -141,6 +141,8 @@ Steps (on your computer, in the repo folder, with Node.js 22; run `npm ci` once 
 
 After this cleanup, YouTube mode can no longer show titles in history and saved Jams. Rolling back to YouTube mode (part 5a) still works, but those two places show no titles.
 
+Week on Kasa: the list starts empty on the day PR #42 is deployed (plays are now counted in the new `weekPulseTracks` collection). Once it has filled (a week or two), drop the old `weekPulses` collection; nothing reads it.
+
 ## 5. Rollback
 
 Decide before you start: roll back if search shows no songs, songs do not play, or the logs fill with errors for more than a few minutes.

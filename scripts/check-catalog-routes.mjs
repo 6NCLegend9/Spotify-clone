@@ -141,7 +141,7 @@ test("catalog reads: oEmbed fallback, artist pictures and list search", async (t
 });
 
 // Route-level: the real route files, with the catalog and YouTube helpers replaced by recorders.
-let flag, limited, hasKey, youtubeCalls, catalogCalls, missWrites, missWriteFails, signedIn;
+let flag, limited, oembedLimited, limitChecks, hasKey, youtubeCalls, catalogCalls, missWrites, missWriteFails, signedIn;
 const library = {
   aaaaaaaaaaa: { id: "aaaaaaaaaaa", title: "In catalog", channel: "Artist A", channelId: MBID, thumbnail: videoThumbnail("aaaaaaaaaaa"), duration: 200 },
   bbbbbbbbbbb: { id: "bbbbbbbbbbb", title: "Also in catalog", channel: "Artist B", channelId: "", thumbnail: videoThumbnail("bbbbbbbbbbb"), duration: 180 },
@@ -197,7 +197,14 @@ const common = {
   "@/utils/radioSeed.mjs": radioSeed,
     "@/utils/transitions.mjs": transitions,
   "@/utils/officialMusicSearch.mjs": officialMusicSearch,
-  "@/utils/rateLimit": { getClientKey: () => "qa", rateLimitUserId: async () => signedIn, isRateLimited: async () => (limited ? { limited: true, retryAfter: 30 } : { limited: false }) },
+  "@/utils/rateLimit": {
+    getClientKey: (_request, scope = "") => (scope ? `qa:${scope}` : "qa"),
+    rateLimitUserId: async () => signedIn,
+    isRateLimited: async (key, options) => {
+      limitChecks.push([key, options]);
+      return (key === "qa:oembed" ? oembedLimited : limited) ? { limited: true, retryAfter: 30 } : { limited: false };
+    },
+  },
   "@/utils/apiResponse": {
     apiError: (code) => Response.json({ error: code }, { status: DEFAULT_API_ERRORS[code]?.status || 500 }),
     handleApiError: (error) => Response.json({ error: error?.code || "INTERNAL_ERROR" }, { status: error?.status || 500 }),
@@ -224,7 +231,7 @@ async function get(route, path) {
 }
 
 beforeEach((t) => {
-  flag = "database"; limited = false; hasKey = true; youtubeCalls = []; catalogCalls = []; missWrites = []; missWriteFails = false;
+  flag = "database"; limited = false; oembedLimited = false; limitChecks = []; hasKey = true; youtubeCalls = []; catalogCalls = []; missWrites = []; missWriteFails = false;
   signedIn = "0123456789abcdef01234567";
   t.mock.method(globalThis, "fetch", async (url) => assert.fail(`Unexpected network call: ${url}`));
 });
@@ -256,15 +263,36 @@ test("library details in catalog mode: catalog songs, oEmbed for the rest, in th
   assert.deepEqual((await get(videosRoute, "/api/youtube-videos?id=bad")).body, { tracks: [] });
 });
 
-test("guests get catalog songs only: no oEmbed lookup, no import queue write, no shared cache", async () => {
+test("guests get oEmbed songs through a small per-address bucket, and never feed the import queue", async () => {
   signedIn = "";
   const { status, cache, body } = await get(videosRoute, "/api/youtube-videos?id=zzzzzzzzzzz,aaaaaaaaaaa");
   assert.equal(status, 200);
-  assert.deepEqual(body.tracks.map((item) => item.id), ["aaaaaaaaaaa"]);
+  assert.deepEqual(body.tracks.map((item) => [item.id, item.title]), [["zzzzzzzzzzz", "From oEmbed"], ["aaaaaaaaaaa", "In catalog"]],
+    "a shared song or public playlist outside the catalog still shows");
+  assert.deepEqual(catalogCalls, [["getSongs", ["zzzzzzzzzzz", "aaaaaaaaaaa"]], ["oembedTracks", ["zzzzzzzzzzz"]]]);
+  assert.deepEqual(limitChecks.at(-1), ["qa:oembed", { windowMs: 60_000, max: 6 }]);
+  assert.deepEqual(missWrites, [], "guests never write CatalogMiss");
+  assert.equal(cache, "private, no-store", "an unknown length is not cached");
+
+  // Over the bucket: catalog songs only, and a CDN must not serve this shorter answer to anyone else.
+  oembedLimited = true; catalogCalls = [];
+  const over = await get(videosRoute, "/api/youtube-videos?id=zzzzzzzzzzz,aaaaaaaaaaa");
+  assert.deepEqual([over.status, over.body.tracks.map((item) => item.id)], [200, ["aaaaaaaaaaa"]]);
   assert.deepEqual(catalogCalls, [["getSongs", ["zzzzzzzzzzz", "aaaaaaaaaaa"]]]);
+  assert.equal(over.cache, "private, no-store");
   assert.deepEqual(missWrites, []);
-  assert.equal(cache, "private, no-store", "a CDN must not serve this shorter answer to a signed-in library");
+  // A guest whose songs are all in the catalog uses no bucket and gets the shared cache.
+  limitChecks = [];
   assert.equal((await get(videosRoute, "/api/youtube-videos?id=aaaaaaaaaaa")).cache, "public, s-maxage=3600, stale-while-revalidate=86400");
+  assert.ok(!limitChecks.some(([key]) => key === "qa:oembed"));
+});
+
+test("signed-in callers skip the guest oEmbed bucket", async () => {
+  oembedLimited = true;
+  const { body } = await get(videosRoute, "/api/youtube-videos?id=zzzzzzzzzzz");
+  assert.deepEqual(body.tracks.map((item) => item.id), ["zzzzzzzzzzz"]);
+  assert.ok(!limitChecks.some(([key]) => key === "qa:oembed"));
+  assert.equal(missWrites.length, 1);
 });
 
 test("library details with the flag off still come from the YouTube API", async () => {
