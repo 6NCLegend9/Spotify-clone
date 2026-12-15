@@ -24,15 +24,19 @@
 
 | Feature | What it does |
 | --- | --- |
-| 🔎 **Search** | Songs, artists and playlists, with suggestions and filters. |
+| 🔎 **Search** | Songs, artists and playlists, with suggestions and filters. Missing a song? Press **Request this song**. |
 | 🏠 **Home made for you** | Picks from your favourite genres, artists and what you play, mixed with new things to try. |
 | 📚 **Your library** | Liked songs, playlists, playlist folders, followed artists and listening history. |
-| 🎛️ **Full player** | Queue, shuffle, repeat, crossfade, lyrics, and a sleep timer (minutes or end of song). |
+| 🎛️ **Full player** | Queue, shuffle, repeat, lyrics, and a sleep timer (minutes or end of song). |
+| 🔀 **Smooth transitions** | Crossfade, a transition editor for each pair of songs, and a mix style per playlist. |
+| 📁 **Your files** | Play music files from your device through HeyKasa's own equalizer. |
+| 📱 **Play on any device** | Control or move what you're playing to another device signed in to your account. |
+| 📴 **Offline library** | Browse your library pages without a network. |
 | 🎧 **Jam** | Listen together in real time. Invite friends with a link or QR code. |
 | 🖼️ **Share cards** | Turn a song or playlist into an image with a code that opens it in HeyKasa. |
 | 🔐 **Your data** | Download everything in your account, and restore it into a new account. |
 
-On top of that, the **Windows app** adds media keys, a tray icon, a mini player and Discord status. The **Android app** keeps playing with the screen off and has lock-screen controls.
+On top of that, the **Windows app** adds media keys (they also control Your files), a tray icon, a mini player with a progress line and cover art, and Discord status. The **Android app** keeps playing with the screen off and has lock-screen controls.
 
 ## Get HeyKasa
 
@@ -85,7 +89,8 @@ Open [localhost:3000](http://localhost:3000).
 
 | Feature | Settings |
 | --- | --- |
-| YouTube Data API | `YOUTUBE_API_KEY`. Search works without it, but the API is more reliable. |
+| Song catalog | `CATALOG_SOURCE=database` reads songs, artists and lists from HeyKasa's own catalog. `CATALOG_DB_NAME` reads the catalog from another database. See [docs/catalog.md](./docs/catalog.md). |
+| YouTube Data API | `YOUTUBE_API_KEY`. Only used when the catalog is off. Search works without it, but the API is more reliable. |
 | Jam | `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
 | Audio from the media service | See [media-service/README.md](./media-service/README.md). It's off by default. |
 
@@ -122,9 +127,11 @@ flowchart LR
     And["Android app<br/>(WebView + Media3)"] --> Site
     Site --> API["API routes"]
     API --> DB[("MongoDB")]
-    API --> YT["YouTube catalog"]
+    API --> Cat[("Song catalog<br/>(MongoDB)")]
     API --> Jam["Supabase Realtime<br/>(Jam)"]
 ```
+
+Songs play in YouTube's embedded player. Song details (search, artists, lists, radio) come from HeyKasa's own catalog when `CATALOG_SOURCE=database`, and from YouTube otherwise.
 
 There is one website, and the Windows and Android apps load it. Because of that, website changes reach every platform as soon as they're deployed. The apps add native features such as media keys, the tray, background audio and lock-screen controls. Those features only change when a new version of the app is released.
 
@@ -170,6 +177,8 @@ The website runs on Vercel. Before deploying, see [PRODUCTION.md](./PRODUCTION.m
 ## Guides
 
 - [PRODUCTION.md](./PRODUCTION.md): production settings and launch checklist
+- [docs/release-runbook.md](./docs/release-runbook.md): from PR #42 to production, rollback and cleanup
+- [docs/catalog.md](./docs/catalog.md): the song catalog and its nightly jobs
 - [desktop/README.md](./desktop/README.md): Windows app, updates and releases
 - [android/README.md](./android/README.md): Android app, installing and releases
 - [media-service/README.md](./media-service/README.md): optional audio service

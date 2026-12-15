@@ -10,6 +10,7 @@ HeyKasa Desktop.exe
   │   ├─ signed auto-updater
   │   ├─ Discord Desktop IPC
   │   ├─ Windows startup / tray
+  │   ├─ media keys, thumbnail toolbar, mini player
   │   ├─ system-browser auth handoff
   │   ├─ runtime policy / kill switches
   │   ├─ crash-loop safe mode
@@ -198,7 +199,7 @@ Use Windows for installer builds and packaged runtime verification. The root
 an installer or updates installed clients. Signed public updates use the
 protected Desktop Release workflow described below.
 
-Automated native and Electron smoke tests have been removed at the owner's request. Desktop CI retains syntax, contract, audit, and packaging checks; verify runtime behavior manually in Electron.
+Desktop CI (`.github/workflows/desktop-ci.yml`) runs syntax, contract and audit checks, the mini player tests (`desktop/scripts/check-mini-player.mjs`: progress line, local file covers, playback reports), and on Windows the thumbnail toolbar and mini player keyboard checks in Electron. Real media keys, tray clicks, SmartScreen and auto-update of an installed build still need a manual check on a Windows PC.
 
 Advanced/manual fallback:
 
@@ -240,6 +241,8 @@ Blob publishing scripts and their npm commands are no longer supported.
 `.github/workflows/desktop-ci.yml` validates the server/desktop contract, native syntax, runtime dependency audit, and Windows packaging. It uploads unsigned CI artifacts only; it does not publish an end-user update feed.
 
 `.github/workflows/desktop-release.yml` attempts stable releases automatically after pushes to `main`, and also supports manual internal/beta/stable releases. After resolving metadata, it checks the protected signing setup before the web or Windows build. Automatic and manual signed releases fail with a blocked-release diagnostic when signing inputs are missing or invalid. No installer is built or published in that case. Internal releases do not require signing secrets or approval of the signing environment.
+
+`.github/workflows/desktop-internal-auto.yml` also runs on every push to `main`. Until a code-signing certificate is configured, it starts this workflow on the `internal` channel, so every merge publishes a new unsigned internal build.
 
 Once the required signing inputs are present (or an internal release is requested), the workflow:
 
@@ -295,6 +298,8 @@ If no valid signed GitHub stable release is available, the stable manifest stays
 The desktop shell uses the repository's [MIT License](../LICENSE). Packaged builds include `licenses/LICENSE` in the application resources. Preserve this file when redistributing the desktop package.
 
 ### Manual download during release migration
+
+`/api/desktop/download` picks the installer in this order: the verified signed stable release; else the newest verified unsigned internal release (`fetchLatestDesktopPreview` in `src/utils/desktopManualDownload.mjs`); else the manual download below.
 
 When no verified signed stable release is available, `/api/desktop/manifest`
 can expose a separate `manualDownload` descriptor for the existing
