@@ -42,7 +42,11 @@ function bundle(entryFiles, stubs = {}) {
       return add(key, file.includes(`${path.sep}node_modules${path.sep}`) ? source : transpile(source), file);
     }
     let file;
-    try { file = require.resolve(spec, { paths: [path.dirname(from), root] }); } catch { assert.fail(`Unstubbed package ${spec} (from ${path.relative(root, from)}) is not installed`); }
+    try { file = require.resolve(spec, { paths: [path.dirname(from), root] }); } catch {
+      // Packages mention optional modules they never load; src/ code must get every import it names.
+      assert(from.includes(`${path.sep}node_modules${path.sep}`), `Unstubbed package ${spec} (from ${path.relative(root, from)}) is not installed`);
+      return add(`missing:${spec}`, `throw new Error(${JSON.stringify(`${spec} is not installed`)});`, from);
+    }
     const key = `npm:${path.relative(root, fs.realpathSync(file)).replaceAll(path.sep, "/")}`;
     if (modules[key]) return key;
     return add(key, fs.readFileSync(file, "utf8"), file);
