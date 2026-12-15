@@ -81,7 +81,8 @@ const ensureAudio = () => {
   audio.addEventListener("play", () => { set({ playing: true }); claimMediaSession(); });
   audio.addEventListener("pause", () => { set({ playing: false }); if (engine.sessionOwned) publishMediaPlaybackState(navigator.mediaSession, false); });
   audio.addEventListener("ended", () => step(1));
-  audio.addEventListener("error", () => { if (engine.url) set({ failedId: state.currentId }); });
+  // A file that cannot play gives the media keys and desktop controls back to the online queue.
+  audio.addEventListener("error", () => { if (engine.url) set({ failedId: state.currentId, active: false }); });
   engine.audio = audio;
   return audio;
 };

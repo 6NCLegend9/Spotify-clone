@@ -89,7 +89,7 @@ Both jobs fill only the database named here.
 ### 2.5 When the jobs can run
 
 GitHub shows the **Run workflow** button only for workflows that are on the default branch (`main`).
-Scheduled runs also start only from `main`.
+Scheduled runs also start only from `main`. Until PR #42 is merged there is no **Run workflow** button; a push to `feat/pr42-ytdlp-migration` that changes `scripts/catalog/import.mjs`, `catalogBuild.mjs`, `youtubeLinks.mjs` or the workflow file still starts a full import, so do not edit those files casually.
 
 Set the secrets and variables first. A run uses the values that exist when it starts.
 

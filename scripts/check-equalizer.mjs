@@ -204,6 +204,11 @@ test("local player store: play, auto-advance, previous, removed file, equalizer 
   assert.equal(store.isLocalActive(), true, "pressing play on the file owns it again");
   store.stop();
   assert.equal(store.isLocalActive(), false);
+  store.play();
+  events.error();
+  assert.equal(store.getLocalPlayerState().failedId, "a");
+  assert.equal(store.isLocalActive(), false, "a file that cannot play hands the media keys back");
+  assert.doesNotMatch(read("src/components/MusicPlayer/YouTubePlayer.jsx"), /\bsetRepeat\(/, "Clear added tracks calls a setter that exists");
 });
 
 test("playback owner: a loaded file answers media keys and desktop controls, YouTube otherwise", () => {

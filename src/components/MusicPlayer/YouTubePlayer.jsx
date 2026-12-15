@@ -3085,7 +3085,7 @@ function YouTubePlayer() {
     canUndoQueue: Boolean(queueUndo),
     onQueueEdit: (edit) => {
       if (jamLocked) return;
-      if (edit.kind === "clear") { manualEndRef.current = true; setRepeat(false); }
+      if (edit.kind === "clear") { manualEndRef.current = true; setRepeatMode("off"); }
       dispatch(editQueue({ ...edit, now: Date.now() }));
     },
     onQueueUndo: () => { if (!jamLocked) dispatch(undoQueueEdit({ now: Date.now() })); },
