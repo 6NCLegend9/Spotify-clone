@@ -171,7 +171,8 @@ test("only code collisions retry creation; unexpected unique constraints are not
   assert.equal(response.status, 200);
   assert.equal((await response.json()).data.code, "BBBBBB");
   assert.equal(randomCalls, 12);
-  await db.collection("jamRooms").createIndex({ hostId: 1 }, { unique: true });
+  // A unique index the route does not expect (the model already has a plain hostId_1): rooms lack qaUnique, so a second room by the same host collides.
+  await db.collection("jamRooms").createIndex({ hostId: 1, qaUnique: 1 }, { unique: true });
   let attempts = 0;
   const unexpected = handler("../src/app/api/jam/route.js", {
     findOne: (...args) => Room.findOne(...args),
