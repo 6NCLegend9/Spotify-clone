@@ -150,6 +150,7 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
   const [showCollaborator, setShowCollaborator] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [collaboratorEmail, setCollaboratorEmail] = useState("");
+  const [withdrawEmail, setWithdrawEmail] = useState("");
   // { id, name, leaving } while the remove/leave confirmation is open.
   const [removal, setRemoval] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -398,6 +399,15 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
       setCollaboratorEmail(""); setShowCollaborator(false);
       toast.success("If that email has a HeyKasa account, they’ll get an invite.");
     }, { title: "Invite not sent", message: "We couldn’t send that invite. Please try again." });
+  };
+  const withdrawInvite = event => {
+    event.preventDefault();
+    if (!withdrawEmail.trim()) return;
+    void mutate(() => updatePlaylist(playlistId, "withdrawInvite", withdrawEmail), () => {
+      // Same answer whether or not that email was invited or has an account.
+      setWithdrawEmail(""); setShowCollaborator(false);
+      toast.success("If you invited that email, the invite is withdrawn.");
+    }, { title: "Invite not withdrawn", message: "We couldn’t withdraw that invite. Please try again." });
   };
   const confirmRemoval = () => {
     const target = removal;
@@ -682,6 +692,28 @@ function AccountPlaylistDetail({ kind, playlistId, session, scope }) {
               <FiCheck size="1em" aria-hidden="true" /> {saving ? "Sending…" : "Send invite"}
             </button>
           </form>
+          <details className="mt-6 border-t border-white/10 pt-4">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-gray-300 hover:text-white">Withdraw an invite</summary>
+            <form onSubmit={withdrawInvite} className="mt-2">
+              <p id="withdraw-invite-description" className="text-sm text-gray-400">If you invited that email, the invite is withdrawn.</p>
+              <label htmlFor="withdraw-invite-email" className="mt-3 block text-xs font-semibold uppercase text-gray-400">Invited email</label>
+              <input
+                id="withdraw-invite-email"
+                type="email"
+                required
+                aria-describedby="withdraw-invite-description"
+                value={withdrawEmail}
+                onChange={(event) => setWithdrawEmail(event.target.value)}
+                onFocus={handleInputFocus}
+                onBlur={handleInputBlur}
+                placeholder="listener@example.com"
+                className="mt-2 h-11 w-full rounded-md border border-white/15 bg-white/[0.06] px-3 text-sm normal-case text-white outline-none focus:border-[#0E7385]"
+              />
+              <button type="submit" disabled={saving} className="mt-3 inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-red-300 ring-1 ring-red-300/40 hover:bg-red-400/10 disabled:opacity-50">
+                {saving ? "Withdrawing…" : "Withdraw invite"}
+              </button>
+            </form>
+          </details>
           {collection?.collaborators?.length > 0 && (
             <section aria-labelledby="collaborator-list-title" className="mt-6 border-t border-white/10 pt-4">
               <h3 id="collaborator-list-title" className="text-xs font-semibold uppercase text-gray-400">Collaborators</h3>
