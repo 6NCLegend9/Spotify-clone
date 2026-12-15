@@ -16,6 +16,7 @@ import { EQ_BAND_FREQS, EQ_PRESET_BANDS, bandsForPreset } from "../src/utils/eqP
 import { formatBytes, isAudioFile, tagsFromFileName } from "../src/utils/localFiles.mjs";
 import { validatedSettings } from "../src/utils/userSettingsValidation.mjs";
 import { SUPPORTED_USER_SETTING_KEYS } from "../src/utils/settingsMigration.mjs";
+import { desktopEventOwner, playbackOwner } from "../src/utils/playbackOwner.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
@@ -142,7 +143,7 @@ test("the player engine lives app-wide, not in the files page", () => {
   assert.match(engine, /useSyncExternalStore/);
   const player = read("src/components/LocalFiles/LocalPlayer.jsx");
   assert.match(player, /bandsForPreset\(eqPreset, eqBands\)/, "fed from the Settings equalizer");
-  assert.match(player, /if \(youtubePlaying\) pause\(\)/, "a YouTube song pauses your files");
+  assert.match(player, /if \(youtubePlaying\) release\(\)/, "a YouTube song pauses your files and takes the media keys back");
   assert.match(player, /playPause\(false\)/, "your files pause the YouTube song");
   assert.match(player, /onFilesPage/, "no second now-playing row on the files page");
   assert.match(read("src/components/Layout/AppShell.jsx"), /<LocalPlayer \/>/, "mounted once for every page");
@@ -187,4 +188,44 @@ test("local player store: play, auto-advance, previous, removed file, equalizer 
   store.setFiles([files[0]]);
   store.play();
   assert.deepEqual(played.at(-1), "blob:a", "removing the current file stops it; play() then starts the first remaining file");
+  // Ownership of media keys and the desktop app's controls (utils/playbackOwner.mjs).
+  assert.equal(store.isLocalActive(), true, "a loaded file owns playback");
+  store.release();
+  assert.equal(store.isLocalActive(), false, "a YouTube song starting takes it back");
+  assert.equal(store.getLocalPlayerState().currentId, "a", "the file stays loaded, only paused");
+  store.play();
+  assert.equal(store.isLocalActive(), true, "pressing play on the file owns it again");
+  store.stop();
+  assert.equal(store.isLocalActive(), false);
+});
+
+test("playback owner: a loaded file answers media keys and desktop controls, YouTube otherwise", () => {
+  assert.equal(playbackOwner({ localActive: true, youtubeHasTrack: true }), "local");
+  assert.equal(playbackOwner({ localActive: false, youtubeHasTrack: true }), "youtube");
+  assert.equal(playbackOwner({ localActive: false, youtubeHasTrack: false }), "none");
+  assert.equal(playbackOwner(), "none");
+  const local = { localActive: true, youtubeHasTrack: true };
+  assert.equal(desktopEventOwner({ type: "heykasa:desktop-play-pause" }, local), "local", "a media key / tray / mini player press");
+  assert.equal(desktopEventOwner({ type: "heykasa:desktop-play-pause", detail: { playing: true } }, local), "youtube", "Featured mix, Remote and the phones name the YouTube song");
+  assert.equal(desktopEventOwner({ type: "heykasa:desktop-skip" }, { localActive: false, youtubeHasTrack: true }), "youtube");
+  // Both listeners route through the helper; YouTubePlayer keeps its listeners and ignores local-owned events.
+  const youtube = read("src/components/MusicPlayer/YouTubePlayer.jsx");
+  assert.match(youtube, /const ownedByLocalFile = \(event\) => event\?\.type !== JAM_AUX_SKIP_EVENT\n\s+&& desktopEventOwner\(event, \{ localActive: isLocalActive\(\) \}\) === "local"/);
+  assert.equal(youtube.match(/ownedByLocalFile\(event\)/g).length, 3, "play-pause, skip and prev all check the owner");
+  const player = read("src/components/LocalFiles/LocalPlayer.jsx");
+  for (const event of ["DESKTOP_PLAY_PAUSE_EVENT", "DESKTOP_SKIP_EVENT", "DESKTOP_PREV_EVENT"]) assert.match(player, new RegExp(`addEventListener\\(${event},`));
+  assert.match(player, /desktopEventOwner\(event, \{ localActive: isLocalActive\(\) \}\) === "local"/);
+  // The desktop bridge reports the owner's title/artist and progress, once a second while playing.
+  const bridge = read("src/hooks/useDesktopPlaybackBridge.js");
+  assert.match(bridge, /playbackOwner\(\{ localActive, youtubeHasTrack: Boolean\(video\?\.id\) \}\)/);
+  assert.match(bridge, /owner === "local"\n\s+\? \{ hasTrack: true, playing: localPlaying, canPlay: true, canSkip: true, canPrev: true, title: localFile\?\.title/);
+  assert.match(bridge, /api\.report\(\{ \.\.\.base, position: sent, duration: wholeSeconds\(duration\) \}\)/);
+  assert.match(bridge, /if \(!base\.playing\) return undefined;\n[^\n]*\n\s+const timer = window\.setInterval\(/, "no timer while paused");
+  assert.match(bridge, /, 1000\);/, "at most one report a second");
+  assert.match(read("src/components/MusicPlayer/playbackClock.js"), /export const youtubePlaybackClock = createPlaybackClockStore\(\)/);
+  assert.match(youtube, /const playbackClock = youtubePlaybackClock;/);
+  // OS media controls in the browser follow the file too.
+  const engine = read("src/components/LocalFiles/localPlayerStore.js");
+  assert.match(engine, /session\.setActionHandler\(action, handlers\[action\]/);
+  assert.match(engine, /navigator\.mediaSession\.setPositionState\(\{ duration: state\.duration, playbackRate: 1, position/);
 });

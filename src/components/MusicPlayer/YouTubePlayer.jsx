@@ -68,7 +68,9 @@ import {
 import { decodeTrackFields } from "@/utils/text";
 import { buildRadioDiscoveryQueries, collectRadioArtistExclusions, diversifyRadioTracks, radioArtistIdentity } from "@/utils/radioSeed.mjs";
 import { buildYoutubeSearchUrl } from "@/utils/youtubeSearchUrl.mjs";
-import { createPlaybackClockStore, publishPlaybackTick } from "./playbackClock";
+import { publishPlaybackTick, youtubePlaybackClock } from "./playbackClock";
+import { isLocalActive } from "@/components/LocalFiles/localPlayerStore";
+import { desktopEventOwner } from "@/utils/playbackOwner.mjs";
 import useWakeLock from "@/hooks/useWakeLock";
 import useKeyboardShortcuts from "@/hooks/useKeyboardShortcuts";
 import { updateSetting } from "@/redux/features/settingsSlice";
@@ -149,6 +151,10 @@ const recordPlayEvent = (id, event) => {
     body: JSON.stringify({ id, event }),
   }).catch(() => {});
 };
+
+// A loaded "Your files" track answers the desktop/media-key window events instead (LocalPlayer).
+const ownedByLocalFile = (event) => event?.type !== JAM_AUX_SKIP_EVENT
+  && desktopEventOwner(event, { localActive: isLocalActive() }) === "local";
 
 function YouTubePlayer() {
   const dispatch = useDispatch();
@@ -257,9 +263,8 @@ function YouTubePlayer() {
   const lastJamPlaybackReportRef = useRef(0);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
-  const playbackClockRef = useRef(null);
-  if (!playbackClockRef.current) playbackClockRef.current = createPlaybackClockStore();
-  const playbackClock = playbackClockRef.current;
+  // Shared so the desktop bridge can report the position to the Windows app's mini player.
+  const playbackClock = youtubePlaybackClock;
   const lastUiClockCommitRef = useRef(0);
   const durationRef = useRef(0);
   durationRef.current = duration;
@@ -2691,6 +2696,7 @@ function YouTubePlayer() {
   useEffect(() => {
     // detail.playing makes it an explicit play or pause, so a late event can't flip it the wrong way.
     const toggle = (event) => {
+      if (ownedByLocalFile(event)) return;
       const wanted = event.detail?.playing;
       if (typeof wanted === "boolean" && wanted === Boolean(store.getState().player.isPlaying)) return;
       if (wanted === true && androidHiddenRef.current) return;
@@ -2823,7 +2829,7 @@ function YouTubePlayer() {
   handleNextRef.current = handleNext;
 
   useEffect(() => {
-    const skip = () => handleNextRef.current();
+    const skip = (event) => { if (!ownedByLocalFile(event)) handleNextRef.current(); };
     window.addEventListener(JAM_AUX_SKIP_EVENT, skip);
     window.addEventListener(DESKTOP_SKIP_EVENT, skip);
     return () => {
@@ -2860,7 +2866,7 @@ function YouTubePlayer() {
   handlePrevRef.current = handlePrev;
 
   useEffect(() => {
-    const prev = () => handlePrevRef.current();
+    const prev = (event) => { if (!ownedByLocalFile(event)) handlePrevRef.current(); };
     window.addEventListener(DESKTOP_PREV_EVENT, prev);
     return () => window.removeEventListener(DESKTOP_PREV_EVENT, prev);
   }, []);

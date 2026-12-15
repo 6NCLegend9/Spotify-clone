@@ -9,7 +9,9 @@ import { publishMediaMetadata, publishMediaPlaybackState } from "@/utils/mediaSe
 const SESSION_ACTIONS = ["play", "pause", "stop", "previoustrack", "nexttrack", "seekto", "seekbackward", "seekforward"];
 const FLAT = [0, 0, 0, 0, 0, 0];
 
-let state = { files: [], currentId: null, playing: false, position: 0, duration: 0, failedId: null, eqUnavailable: false };
+// active: a file is loaded and is the current source, so media keys and the desktop app's
+// controls go to it (see utils/playbackOwner.mjs); a YouTube song starting takes it back.
+let state = { files: [], currentId: null, active: false, playing: false, position: 0, duration: 0, failedId: null, eqUnavailable: false };
 const listeners = new Set();
 const engine = { audio: null, graph: null, url: "", bands: FLAT, volume: 1, sessionOwned: false, beforePlay: () => {} };
 
@@ -20,6 +22,8 @@ const set = (patch) => {
 const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
 const getState = () => state;
 const currentFile = () => state.files.find((file) => file.id === state.currentId) || null;
+export const isLocalActive = () => state.active;
+export const getLocalPlayerState = getState;
 
 export function useLocalPlayer(selector = getState) {
   return useSyncExternalStore(subscribe, () => selector(state), () => selector(state));
@@ -62,7 +66,12 @@ const ensureAudio = () => {
   const audio = new Audio();
   audio.preload = "metadata";
   audio.volume = engine.volume;
-  const time = () => set({ position: audio.currentTime || 0, duration: Number.isFinite(audio.duration) ? audio.duration : 0 });
+  const time = () => {
+    set({ position: audio.currentTime || 0, duration: Number.isFinite(audio.duration) ? audio.duration : 0 });
+    if (engine.sessionOwned && state.duration > 0) {
+      try { navigator.mediaSession.setPositionState({ duration: state.duration, playbackRate: 1, position: Math.min(state.position, state.duration) }); } catch { /* unsupported */ }
+    }
+  };
   for (const name of ["timeupdate", "durationchange", "loadedmetadata", "seeked"]) audio.addEventListener(name, time);
   audio.addEventListener("play", () => { set({ playing: true }); claimMediaSession(); });
   audio.addEventListener("pause", () => { set({ playing: false }); if (engine.sessionOwned) publishMediaPlaybackState(navigator.mediaSession, false); });
@@ -99,6 +108,7 @@ export function play(id = state.currentId || state.files[0]?.id) {
     audio.src = engine.url;
     set({ currentId: file.id, position: 0, duration: 0, failedId: null });
   }
+  if (!state.active) set({ active: true });
   const graph = ensureGraph();
   engine.beforePlay();
   // Unsupported files surface through the audio element's error event.
@@ -132,7 +142,13 @@ export function stop() {
   if (engine.url) URL.revokeObjectURL(engine.url);
   engine.url = "";
   releaseMediaSession();
-  set({ currentId: null, playing: false, position: 0, duration: 0, failedId: null });
+  set({ currentId: null, active: false, playing: false, position: 0, duration: 0, failedId: null });
+}
+
+// A YouTube song started: the file pauses and stops owning media keys and desktop controls.
+export function release() {
+  pause();
+  if (state.active) set({ active: false });
 }
 
 export function setFiles(files) {
