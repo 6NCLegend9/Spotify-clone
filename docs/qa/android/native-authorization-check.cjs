@@ -199,6 +199,7 @@ const auth = issued => ({ authorization: `Bearer ${issued.nativeGrant}` });
     './accountStorage.mjs': { getActiveAccountOwner: () => `account:${account}`, clearLocalAccountCaches: () => order.push('clear'), setActiveAccountOwner() {} },
     '@/services/http': { invalidateClientCache: () => order.push('cache') },
     './nativePlaybackAuthorization.mjs': { revokeDeviceNativePlaybackGrants: async () => order.push('revoke') },
+    './userError': { createUserError: (code, { message } = {}) => Object.assign(new Error(message), { code }) },
   });
   await logout.signOutWithPrivacy({ redirect: false });
   assert.equal(order.join(','), 'revoke,signout,clear,cache', 'Server revocation keeps cookie authentication; this device is cleared only after the sign-out request succeeded');
