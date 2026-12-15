@@ -175,6 +175,8 @@ jobs:
         run: node docs/qa/transitions/browser.cjs
       - name: Player timeline seeks on release
         run: node scripts/check-player-timeline-browser.cjs
+      - name: Client audit checks, incl. the notification bell's focus in Chromium (skipped in the check job without Playwright)
+        run: node --test scripts/check-client-audit.mjs
       - run: npm run build
       - name: Clear added tracks, Remote in the docks, offline library and phone layout on the production build
         env:
