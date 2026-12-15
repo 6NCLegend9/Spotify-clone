@@ -81,7 +81,9 @@ export default function PrivacyPage() {
             them on in Settings: track and event identifiers, timestamps, playback outcomes and
             seconds played. Private sessions are never recorded. Turning insights off deletes them.
             While insights are on we also keep yearly totals for Your Year: minutes listened, minutes per month, and
-            your most-played songs.</p>
+            your most-played songs. To count each song once per account for Week on Kasa, we keep a keyed, one-way
+            marker of the songs you finished this week; it expires within two weeks and is deleted with your account
+            or when you turn listening insights off.</p>
           <p className={bodyClass}><strong>Friends.</strong> If you add friends with a friend link, we store the
             link between your accounts so you appear in each other&rsquo;s Friends list with your display name and picture.
             Only if you turn on &ldquo;Show what I&rsquo;m playing to friends&rdquo; do your friends also see your latest

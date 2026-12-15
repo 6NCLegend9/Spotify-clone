@@ -310,7 +310,7 @@ Once `HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET` is set, a stable lookup that fails (
 
 "Highest version" is chosen among the newest 100 GitHub releases of the channel, not GitHub's list order. A newer release whose updater assets are missing or still uploading is skipped and the previous verified one is served; a complete release whose manifest, `latest.yml`, hash or size does not match fails closed. There is no legacy installer fallback any more (the old `desktop-latest` asset is never offered), and `/api/desktop/manifest` reports the unsigned build only as `manualDownload` with `published: false` and `signed: false`, so it never becomes the signed stable update.
 
-An installed internal build whose update channel is Stable keeps following internal builds until the stable manifest reports a published, signed release newer than it, then moves to Stable. Choosing "Internal test builds" in Settings keeps it on internal.
+An installed internal build whose update channel is Stable keeps following internal builds until the stable manifest reports a published, signed release newer than it, then moves to Stable. Choosing "Internal test builds" in Settings keeps it on internal. Installs from before December 2026 that had picked Internal test builds start on Stable once; pick Internal again in Settings to stay on test builds after signed releases ship.
 
 ### Source-quality playback
 

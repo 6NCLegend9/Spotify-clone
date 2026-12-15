@@ -24,6 +24,7 @@ test("the privacy page matches what the app keeps", () => {
   assert.match(privacy, /kept separately for each account and for guests/);
   assert.match(privacy, /we refresh\s+or delete that information within 30 days/);
   assert.match(privacy, /keyed hashes of IP\s+addresses or account identifiers/);
+  assert.match(privacy, /keyed, one-way\s+marker of the songs you finished this week; it expires within two weeks and is deleted with your account\s+or when you turn listening insights off\./);
   assert.doesNotMatch(privacy, /connect(s)? Discord|Discord connection/, "no Discord sign-in any more");
 });
 
