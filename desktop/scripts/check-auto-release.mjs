@@ -100,6 +100,8 @@ assert.equal(validateReleaseVersion({ channel: "beta", requested: "2.0.0-beta.2"
 const autoWorkflow = fs.readFileSync(new URL("../../.github/workflows/desktop-internal-auto.yml", import.meta.url), "utf8");
 assert.match(autoWorkflow, /version="\$\{base\}-internal\.\$\(\(GITHUB_RUN_NUMBER \+ 10000\)\)"/);
 assert.match(autoWorkflow, /--ref main/);
+// Website-only pushes need no desktop build (the app loads the live site).
+assert.match(autoWorkflow, /push:\n\s+branches:\n\s+- main\n\s+paths:\n\s+- "desktop\/\*\*"/);
 assert.equal(resolve({ eventName: "workflow_dispatch", inputs: { channel: "internal", version: "1.1.0-internal.10001", minimum_version: "1.0.0" } }).tag, "desktop-internal-v1.1.0-internal.10001");
 for (const inputs of [
   { channel: "unknown", version: "3.0.0" }, { channel: "stable", version: "3.0.0-beta" },
