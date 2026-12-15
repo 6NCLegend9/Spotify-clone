@@ -3,9 +3,19 @@ export const ACCOUNT_LOGOUT_KEY = "heykasa:account-logout";
 let activeOwner;
 let generation = 0;
 const generationListeners = new Set();
+const ownerListeners = new Set();
 
+// undefined until the session is known, then "account:<id>" or null (signed out).
 export function getActiveAccountOwner() { return activeOwner; }
-export function setActiveAccountOwner(owner) { activeOwner = owner; }
+export function setActiveAccountOwner(owner) {
+  const changed = owner !== activeOwner;
+  activeOwner = owner;
+  if (changed) for (const listener of [...ownerListeners]) listener(owner);
+}
+export function subscribeActiveAccountOwner(listener) {
+  ownerListeners.add(listener);
+  return () => ownerListeners.delete(listener);
+}
 export function accountStorageGeneration() { return generation; }
 export function subscribeAccountStorageGeneration(listener) {
   generationListeners.add(listener);

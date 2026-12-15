@@ -6,6 +6,7 @@ import { createEqualizerChain } from "@/utils/equalizer.mjs";
 import { resumeAudioContext } from "@/utils/nativeAudio.mjs";
 import { publishMediaMetadata, publishMediaPlaybackState } from "@/utils/mediaSessionCompatibility.mjs";
 import { localCommand } from "@/utils/playbackOwner.mjs";
+import { ACCOUNT_DATA_CLEARED } from "@/utils/accountStorage.mjs";
 
 const SESSION_ACTIONS = ["play", "pause", "stop", "previoustrack", "nexttrack", "seekto", "seekbackward", "seekforward"];
 const FLAT = [0, 0, 0, 0, 0, 0];
@@ -192,3 +193,10 @@ export function setVolume(volume) {
 
 // Called just before a file starts, so the YouTube player can be paused first.
 export function onBeforePlay(callback) { engine.beforePlay = callback; }
+
+// Sign-out or an account switch: the old account's file stops and its list is dropped (each account has its own files).
+export function clearForAccountChange() {
+  stop();
+  setFiles([]);
+}
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener(ACCOUNT_DATA_CLEARED, clearForAccountChange);
