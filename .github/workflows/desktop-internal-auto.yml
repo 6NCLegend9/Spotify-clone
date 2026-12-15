@@ -46,7 +46,12 @@ jobs:
           fi
           # Start above the hand-published test builds (up to internal.9003): the app never
           # installs a lower version, so a small run number would look like a downgrade.
-          version="${base}-internal.$((GITHUB_RUN_NUMBER + 10000))"
+          number=$((GITHUB_RUN_NUMBER + 10000))
+          # A hand-published build may already use a higher number; always go above the newest tag.
+          git fetch --quiet --tags origin
+          newest="$(git tag --list "desktop-internal-v${base}-internal.*" | sed -E 's/.*-internal\.([0-9]+)$/\1/' | grep -E '^[0-9]+$' | sort -n | tail -1 || true)"
+          if [[ -n "$newest" && "$newest" -ge "$number" ]]; then number=$((newest + 1)); fi
+          version="${base}-internal.${number}"
           echo "Publishing unsigned internal desktop build $version from $GITHUB_SHA"
           gh workflow run desktop-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f channel=internal -f version="$version" -f minimum_version=1.0.0

@@ -16,9 +16,8 @@ on:
           - beta
           - stable
       version:
-        description: Desktop version to publish; must be newer than the installed version
+        description: Desktop version to publish (internal builds look like 1.1.0-internal.N); must be newer than the newest published one
         required: true
-        default: "1.1.0-internal.20000"
         type: string
       minimum_version:
         description: Minimum supported desktop version

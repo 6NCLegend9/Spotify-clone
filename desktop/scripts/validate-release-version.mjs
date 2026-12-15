@@ -30,7 +30,7 @@ export function validateReleaseVersion({ channel, requested, minimum, current })
     throw new Error("Stable desktop releases cannot use prerelease versions.");
   }
   if (channel === "internal" && !/-internal\./.test(requested)) {
-    throw new Error(`Internal desktop versions must contain "-internal." (for example 1.1.0-internal.20001), got ${requested}.`);
+    throw new Error(`Internal desktop versions must contain "-internal." (for example 1.1.0-internal.N), got ${requested}.`);
   }
   if (compareReleaseVersions(minimum, requested) > 0) {
     throw new Error(`Minimum supported version ${minimum} cannot be newer than release ${requested}.`);

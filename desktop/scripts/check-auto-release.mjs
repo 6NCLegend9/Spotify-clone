@@ -96,9 +96,13 @@ for (const changes of [
 ]) assert.throws(() => internalRun(changes), JSON.stringify(changes));
 assert.throws(() => validateReleaseVersion({ channel: "stable", requested: "2.0.0-beta.1", minimum: "1.0.0" }));
 assert.equal(validateReleaseVersion({ channel: "beta", requested: "2.0.0-beta.2", minimum: "1.0.0", current: "2.0.0-beta.1" }).channel, "beta");
-// The automatic internal build (desktop-internal-auto.yml) computes base-internal.(run+10000): it must pass.
+// The automatic internal build (desktop-internal-auto.yml) uses run+10000, raised above the newest
+// existing internal tag (a hand-published build may be higher), so it always passes validation.
 const autoWorkflow = fs.readFileSync(new URL("../../.github/workflows/desktop-internal-auto.yml", import.meta.url), "utf8");
-assert.match(autoWorkflow, /version="\$\{base\}-internal\.\$\(\(GITHUB_RUN_NUMBER \+ 10000\)\)"/);
+assert.match(autoWorkflow, /number=\$\(\(GITHUB_RUN_NUMBER \+ 10000\)\)/);
+assert.match(autoWorkflow, /git fetch --quiet --tags origin/);
+assert.match(autoWorkflow, /-ge "\$number" \]\]; then number=\$\(\(newest \+ 1\)\)/);
+assert.match(autoWorkflow, /version="\$\{base\}-internal\.\$\{number\}"/);
 assert.match(autoWorkflow, /--ref main/);
 // Website-only pushes need no desktop build (the app loads the live site).
 assert.match(autoWorkflow, /push:\n\s+branches:\n\s+- main\n\s+paths:\n\s+- "desktop\/\*\*"/);

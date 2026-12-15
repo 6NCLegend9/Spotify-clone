@@ -12,6 +12,8 @@ const disablePwa =
 const scriptSources = [
   "'self'",
   "'unsafe-inline'",
+  // taglib-wasm reads tags from the user's own files (Your files); WebAssembly needs this.
+  "'wasm-unsafe-eval'",
   "https://www.youtube.com",
 ];
 const discordBridgeSources = isProduction
