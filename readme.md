@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./public/brand/haykasa-banner.png" alt="HeyKasa — free music streaming" width="100%">
+  <img src="./public/haykasa-og.png" alt="HeyKasa — free music streaming" width="100%">
 </p>
 
 <p align="center">
