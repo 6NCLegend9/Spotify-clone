@@ -80,7 +80,7 @@ export function useNav() {
 }
 
 export default function AppShell({ children }) {
-  const hasTrack = useSelector((state) => Boolean(state.player.youtubeVideo?.id || state.player.activeSong?.id));
+  const hasTrack = useSelector((state) => Boolean(state.player.youtubeVideo?.id));
   const fullScreen = useSelector((state) => Boolean(state.player.fullScreen));
   const pathname = usePathname();
   const router = useRouter();

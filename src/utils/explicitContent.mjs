@@ -17,20 +17,17 @@ export function isTrackAllowed(track, allowExplicit = false) {
 export function applyExplicitContentPolicy(player, allowExplicit) {
   if (!player || allowExplicit === true) return player;
   let next = player;
-  for (const key of ["youtubeQueue", "userQueue", "currentSongs"]) {
+  for (const key of ["youtubeQueue", "userQueue"]) {
     const tracks = player[key];
     if (!Array.isArray(tracks) || tracks.every((track) => isTrackAllowed(track))) continue;
     if (next === player) next = { ...player };
     next[key] = tracks.filter((track) => isTrackAllowed(track));
-    if (key === "currentSongs") {
-      next.currentIndex = Math.max(0, next[key].findIndex((track) => track?.id === player.activeSong?.id));
-    }
   }
-  if (!isTrackAllowed(player.youtubeVideo) || !isTrackAllowed(player.activeSong)) {
-    next = { ...next, youtubeVideo: null, activeSong: {}, isActive: false, isPlaying: false,
+  if (!isTrackAllowed(player.youtubeVideo)) {
+    next = { ...next, youtubeVideo: null, isPlaying: false,
       position: 0, restorePosition: null, queueUndo: null };
   }
-  if (next.isPlaying && !next.youtubeVideo?.id && !next.activeSong?.id) {
+  if (next.isPlaying && !next.youtubeVideo?.id) {
     next = { ...next, isPlaying: false };
   }
   return next;

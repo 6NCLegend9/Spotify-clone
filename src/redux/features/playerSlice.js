@@ -19,11 +19,8 @@ import {
 } from '../../utils/radioSeed.mjs';
 
 const initialState = {
-  currentSongs: [],
   currentIndex: 0,
-  isActive: false,
   isPlaying: false,
-  activeSong: {},
   youtubeVideo: null,
   youtubeQueue: [],
   fullScreen: false,
@@ -151,10 +148,6 @@ function pruneAutomaticRadioUpcoming(queue, current, { history = [] } = {}) {
   return [...head, ...next];
 }
 
-function syncLegacyQueueMode(state) {
-  state.queueManualEnd = state.queueMode === 'collection';
-}
-
 function nextQueueEntry(state, rawTrack, source = 'context') {
   const decoded = decodePlayableYoutubeTrack(rawTrack);
   if (!decoded?.id) return null;
@@ -226,7 +219,7 @@ const playerSlice = createSlice({
     restorePlayback: (state, action) => {
       // A Play tap before the first session check wins over an older guest snapshot.
       if (action.payload?.owner === 'guest' && state.playbackOwner === null
-        && (state.youtubeVideo?.id || state.activeSong?.id)) {
+        && state.youtubeVideo?.id) {
         state.playbackOwner = 'guest';
         return;
       }
@@ -254,7 +247,7 @@ const playerSlice = createSlice({
         history,
         playbackContext: normalizeContext(snapshot.playbackContext)
           || (queueMode === 'radio' ? radioOriginContext(youtubeQueue[0] || youtubeVideo) : null),
-        isPlaying: youtubeVideo?.id || snapshot.activeSong?.id ? snapshot.isPlaying === true : false,
+        isPlaying: youtubeVideo?.id ? snapshot.isPlaying === true : false,
         queueMode,
         queueManualEnd: snapshot.queueManualEnd,
         playbackOwner: action.payload?.owner || null,
@@ -324,9 +317,6 @@ const playerSlice = createSlice({
         state.youtubeQueue = pruneAutomaticRadioUpcoming(state.youtubeQueue, state.youtubeVideo, { history: state.history });
       }
       if (state.youtubeVideo) {
-        state.activeSong = {};
-        state.currentSongs = [];
-        state.isActive = false;
         state.isPlaying = true;
       } else {
         state.isPlaying = false;
@@ -374,9 +364,6 @@ const playerSlice = createSlice({
         current.id,
         nextEntry.id,
       );
-      state.activeSong = {};
-      state.currentSongs = [];
-      state.isActive = false;
       state.isPlaying = true;
       syncUserQueue(state);
     },
@@ -391,9 +378,6 @@ const playerSlice = createSlice({
       state.restorePosition = null;
       const queuedOccurrence = state.youtubeQueue[currentOccurrenceIndex(state.youtubeQueue, previous)];
       state.youtubeVideo = queuedOccurrence || previous;
-      state.activeSong = {};
-      state.currentSongs = [];
-      state.isActive = false;
       state.isPlaying = true;
       syncUserQueue(state);
     },
@@ -425,7 +409,7 @@ const playerSlice = createSlice({
       if (expectedCurrent?.id) {
         if (current?.id !== expectedCurrent.id
           || (current.queueEntryId || null) !== (expectedCurrent.queueEntryId || null)) return;
-      } else if (current?.id || state.activeSong?.id
+      } else if (current?.id
         || expectedIntentRevision !== state.playbackIntentRevision) return;
 
       const upcoming = (Array.isArray(tracks) ? tracks : [])
@@ -450,10 +434,7 @@ const playerSlice = createSlice({
       if (!current?.id) {
         advancePlaybackIntent(state);
         state.youtubeVideo = upcoming[0];
-        state.activeSong = {};
-        state.currentSongs = [];
         state.currentIndex = 0;
-        state.isActive = false;
         state.isPlaying = true;
         state.position = 0;
         state.restorePosition = null;
@@ -529,10 +510,7 @@ const playerSlice = createSlice({
       }
       state.youtubeQueue = queue;
       state.youtubeVideo = track;
-      state.activeSong = {};
-      state.currentSongs = [];
       state.currentIndex = Math.max(0, queue.findIndex((item) => sameOccurrence(item, track)));
-      state.isActive = false;
       state.isPlaying = action.payload?.playing !== false;
       state.position = startAt || 0;
       state.restorePosition = startAt;

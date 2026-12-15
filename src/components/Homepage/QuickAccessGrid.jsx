@@ -34,7 +34,7 @@ function QuickCard({ children, className = "", playing, ...props }) {
 
 export default function QuickAccessGrid({ items }) {
   const dispatch = useDispatch();
-  const { youtubeVideo, activeSong } = useSelector((state) => state.player);
+  const youtubeVideo = useSelector((state) => state.player.youtubeVideo);
 
   if (!items?.length) return null;
   // The phones pair Liked Songs with Recently played at the top of the grid.
@@ -80,7 +80,7 @@ export default function QuickAccessGrid({ items }) {
         }
 
         const title = cleanTitle(item.title || item.name, "Track");
-        const playing = youtubeVideo?.id === item.id || activeSong?.id === item.id;
+        const playing = youtubeVideo?.id === item.id;
         return (
           <ContextMenuTarget key={`${item.source || "track"}-${item.id}`} className="home-quick-item group relative min-w-0">
             <QuickCard

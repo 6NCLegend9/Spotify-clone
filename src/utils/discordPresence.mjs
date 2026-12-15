@@ -44,17 +44,6 @@ export function presenceTrack(player = {}) {
     };
   }
 
-  const song = player.activeSong;
-  if (song?.id) {
-    return {
-      id: String(song.id),
-      title: clipPresenceText(song.name || song.title || "Unknown track"),
-      artist: clipPresenceText(song.primaryArtists || song.subtitle || song.author || "HeyKasa"),
-      artwork: httpsAssetUrl(song.image || song.thumbnail),
-      duration: Number(song.duration) || 0,
-    };
-  }
-
   return null;
 }
 

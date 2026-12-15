@@ -63,3 +63,18 @@ test("the player, the playlist page, the model and the routes carry the mix", ()
   assert.match(read("src/app/api/account/export/route.js"), /mix: playlist\.mix,/);
   assert.match(read("src/utils/accountRestore.mjs"), /mix: parsePlaylistMix\(playlist\.mix\) \|\| \{ \.\.\.DEFAULT_MIX \}/);
 });
+
+test("a snapshot saved by an older build restores without its removed player fields", async () => {
+  const { readPlaybackSnapshot } = await import("../src/utils/playbackSnapshot.mjs");
+  const { applyExplicitContentPolicy } = await import("../src/utils/explicitContent.mjs");
+  const saved = { version: 2, owner: "guest", savedAt: 1000, position: 12,
+    youtubeVideo: { id: "dQw4w9WgXcQ", title: "Song" }, youtubeQueue: [{ id: "dQw4w9WgXcQ", title: "Song" }],
+    activeSong: { id: "old", name: "Explicit" }, currentSongs: [{ id: "old", name: "Explicit" }], isActive: true };
+  const storage = { getItem: () => JSON.stringify(saved) };
+  const snapshot = readPlaybackSnapshot(storage, "guest", 2000);
+  assert.equal(snapshot.youtubeVideo.id, "dQw4w9WgXcQ");
+  for (const key of ["activeSong", "currentSongs", "isActive"]) assert.equal(key in snapshot, false, key);
+  // State that still carries the old keys is left alone: they no longer stop or filter anything.
+  const player = { ...snapshot, isPlaying: true, activeSong: saved.activeSong, currentSongs: saved.currentSongs };
+  assert.equal(applyExplicitContentPolicy(player, false), player);
+});

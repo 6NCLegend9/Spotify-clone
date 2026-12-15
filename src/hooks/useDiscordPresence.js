@@ -24,7 +24,6 @@ export default function useDiscordPresence() {
   const connectRequest = useSelector((state) => state.settings.discordPresenceConnectRequest || 0);
   const privateSession = useSelector((state) => state.settings.privateSession);
   const youtubeVideo = useSelector((state) => state.player.youtubeVideo);
-  const activeSong = useSelector((state) => state.player.activeSong);
   const isPlaying = useSelector((state) => state.player.isPlaying);
   const position = useSelector((state) => state.player.position);
   const jam = useJam();
@@ -35,7 +34,7 @@ export default function useDiscordPresence() {
   const hasConnectedRef = useRef(false);
   positionRef.current = position;
 
-  const track = presenceTrack({ youtubeVideo, activeSong });
+  const track = presenceTrack({ youtubeVideo });
   const trackId = track?.id || "";
   const trackTitle = track?.title || "";
   const trackArtist = track?.artist || "";
