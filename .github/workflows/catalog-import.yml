@@ -4,7 +4,8 @@ name: Catalog import
 # the MusicBrainz dump (published Wednesday and Saturday), canonical MusicBrainz data, ListenBrainz and
 # AcousticBrainz (tempo and key, frozen since 2022).
 # Writes only when the MONGODB_URL secret is set (database name from the CATALOG_DB_NAME variable);
-# otherwise it is a dry run that reports counts and samples.
+# otherwise it is a dry run that reports counts and samples. Push runs are always dry runs: they get
+# no database credentials, so only the schedule and a manual run write to the catalog.
 on:
   workflow_dispatch:
   schedule:
@@ -33,7 +34,7 @@ jobs:
       run:
         shell: bash # with pipefail, so a failed import fails the step despite tee
     env:
-      MONGODB_URL: ${{ secrets.MONGODB_URL }}
+      MONGODB_URL: ${{ github.event_name != 'push' && secrets.MONGODB_URL || '' }}
       DB_NAME: ${{ vars.CATALOG_DB_NAME }}
       CATALOG_MAX_SONGS: ${{ vars.CATALOG_MAX_SONGS }}
       CATALOG_ALLOW_SHRINK: ${{ vars.CATALOG_ALLOW_SHRINK }}
