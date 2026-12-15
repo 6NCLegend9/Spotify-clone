@@ -242,7 +242,7 @@ export function RemoteDialog({ open, onClose }) {
         {canMove && canMoveMusic(device) && (hasTrack || (device.playing && device.track)) && <div className="mt-2 flex flex-wrap gap-2">
           {device.playing && device.track && <button type="button" onClick={() => { onClose(); void pull(device); }} className="btn-primary min-h-11 px-4 text-sm"
             aria-label={`Play here: move ${cleanTitle(device.track.title)} from ${device.name} to this device`}>Play here</button>}
-          {hasTrack && <button type="button" onClick={() => moveTo(device)} className="btn-ghost min-h-11 px-4 text-sm">Move to {device.name}</button>}
+          {hasTrack && <button type="button" onClick={() => moveTo(device)} className="btn-ghost min-h-11 rounded-full px-4 text-sm">Move to {device.name}</button>}
         </div>}
       </li>)}</ul>
     </AccessibleDialog>;
