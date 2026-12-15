@@ -164,7 +164,8 @@ jobs:
           node-version: 22.x
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      # esbuild bundles the player timeline for its browser check; not an app dependency.
+      - run: npm install --no-save --package-lock=false playwright@1.56.1 esbuild@0.28.2
       - run: npx playwright install --with-deps chromium
       - name: Play on any device between a desktop and a phone context
         run: node docs/qa/remote/browser.cjs
