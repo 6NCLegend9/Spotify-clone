@@ -158,11 +158,25 @@ async function run() {
     })()`), { timeout: 60_000 });
   } catch (error) {
     // Say what was on screen instead, so a CI failure names its cause.
-    const seen = await js(main, `(() => ({
-      url: location.href,
-      title: document.title,
-      main: (document.querySelector("main")?.className || "") + " | " + (document.querySelector("main")?.innerText || document.body.innerText || "").replace(/\\s+/g, " ").slice(0, 600),
-    }))()`).catch((reason) => ({ unavailable: String(reason) }));
+    const seen = await js(main, `(async () => {
+      const text = (document.querySelector("main")?.innerText || document.body.innerText || "").replace(/\\s+/g, " ");
+      const at = text.indexOf("On this device");
+      const probeDb = await new Promise((resolve) => {
+        const request = indexedDB.open("heykasa-your-files", 1);
+        const timer = setTimeout(() => resolve("open still pending after 3 s"), 3000);
+        request.onupgradeneeded = () => request.result.createObjectStore("files", { keyPath: "id" });
+        request.onsuccess = () => { clearTimeout(timer); request.result.close(); resolve("opened"); };
+        request.onerror = () => { clearTimeout(timer); resolve("error: " + request.error?.name); };
+        request.onblocked = () => resolve("blocked");
+      });
+      return {
+        url: location.href,
+        shimmer: Boolean(document.querySelector("main .animate-shimmer")),
+        list: at >= 0 ? text.slice(at, at + 400) : "(no 'On this device' heading)",
+        databases: indexedDB.databases ? (await indexedDB.databases()).map((db) => db.name) : "n/a",
+        probeDb,
+      };
+    })()`).catch((reason) => ({ unavailable: String(reason) }));
     const session = await js(main, `fetch("/api/auth/session", { cache: "no-store" }).then(async (r) => ({ status: r.status, body: (await r.text()).slice(0, 200) }))`).catch((reason) => ({ failed: String(reason) }));
     note("your-files-timeout", { seen, session, pageErrors: pageErrors.slice(-5), consoleErrors: consoleErrors.slice(-5), networkErrors: networkErrors.slice(-5) });
     throw error;
