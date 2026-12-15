@@ -22,7 +22,8 @@ const OnlineStatus = () => {
     checking.current = true;
     setNote("");
     try {
-      const response = await fetch("/api/auth/session", { cache: "no-store" });
+      // /api/version is network-only in the service worker; /api/auth/session is cached and would answer offline.
+      const response = await fetch("/api/version", { cache: "no-store" });
       if (response.ok) { window.location.reload(); return; }
     } catch { /* still offline */ }
     finally { checking.current = false; }
