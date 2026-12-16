@@ -137,7 +137,9 @@ class PhoneTest {
             val field=ui.onNodeWithContentDescription("Find in your library")
             field.performTextInput("Test artist")
             ui.onNodeWithText(liked.title).assertExists()
+            ui.onNodeWithTag("library.list").performScrollToNode(hasText(file.title))
             ui.onAllNodesWithText(file.title).assertCountEquals(1)
+            ui.onNodeWithText(file.title).assertIsDisplayed()
             field.performTextReplacement("Library fix")
             ui.onNodeWithText(liked.title).assertExists()
             ui.onNodeWithText(file.title).assertDoesNotExist()
@@ -160,6 +162,7 @@ class PhoneTest {
             } while(page.next!=null)
             assertTrue(expected.size>40)
             ui.runOnIdle { p.live=false }
+            ui.onNodeWithTag("home.list").performScrollToNode(hasText(title))
             ui.onNodeWithText(title).performScrollTo().performClick()
             ui.waitUntil(10000){ui.onAllNodesWithContentDescription("Play all").fetchSemanticsNodes().isNotEmpty()}
             ui.runOnIdle { assertEquals(id,p.panel?.item?.id) }
@@ -274,8 +277,8 @@ class PhoneTest {
         ui.onNodeWithText("Song").performClick()
         ui.onNodeWithText("Song").assertIsSelected()
         ui.runOnIdle {assertEquals(id,p.deck.current!!.id)}
-        icon("Queue")
-        ui.onNodeWithText("Up next").assertExists()
+        ui.onNodeWithContentDescription("Queue").performScrollTo().performClick()
+        ui.onNodeWithText("Up next").assertIsDisplayed()
         icon("Minimize")
         ui.runOnIdle {p.deck.clear()}
     }

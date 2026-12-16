@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -188,7 +189,18 @@ import org.json.JSONObject
     val ctx=LocalContext.current
     var page by remember(s.id){mutableIntStateOf(0)}
     val scroll=rememberScrollState()
-    LaunchedEffect(page,s.id){ scroll.animateScrollTo(if(page==0)0 else scroll.maxValue.coerceAtMost(560)) }
+    var panelHeight by remember(page,s.id) { mutableIntStateOf(0) }
+    val density=LocalDensity.current
+    // Reveal the panel from its top, even when it is taller than the window.
+    // Keep the toggle row reachable and account for the bottom content padding.
+    LaunchedEffect(page,s.id,panelHeight,if(page==0)0 else scroll.maxValue) {
+        if(page==0) scroll.animateScrollTo(0)
+        else if(panelHeight>0 && scroll.maxValue!=Int.MAX_VALUE) {
+            val space=with(density) { (32.dp+44.dp+11.dp).roundToPx() }
+            val overflow=(panelHeight+space-scroll.viewportSize).coerceAtLeast(0)
+            scroll.animateScrollTo((scroll.maxValue-overflow).coerceAtLeast(0))
+        }
+    }
     val compact=split || LocalConfiguration.current.screenHeightDp<620
     Column(modifier.fillMaxHeight().verticalScroll(scroll)
         .padding(horizontal=if(split)8.dp else 22.dp).padding(top=if(compact)2.dp else 15.dp,bottom=32.dp),
@@ -235,9 +247,10 @@ import org.json.JSONObject
             if(!s.local)Btn(I.FormatQuote,"Lyrics",if(page==1)Lagoon else Paper){page=if(page==1)0 else 1}
             Btn(I.QueueMusic,"Queue",if(page==2)Lagoon else Paper){page=if(page==2)0 else 2}
         }
-        if(page==1) Lyrics(s)
-        else if(page==2) Box(Modifier.fillMaxWidth().height(344.dp)){QueuePanel()}
-        else d.queue.getOrNull(d.index+1)?.song?.let { next ->
+        if(page!=0) Box(Modifier.fillMaxWidth().onSizeChanged { panelHeight=it.height }) {
+            if(page==1) Lyrics(s)
+            else Box(Modifier.height(344.dp)){QueuePanel()}
+        } else d.queue.getOrNull(d.index+1)?.song?.let { next ->
             Row(Modifier.fillMaxWidth().clip(round(12)).background(Line).clickable { page=2 }.padding(12.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Art(next,45,6)

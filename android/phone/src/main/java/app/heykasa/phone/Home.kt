@@ -39,15 +39,21 @@ import java.util.Locale
 
 import java.time.LocalTime
 
+internal enum class MediaRowSize(val height:Int,val cover:Int,val title:Int,val subtitle:Int) {
+    Normal(62,56,16,14), Compact(48,40,14,12)
+}
+internal val LocalMediaRowSize=compositionLocalOf { MediaRowSize.Normal }
+
 @Composable fun Song(s:Item,action:()->Unit) {
+    val size=LocalMediaRowSize.current
     val p=LocalPhone.current
     val active=p.deck.current?.id==s.id
-    Row(Modifier.fillMaxWidth().heightIn(min=62.dp).combinedClickable(onClick=action,onLongClick={ p.show("actions",s) }),
+    Row(Modifier.fillMaxWidth().heightIn(min=size.height.dp).combinedClickable(onClick=action,onLongClick={ p.show("actions",s) }),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-        Art(s,49,7)
+        Art(s,minOf(49,size.cover),7)
         Column(Modifier.weight(1f)) {
-            Txt(s.title,16,if(active)Lagoon else Paper,true)
-            Txt(s.artist,14,Muted)
+            Txt(s.title,size.title,if(active)Lagoon else Paper,true)
+            Txt(s.artist,size.subtitle,Muted)
         }
         if(s.id in p.likes)Icon(I.Favorite,null,Modifier.size(16.dp),tint=Lagoon)
         Btn(I.MoreHoriz,"More for "+s.title,Muted){p.show("actions",s)}
@@ -55,11 +61,12 @@ import java.time.LocalTime
 }
 @Composable fun CardRow(name:String,sub:String="",icon:ImageVector=I.MusicNote,color:Color=Raised,
                         card:Item?=null,circle:Boolean=false,click:()->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=62.dp).clickable(onClick=click),verticalAlignment=Alignment.CenterVertically,
+    val size=LocalMediaRowSize.current
+    Row(Modifier.fillMaxWidth().heightIn(min=size.height.dp).clickable(onClick=click),verticalAlignment=Alignment.CenterVertically,
         horizontalArrangement=Arrangement.spacedBy(13.dp)) {
-        if(card==null) Box(Modifier.size(56.dp).clip(round(9)).background(Brush.linearGradient(listOf(color,color.copy(.68f)))),
-            Alignment.Center){Icon(icon,null,tint=Paper)} else Art(card,56,if(circle)28 else 9)
-        Column(Modifier.weight(1f)) { Txt(name,16,b=true);if(sub.isNotBlank())Txt(sub,14,Muted) }
+        if(card==null) Box(Modifier.size(size.cover.dp).clip(round(9)).background(Brush.linearGradient(listOf(color,color.copy(.68f)))),
+            Alignment.Center){Icon(icon,null,tint=Paper)} else Art(card,size.cover,if(circle)size.cover/2 else 9)
+        Column(Modifier.weight(1f)) { Txt(name,size.title,b=true);if(sub.isNotBlank())Txt(sub,size.subtitle,Muted) }
         Icon(I.ChevronRight,null,tint=Muted)
     }
 }
@@ -146,7 +153,7 @@ import java.time.LocalTime
             discoveries=withContext(Dispatchers.IO){p.catalog.suggestions(artists,known)}
         }
     }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=19.dp,end=19.dp,top=6.dp,bottom=30.dp),
+    LazyColumn(Modifier.fillMaxSize().testTag("home.list"),contentPadding=PaddingValues(start=19.dp,end=19.dp,top=6.dp,bottom=30.dp),
         verticalArrangement=Arrangement.spacedBy(21.dp)) {
         item {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {

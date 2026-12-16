@@ -116,6 +116,7 @@ fun LazyListScope.endOfPage(r:Results) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=19.dp)) {
         val compact=typing || maxHeight<260.dp
         val sideBySide=maxWidth>=380.dp && maxHeight<155.dp
+        val compactRows=maxHeight<MediaRowSize.Normal.height.dp
         val gap=if(compact)4.dp else 12.dp
         Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             val scroll=rememberScrollState()
@@ -135,7 +136,12 @@ fun LazyListScope.endOfPage(r:Results) {
                 if(sideBySide && !typing) Row { actions() }
                 if(!sideBySide) results()
             }
-            if(sideBySide) Box(Modifier.weight(1.25f)) { results() }
+            if(sideBySide) {
+                val size=if(compactRows) MediaRowSize.Compact else MediaRowSize.Normal
+                Box(Modifier.weight(1.25f)) {
+                    CompositionLocalProvider(LocalMediaRowSize provides size) { results() }
+                }
+            }
         }
     }
 }
@@ -232,7 +238,7 @@ fun LazyListScope.endOfPage(r:Results) {
         field={ Input(query,"Find in your library",search=true){query=it.take(100)} }
     ) {
         key(q,kind) {
-            LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=26.dp)){
+            LazyColumn(Modifier.fillMaxSize().testTag("library.list"),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=26.dp)){
                 if(kind==0 && q.isBlank()) {
                     item { CardRow("Liked Songs",songCount(p.likes.size),I.Favorite,Color(0xff5951a6)){p.show("likes")} }
                     item { CardRow("Recently played",songCount(p.history.size),I.History,Ocean){p.show("history")} }
