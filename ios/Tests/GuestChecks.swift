@@ -168,6 +168,11 @@
       precondition(
         restored.library.playlists == [list()] && restored.history == store.history
           && restored.liked == [a])
+      restored.rememberSearch("Nirvana")
+      let reopened = MusicStore()
+      await reopened.boot()
+      precondition(reopened.library.recentSearches == ["Nirvana"])
+      reopened.clearSearches()
       try await store.edit(list(), action: "delete", value: true)
       await store.toggleLike(a)
       precondition(store.liked.isEmpty && store.library.playlists.isEmpty && store.errorText == nil)

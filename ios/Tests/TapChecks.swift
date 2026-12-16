@@ -88,10 +88,17 @@ final class TapChecks: XCTestCase {
         field.typeText("Nirvana")
         // The hidden Home card can have exactly the same spoken Play label.
         tap(app, "search.play.0")
-        tap(app, "player.collapse")
-        tap(app, "Clear search")
-        let recent = app.buttons.matching(NSPredicate(format: "label ==[c] 'Nirvana'")).firstMatch
-        XCTAssertTrue(recent.waitForExistence(timeout: controlTimeout))
+        XCTAssertTrue(app.buttons["player.collapse"].waitForExistence(timeout: controlTimeout))
+
+        // Verify persistence from a fresh launch. The existing player test
+        // exercises collapse, whose transition can report stale button frames.
+        app.terminate()
+        let reopened = launch()
+        tap(reopened, "tab.1")
+        waitForSelection(reopened, "tab.1")
+        let recent = reopened.buttons["search.recent.0"]
+        XCTAssertTrue(recent.waitForExistence(timeout: controlTimeout), reopened.debugDescription)
+        XCTAssertEqual(recent.label.lowercased(), "nirvana")
     }
 
     @MainActor func testHeaderAndTabs() {

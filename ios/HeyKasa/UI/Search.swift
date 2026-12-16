@@ -65,11 +65,11 @@ struct SearchScreen: View {
             }
             ScrollView(.horizontal) {
                 HStack {
-                    ForEach(store.library.recentSearches, id: \.self) { value in
+                    ForEach(Array(store.library.recentSearches.enumerated()), id: \.element) { index, value in
                         Button { query = value } label: {
                             Text(value).lineLimit(1).padding(.horizontal, 15).frame(minHeight: 44)
                                 .background(Color.raised, in: Capsule()).contentShape(Capsule())
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityIdentifier("search.recent.\(index)")
                     }
                 }
             }.scrollIndicators(.hidden)
