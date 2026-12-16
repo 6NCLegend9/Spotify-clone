@@ -110,7 +110,7 @@ struct SearchScreen: View {
     @ViewBuilder private var searchResults: some View {
         if kind == 0 && !results.isEmpty {
             Text("Songs").font(.printTitle(21))
-            TrackRows(tracks: results.compactMap(\.track), onSelect: {
+            TrackRows(tracks: results.compactMap(\.track), scope: "search", onSelect: {
                 editing = false
                 store.rememberSearch(terms)
             })

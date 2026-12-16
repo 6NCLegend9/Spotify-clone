@@ -205,6 +205,7 @@ struct TrackRow: View {
     var remove: (() -> Void)?
     var up: (() -> Void)?
     var down: (() -> Void)?
+    var playID: String?
     let play: () -> Void
     var body: some View {
         let current = player.song?.id == track.id
@@ -226,6 +227,7 @@ struct TrackRow: View {
                     }
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("Play \(track.title) by \(track.artist)")
+                .accessibilityIdentifier(playID ?? "track.play.\(track.id)")
             Menu {
                 TrackActions(track: track)
                 if let up { Button(action: up) { Label("Move up", systemImage: "arrow.up") } }
@@ -242,11 +244,12 @@ struct TrackRow: View {
 struct TrackRows: View {
     @EnvironmentObject var store: MusicStore
     let tracks: [Track]
+    var scope = "library"
     var onSelect: (() -> Void)? = nil
     var body: some View {
         LazyVStack(spacing: 4) {
             ForEach(tracks.indices, id: \.self) { i in
-                TrackRow(track: tracks[i], play: {
+                TrackRow(track: tracks[i], playID: "\(scope).play.\(i)", play: {
                     onSelect?()
                     store.play(tracks, i)
                 })
