@@ -160,6 +160,8 @@ struct CollectionView: View {
     var savedIDs: [String]?
     var artist: RemoteItem?
     var loadMore: (() -> Void)?
+    var playCollection: ((Bool) -> Void)?
+    var loadingCollection = false
     @State private var renaming = false
     @State private var name = ""
     @State private var deleting = false
@@ -205,11 +207,13 @@ struct CollectionView: View {
                         ShareLink(item: Service.origin.appendingPathComponent("playlist/" + list.id))
                     }
                     Spacer()
-                    if !rows.isEmpty {
+                    if loadingCollection {
+                        ProgressView().accessibilityLabel("Loading songs")
+                    } else if !rows.isEmpty {
                         SymbolButton("shuffle", "Shuffle", tint: .lagoon) {
-                            store.play(rows, rows.indices.randomElement() ?? 0, shuffle: true)
+                            playAll(rows, shuffle: true)
                         }
-                        Button { store.play(rows, 0) } label: {
+                        Button { playAll(rows, shuffle: false) } label: {
                             Image(systemName: "play.fill").foregroundStyle(Color.ink)
                                 .frame(width: 51, height: 51).background(Color.lagoon, in: Circle())
                         }.accessibilityLabel("Play all")
@@ -256,6 +260,11 @@ struct CollectionView: View {
         }
     }
 
+    private func playAll(_ rows: [Track], shuffle: Bool) {
+        if let playCollection { playCollection(shuffle) }
+        else { store.play(rows, shuffle ? rows.indices.randomElement() ?? 0 : 0, shuffle: shuffle) }
+    }
+
     private func collectionTrack(_ rows: [Track], _ index: Int) -> some View {
         let editable = list?.editable(by: store.user) == true
         let ordered = editable && list?.songs.count == rows.count
@@ -293,6 +302,7 @@ struct BrowseCollection: View {
     @State private var page: String?
     @State private var loadedFirstPage = false
     @State private var loading = false
+    @State private var playRequest: Bool?
     @State private var error: String?
     var body: some View {
         ZStack {
@@ -304,10 +314,24 @@ struct BrowseCollection: View {
             } else if !loadedFirstPage { ProgressView() }
             else {
                 CollectionView(title: item.label, songs: songs, artist: isArtist ? item : nil,
-                               loadMore: page == nil || loading ? nil : { Task { await load() } })
-                if loading { ProgressView().allowsHitTesting(false) }
+                               loadMore: page == nil || loading || playRequest != nil ? nil : { Task { await load() } },
+                               playCollection: { playRequest = $0 }, loadingCollection: loading || playRequest != nil)
             }
         }.task { if !loadedFirstPage { await load() } }
+        .task(id: playRequest) {
+            guard let shuffle = playRequest else { return }
+            defer { playRequest = nil }
+            let previous = store.player.queue
+            do {
+                let all = try await store.completeCollection(item, artist: isArtist, loaded: songs, next: page)
+                try Task.checkCancellation()
+                guard previous.current == store.player.queue.current,
+                      previous.entries == store.player.queue.entries else { return }
+                songs = all
+                page = nil
+                store.play(all, shuffle ? all.indices.randomElement() ?? 0 : 0, shuffle: shuffle)
+            } catch { if !Task.isCancelled { store.show(error) } }
+        }
     }
     private func load() async {
         guard !loading else { return }

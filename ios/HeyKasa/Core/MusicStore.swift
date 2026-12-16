@@ -60,6 +60,8 @@ final class MusicStore: ObservableObject {
     private var booted = false
     private var version = UUID()
     private var libraryRevision = UUID()
+    private var historyRevision = UUID()
+    private var historyWrites = 0
     private var toastTask: Task<Void, Never>?
     private var profilePrivate = false { didSet { player.refreshNextAudio() } }
     private var fileName: String {
@@ -163,16 +165,20 @@ final class MusicStore: ObservableObject {
         do {
             if user != nil && !busy {
                 let snapshot = libraryRevision
+                let historySnapshot = historyRevision
                 let likes: Payload<Favourites> = try await api.get("favourite")
                 let lists: Payload<Playlists> = try await api.get("userPlaylists")
                 let follows: Following = try await api.get("followedArtists")
                 let recent: Payload<[RemoteItem]> = try await api.get("history")
                 guard request == version, !busy, snapshot == libraryRevision else { return }
-                library.likes = mergedIDs(library.likes, likes.data.favourites)
+                // The favourites endpoint appends likes. History is newest first.
+                library.likes = mergedIDs(library.likes, Array(likes.data.favourites.reversed()))
                 library.playlists = library.playlists.filter(\.isLocal) + lists.data.playlists
                 library.followed = follows.artists
                 remember(recent.data.compactMap(\.track))
-                library.history = mergedIDs(library.history, recent.data.map(\.id))
+                if historyRevision == historySnapshot && historyWrites == 0 {
+                    library.history = Array(mergedIDs(library.history, recent.data.map(\.id)).prefix(100))
+                }
                 save()
             }
             guard request == version, !offline || snapshot != nil else { return }
@@ -186,9 +192,9 @@ final class MusicStore: ObservableObject {
     }
 
     private func mergedIDs(_ current: [String], _ remote: [String]) -> [String] {
-        let wanted = Set(remote)
         var seen = Set<String>()
-        return (current + remote).filter { (!Track.validVideoID($0) || wanted.contains($0)) && seen.insert($0).inserted }
+        let imports = current.filter { $0.hasPrefix("file:") }
+        return (imports + remote).filter { seen.insert($0).inserted }
     }
 
     func hydrate(_ ids: [String]) async throws {
@@ -244,9 +250,27 @@ final class MusicStore: ObservableObject {
         return try await index.collection(id: item.id, artist: artist)
     }
 
+    func completeCollection(_ item: RemoteItem, artist: Bool, loaded: [Track], next: String?) async throws -> [Track] {
+        let request = version
+        var tracks = loaded
+        var cursor = next
+        var seen = Set<String>()
+        while let token = cursor {
+            try Task.checkCancellation()
+            guard seen.insert(token).inserted else { throw KasaError.message("Couldn’t load the next page.") }
+            let result = try await collection(item, artist: artist, page: token)
+            try Task.checkCancellation()
+            guard version == request else { throw CancellationError() }
+            tracks.append(contentsOf: result.tracks.compactMap(\.track))
+            cursor = result.nextPageToken?.nonempty
+        }
+        return tracks.unique
+    }
+
     private func switchUser(_ account: Listener?) {
         if player.song != nil { checkpoint() }
         version = UUID()
+        historyWrites = 0
         refreshing = false
         player.clear()
         profilePrivate = account != nil
@@ -322,11 +346,19 @@ final class MusicStore: ObservableObject {
     private func played(_ song: Track) {
         remember([song])
         guard !privateMode else { return }
+        historyRevision = UUID()
         library.history = Array(([song.id] + library.history.filter { $0 != song.id }).prefix(100))
         checkpoint()
         if song.source == .youtube && user != nil {
             let request = version
+            historyWrites += 1
             Task {
+                defer {
+                    if request == version {
+                        historyWrites -= 1
+                        historyRevision = UUID()
+                    }
+                }
                 guard request == version, !privateMode else { return }
                 let entry = ["id": song.id, "title": song.title, "channel": song.artist, "thumbnail": song.thumbnail?.absoluteString ?? ""]
                 let _: Acknowledgement? = try? await api.change("history", ["entry": entry])
@@ -388,9 +420,9 @@ final class MusicStore: ObservableObject {
     func removeImport(_ song: Track) {
         guard song.source == .imported, let url = song.mediaURL, files.contains(song) else { return }
         do {
-            if player.queue.entries.contains(where: { $0.track.id == song.id }) { player.clear() }
             let result = files.filter { $0.id != song.id }
             try Disk.save(result, as: "imports.json")
+            player.forgetImport(song.id)
             files = result
             try? FileManager.default.removeItem(at: url)
             if let art = song.artwork, art == (art as NSString).lastPathComponent {
@@ -398,6 +430,10 @@ final class MusicStore: ObservableObject {
             }
             library.likes.removeAll { $0 == song.id }
             library.history.removeAll { $0 == song.id }
+            if library.lastTrack == song.id {
+                library.lastTrack = nil
+                library.lastPosition = nil
+            }
             for i in library.playlists.indices { library.playlists[i].songs.removeAll { $0 == song.id } }
             save()
         } catch { show(error) }

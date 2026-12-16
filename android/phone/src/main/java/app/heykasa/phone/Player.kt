@@ -48,6 +48,7 @@ class Deck(private val phone:Phone) : Player.Listener {
         private set
     var route by mutableStateOf<Route?>(null)
     private var hostedVideo by mutableStateOf(false)
+    private var requestedVideo by mutableStateOf(false)
     val videoMode get()=route==Route.YouTube || (route==Route.Hosted && hostedVideo)
     var embed by mutableStateOf<YouTubeSession?>(null)
         private set
@@ -68,10 +69,16 @@ class Deck(private val phone:Phone) : Player.Listener {
     init {
         scope.launch {
             snapshotFlow {
-                val row=if(queue.isEmpty() || index<0 || repeat==2 || !canNext ||
-                    phone.privateMode || phone.serverPrivate)null else queue[(index+1)%queue.size].song
-                val next=row?.takeIf { !it.local && it.id!=current?.id && videoId.matches(it.id) }
-                next?.id to playing
+                // While watching video, use the single prefetch slot for the
+                // handoff to this song instead of preparing a different song.
+                val target=when {
+                    current==null || phone.privateMode || phone.serverPrivate || failure -> null
+                    requestedVideo && embed!=null -> current
+                    repeat==2 || !canNext -> null
+                    else -> queue[(index+1)%queue.size].song.takeIf { it.id!=current?.id }
+                }
+                val prepareNow=playing || (requestedVideo && embed!=null && loading)
+                target?.takeIf { !it.local && videoId.matches(it.id) }?.id to prepareNow
             }.collect { (id,running) -> ahead.update(id,running) }
         }
     }
@@ -177,8 +184,9 @@ class Deck(private val phone:Phone) : Player.Listener {
     fun pick(i:Int,from:Long=0,autoplay:Boolean=true,videoOnly:Boolean=false,switching:Boolean=false) {
         val song=queue.getOrNull(i)?.song ?:return
         val allow=!phone.privateMode && !phone.serverPrivate && !song.local
-        val pending=if(switching)null else ahead.take(if(allow)song.id else "")
+        val pending=if(videoOnly)null else ahead.take(if(allow)song.id else "")
         stopAttempt()
+        requestedVideo=videoOnly
         val version=revision
         index=i
         if(!switching)started=false
@@ -195,7 +203,13 @@ class Deck(private val phone:Phone) : Player.Listener {
         resolvePending=true
         task=scope.launch {
             val prepared=try { pending?.await() } finally { pending?.cancel() }
-            val audio=if(!allow || phone.privateMode || phone.serverPrivate)null else prepared?:onDevice.recording(song.id)
+            val audio=when {
+                !allow || phone.privateMode || phone.serverPrivate -> null
+                // A completed handoff already tried this source, even if it
+                // was unavailable. Move directly to the other providers.
+                switching && pending!=null -> prepared
+                else -> prepared?:onDevice.recording(song.id)
+            }
             if(!isActive || revision!=version)return@launch
             if(audio!=null) {
                 recording=audio
@@ -250,7 +264,7 @@ class Deck(private val phone:Phone) : Player.Listener {
     }
     fun selectMode(video:Boolean) {
         if(current?.local!=false || video==videoMode)return
-        if(route==Route.Hosted) { hostedVideo=video;return }
+        if(route==Route.Hosted && !failure) { requestedVideo=video;hostedVideo=video;return }
         val at=if(route==Route.Audio)engine.currentPosition.coerceAtLeast(0) else position
         pick(index,at,wantsPlay || playing || failure,videoOnly=video,switching=true)
     }
@@ -380,7 +394,7 @@ class Deck(private val phone:Phone) : Player.Listener {
     fun resume() {
         if(current==null || (embed!=null && !visible) || playing) return
         when {
-            failure -> pick(index,position)
+            failure -> pick(index,position,videoOnly=requestedVideo,switching=true)
             resolvePending -> { wantsPlay=true;loading=true }
             embed!=null -> {
                 if(duration>0 && position>=duration-150) seek(0)

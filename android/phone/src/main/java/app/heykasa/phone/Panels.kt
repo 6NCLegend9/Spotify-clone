@@ -129,6 +129,22 @@ private fun share(context:Context,path:String) {
         try { p.hydrate(ids) } catch(_:Exception) {} finally { hydrating=false }
     }
     val rows=result?.rows ?: if(panel.type=="songs")panel.rows else p.resolve(ids)
+    val scope=rememberCoroutineScope()
+    fun playAll(mix:Boolean) {
+        if(result==null || panel.item==null || result.next==null) {
+            p.play(rows,mix=mix)
+            return
+        }
+        if(result.loading)return
+        val queue=p.deck.queue
+        val entry=p.deck.queue.getOrNull(p.deck.index)
+        scope.launch(Dispatchers.Main.immediate) {
+            result.complete(p,panel.item,panel.artist)
+            if(p.panel!==panel || p.deck.queue!==queue || p.deck.queue.getOrNull(p.deck.index)!=entry)return@launch
+            if(result.failed)p.toast("Couldn’t load all songs. Tap play or shuffle to retry.")
+            else p.play(result.rows,mix=mix)
+        }
+    }
     var editing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
@@ -161,9 +177,10 @@ private fun share(context:Context,path:String) {
                     if(playlist.source?.text("visibility")=="public")Btn(I.Share,"Share playlist"){share(ctx,"playlist/"+playlist.id)}
                 }
                 Spacer(Modifier.weight(1f))
-                if(rows.isNotEmpty()) {
-                    Btn(I.Shuffle,"Shuffle",Lagoon){p.play(rows,mix=true)}
-                    Box(Modifier.size(51.dp).background(Lagoon,CircleShape).clip(CircleShape).clickable { p.play(rows) },Alignment.Center) {
+                if(hydrating || result?.loading==true) Loader()
+                else if(rows.isNotEmpty()) {
+                    Btn(I.Shuffle,"Shuffle",Lagoon){playAll(true)}
+                    Box(Modifier.size(51.dp).background(Lagoon,CircleShape).clip(CircleShape).clickable { playAll(false) },Alignment.Center) {
                         Icon(I.PlayArrow,"Play all",tint=Ink)
                     }
                 }
@@ -241,7 +258,11 @@ private fun openWeb(ctx:Context,path:String,p:Phone) {
         Txt("Private listening",16,b=true,m=Modifier.weight(1f))
         Switch(p.privateMode || p.serverPrivate,{p.privateMode=it;p.save()},enabled=!p.serverPrivate)
     }
-    Txt(if(p.serverPrivate)"Private session is enabled in your HeyKasa account." else "Private listening keeps new plays and searches out of your history.",14,Muted,lines=4)
+    Txt(when {
+        p.privacyPending -> "Listening stays private until your account settings load."
+        p.serverPrivate -> "Private session is enabled in your HeyKasa account."
+        else -> "Private listening keeps new plays and searches out of your history."
+    },14,Muted,lines=4)
     Txt("HeyKasa downloads audio for the current and next songs on Wi-Fi or mobile data. The temporary cache holds up to 128 MiB. Private listening skips downloads.",14,Muted,lines=5)
     Txt("If needed, HeyKasa searches Audius and Openverse by title and artist. Private listening skips these searches. Made using the Openverse API. Openverse does not endorse or certify HeyKasa.",13,Muted,lines=8)
     p.deck.recording?.takeIf { it.provider!=Provider.YOUTUBE }?.let { recording ->

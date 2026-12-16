@@ -104,9 +104,8 @@ import org.json.JSONObject
             VideoSlot(session,Modifier.size(68.dp,40.dp),"Mini video")
             return
         }
-        BoxWithConstraints(Modifier.padding(horizontal=16.dp).widthIn(max=620.dp).fillMaxWidth()) {
-            VideoSlot(session,Modifier.fillMaxWidth().height((maxWidth*9/16).coerceAtLeast(200.dp)),"Music video")
-        }
+        VideoSlot(session,Modifier.padding(horizontal=16.dp).widthIn(max=620.dp)
+            .fillMaxWidth().aspectRatio(16f/9f),"Music video")
         return
     }
     val bounds=if(mini) Modifier.size(68.dp,40.dp) else
@@ -141,11 +140,6 @@ import org.json.JSONObject
     val p=LocalPhone.current
     val d=p.deck
     val s=d.current ?:return
-    val ctx=LocalContext.current
-    var page by remember(s.id){mutableIntStateOf(0)}
-    val scroll=rememberScrollState()
-    LaunchedEffect(page,s.id){ scroll.animateScrollTo(if(page==0)0 else scroll.maxValue.coerceAtMost(560)) }
-    val landscape=LocalConfiguration.current.screenHeightDp<490
     val audioOnly=!d.videoMode
     Box(Modifier.fillMaxSize().background(Deep).pointerInput(Unit){awaitPointerEventScope { while(true) awaitPointerEvent() }}) {
         if(s.image.isNotEmpty()) AsyncImage(s.image,null,Modifier.fillMaxSize().blur(68.dp).alpha(if(Build.VERSION.SDK_INT>=31).45f else .12f),contentScale=ContentScale.Crop)
@@ -172,66 +166,88 @@ import org.json.JSONObject
                 }
                 Btn(I.MoreHoriz,"Song options"){p.show("actions",s)}
             }
-            if(!audioOnly && (!landscape || d.embed!=null)) ScreenVideo(d)
-            Column(Modifier.widthIn(max=650.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal=22.dp).padding(top=15.dp,bottom=32.dp),
-                verticalArrangement=Arrangement.spacedBy(11.dp)) {
-                if(!audioOnly && landscape && d.embed==null) ScreenVideo(d)
-                if(audioOnly)Art(s,0,16,Modifier.widthIn(max=370.dp).fillMaxWidth().aspectRatio(1f).align(Alignment.CenterHorizontally))
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Title(s.title,24,lines=2)
-                        Txt(s.artist,16,Muted,m=Modifier.then(if(s.channel.isEmpty())Modifier else Modifier.clickable {
-                            p.show("browse",Item(s.channel,s.artist,cover=s.image),artist=true)
-                        }))
-                    }
-                    Heart(s)
-                }
-                if(d.failure) {
-                    Row(Modifier.fillMaxWidth().background(Line,round(12)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
-                        Txt(if(s.local)"Couldn’t open this file." else "This video couldn’t play. Try again or skip it.",14,m=Modifier.weight(1f),lines=4)
-                        TextButton({d.toggle()}){Txt("Retry",c=Lagoon)}
-                        if(d.canNext)TextButton({d.next()}){Txt("Skip")}
-                    }
-                }
-                Timeline(d)
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                    Btn(I.Shuffle,"Shuffle",if(d.shuffle)Lagoon else Muted){d.shuffle()}
-                    Btn(I.SkipPrevious,"Previous",size=34){d.previous()}
-                    PlayButton(d)
-                    Btn(I.SkipNext,"Next",size=34,enabled=d.canNext){d.next()}
-                    Btn(if(d.repeat==2)I.RepeatOne else I.Repeat,"Repeat",if(d.repeat!=0)Lagoon else Muted){d.repeat=(d.repeat+1)%3}
-                }
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                    Btn(I.SpeakerGroup,"Audio output"){
-                        runCatching {
-                            if(Build.VERSION.SDK_INT<34 || !MediaRouter2.getInstance(ctx).showSystemOutputSwitcher())
-                                ctx.startActivity(Intent(if(Build.VERSION.SDK_INT>=29) Settings.Panel.ACTION_VOLUME else Settings.ACTION_SOUND_SETTINGS))
-                        }.onFailure {p.toast("Choose an output from your phone’s volume controls.")}
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if(d.sleepAt>0) {
-                        var remaining by remember(d.sleepAt){mutableLongStateOf(d.sleepAt-System.currentTimeMillis())}
-                        LaunchedEffect(d.sleepAt){while(isActive){ remaining=(d.sleepAt-System.currentTimeMillis()).coerceAtLeast(0);delay(1000) }}
-                        Txt(clock(remaining),13,Lagoon)
-                    }
-                    Btn(I.Bedtime,"Sleep timer",if(d.sleepAt>0)Lagoon else Paper){p.show("sleep")}
-                    if(!s.local)Btn(I.FormatQuote,"Lyrics",if(page==1)Lagoon else Paper){page=if(page==1)0 else 1}
-                    Btn(I.QueueMusic,"Queue",if(page==2)Lagoon else Paper){page=if(page==2)0 else 2}
-                }
-                if(page==1) Lyrics(s)
-                else if(page==2) Box(Modifier.fillMaxWidth().height(344.dp)){QueuePanel()}
-                else d.queue.getOrNull(d.index+1)?.song?.let { next ->
-                    Row(Modifier.fillMaxWidth().clip(round(12)).background(Line).clickable { page=2 }.padding(12.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Art(next,45,6)
-                        Column(Modifier.weight(1f)){Txt("UP NEXT",11,Lagoon,true);Txt(next.title,b=true)}
-                        Icon(I.KeyboardArrowUp,null,tint=Paper)
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val video=!audioOnly && !d.failure
+                val split=video && maxWidth>=480.dp && maxWidth>maxHeight
+                val videoLimit=maxHeight*.5f
+                Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
+                    if(video && !split) Box(Modifier.heightIn(max=videoLimit)) { ScreenVideo(d) }
+                    Row(Modifier.widthIn(max=if(split)1250.dp else 650.dp).fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
+                        if(split) Box(Modifier.fillMaxWidth(.45f),Alignment.Center) { ScreenVideo(d) }
+                        PlayerControls(s,split,Modifier.weight(1f))
                     }
                 }
             }
         }
     }
 }
+
+@Composable private fun PlayerControls(s:Item,split:Boolean,modifier:Modifier) {
+    val p=LocalPhone.current
+    val d=p.deck
+    val ctx=LocalContext.current
+    var page by remember(s.id){mutableIntStateOf(0)}
+    val scroll=rememberScrollState()
+    LaunchedEffect(page,s.id){ scroll.animateScrollTo(if(page==0)0 else scroll.maxValue.coerceAtMost(560)) }
+    val compact=split || LocalConfiguration.current.screenHeightDp<620
+    Column(modifier.fillMaxHeight().verticalScroll(scroll)
+        .padding(horizontal=if(split)8.dp else 22.dp).padding(top=if(compact)2.dp else 15.dp,bottom=32.dp),
+        verticalArrangement=Arrangement.spacedBy(if(compact)4.dp else 11.dp)) {
+        if(!d.videoMode)Art(s,0,16,Modifier.widthIn(max=370.dp).fillMaxWidth().aspectRatio(1f).align(Alignment.CenterHorizontally))
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Title(s.title,if(split)18 else 24,lines=if(split)1 else 2)
+                Txt(s.artist,16,Muted,m=Modifier.then(if(s.channel.isEmpty())Modifier else Modifier.clickable {
+                    p.show("browse",Item(s.channel,s.artist,cover=s.image),artist=true)
+                }))
+            }
+            Heart(s)
+        }
+        if(d.failure) {
+            Row(Modifier.fillMaxWidth().background(Line,round(12)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+                Txt(if(s.local)"Couldn’t open this file." else "This video couldn’t play. Try again or skip it.",14,m=Modifier.weight(1f),lines=4)
+                TextButton({d.toggle()}){Txt("Retry",c=Lagoon)}
+                if(d.canNext)TextButton({d.next()}){Txt("Skip")}
+            }
+        }
+        Timeline(d)
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            Btn(I.Shuffle,"Shuffle",if(d.shuffle)Lagoon else Muted){d.shuffle()}
+            Btn(I.SkipPrevious,"Previous",size=34){d.previous()}
+            PlayButton(d,mini=split)
+            Btn(I.SkipNext,"Next",size=34,enabled=d.canNext){d.next()}
+            Btn(if(d.repeat==2)I.RepeatOne else I.Repeat,"Repeat",if(d.repeat!=0)Lagoon else Muted){d.repeat=(d.repeat+1)%3}
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Btn(I.SpeakerGroup,"Audio output"){
+                runCatching {
+                    if(Build.VERSION.SDK_INT<34 || !MediaRouter2.getInstance(ctx).showSystemOutputSwitcher())
+                        ctx.startActivity(Intent(if(Build.VERSION.SDK_INT>=29) Settings.Panel.ACTION_VOLUME else Settings.ACTION_SOUND_SETTINGS))
+                }.onFailure {p.toast("Choose an output from your phone’s volume controls.")}
+            }
+            Spacer(Modifier.weight(1f))
+            if(d.sleepAt>0) {
+                var remaining by remember(d.sleepAt){mutableLongStateOf(d.sleepAt-System.currentTimeMillis())}
+                LaunchedEffect(d.sleepAt){while(isActive){ remaining=(d.sleepAt-System.currentTimeMillis()).coerceAtLeast(0);delay(1000) }}
+                Txt(clock(remaining),13,Lagoon)
+            }
+            Btn(I.Bedtime,"Sleep timer",if(d.sleepAt>0)Lagoon else Paper){p.show("sleep")}
+            if(!s.local)Btn(I.FormatQuote,"Lyrics",if(page==1)Lagoon else Paper){page=if(page==1)0 else 1}
+            Btn(I.QueueMusic,"Queue",if(page==2)Lagoon else Paper){page=if(page==2)0 else 2}
+        }
+        if(page==1) Lyrics(s)
+        else if(page==2) Box(Modifier.fillMaxWidth().height(344.dp)){QueuePanel()}
+        else d.queue.getOrNull(d.index+1)?.song?.let { next ->
+            Row(Modifier.fillMaxWidth().clip(round(12)).background(Line).clickable { page=2 }.padding(12.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Art(next,45,6)
+                Column(Modifier.weight(1f)){Txt("UP NEXT",11,Lagoon,true);Txt(next.title,b=true)}
+                Icon(I.KeyboardArrowUp,null,tint=Paper)
+            }
+        }
+    }
+}
+
 @Composable private fun Lyrics(s:Item) {
     val p=LocalPhone.current
     var attempt by remember { mutableIntStateOf(0) }

@@ -121,9 +121,12 @@ import java.time.LocalTime
             Quick("Liked Songs",I.Favorite,Color(0xff6651ad)){p.show("likes")}
             Quick("Recently played",I.History,Ocean){p.show("history")}
         }
-        if(all && p.saved.cards.size>=2)Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            Quick("Top songs",I.BarChart,Color(0xff36578b)){p.show("songs",title="Top songs",rows=p.feed.top)}
-            Quick("New releases",I.AutoAwesome,Color(0xffad5151)){p.show("songs",title="New releases",rows=p.feed.fresh)}
+        if(all && (p.live || p.saved.cards.size>=2))Row(horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+            fun openChart(id:String,title:String) {
+                p.show("browse",p.saved.cards.firstOrNull { it.id==id } ?: Item(id,title))
+            }
+            Quick("Top songs",I.BarChart,Color(0xff36578b)){openChart("top","Top songs")}
+            Quick("New releases",I.AutoAwesome,Color(0xffad5151)){openChart("new","New releases")}
         }
     }
 }

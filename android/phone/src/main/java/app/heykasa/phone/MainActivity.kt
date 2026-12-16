@@ -194,7 +194,7 @@ fun songCount(n:Int)=if(n==1)"1 song" else n.toString()+" songs"
 @Composable fun Root() {
     val p=LocalPhone.current
     val d=p.deck
-    val holder=rememberSaveableStateHolder()
+    val typing=p.tab in 1..2 && WindowInsets.ime.getBottom(LocalDensity.current)>0
     val focus=LocalFocusManager.current
     LaunchedEffect(d.expanded,p.tab,p.panel) { focus.clearFocus() }
     BackHandler(d.expanded || p.tab!=0) { if(d.expanded)d.expanded=false else p.tab=0 }
@@ -203,14 +203,17 @@ fun songCount(n:Int)=if(n==1)"1 song" else n.toString()+" songs"
         Column(Modifier.fillMaxSize().then(if(d.expanded) Modifier.clearAndSetSemantics { } else Modifier)
             .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),horizontalAlignment=Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).widthIn(max=800.dp).fillMaxWidth()) {
-                holder.SaveableStateProvider(p.tab) {
-                    when(p.tab) { 0->Home();1->Search();2->Library() }
+                // Discard inactive tabs as well as the current one on sign-out.
+                key(p.uid) {
+                    rememberSaveableStateHolder().SaveableStateProvider(p.tab) {
+                        when(p.tab) { 0->Home();1->Search();2->Library() }
+                    }
                 }
             }
             Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Deep.copy(.35f),Deep,Deep))),
                 horizontalAlignment=Alignment.CenterHorizontally) {
                 if(d.current!=null && !d.expanded) MiniPlayer()
-                Row(Modifier.widthIn(max=800.dp).fillMaxWidth().padding(start=5.dp,end=5.dp,top=4.dp)) {
+                if(!typing) Row(Modifier.widthIn(max=800.dp).fillMaxWidth().padding(start=5.dp,end=5.dp,top=4.dp)) {
                     listOf("Home" to I.Home,"Search" to I.Search,"Your Library" to I.LibraryMusic,"Create" to I.Add).forEachIndexed { i,(name,icon)->
                         val c=if(i==p.tab)Lagoon else Muted
                         Column(Modifier.weight(1f).heightIn(min=55.dp).semantics { selected=p.tab==i }

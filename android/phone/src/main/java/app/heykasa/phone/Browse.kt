@@ -47,6 +47,27 @@ class Results {
     var loading by mutableStateOf(true)
     var failed by mutableStateOf(false)
     fun more() { if(!loading) attempt++ }
+
+    // Complete the collection before choosing the first shuffled entry. Keep
+    // successful pages on screen if the next request needs to be retried.
+    suspend fun complete(p:Phone,card:Item,artist:Boolean) {
+        val seen=mutableSetOf<String>()
+        loading=true
+        failed=false
+        try {
+            while(true) {
+                val cursor=next ?: break
+                check(seen.add(cursor))
+                val page=p.page("",if(artist)1 else 2,card,cursor)
+                currentCoroutineContext().ensureActive()
+                rows=(rows+page.items).distinctBy { it.id }
+                p.remember(page.items)
+                next=page.next
+            }
+        } catch(e:CancellationException) { throw e }
+        catch(_:Exception) { failed=true }
+        finally { loading=false }
+    }
 }
 @Composable fun loadPage(q:String,kind:Int,card:Item?=null): Results {
     val p=LocalPhone.current
@@ -89,8 +110,10 @@ fun LazyListScope.endOfPage(r:Results) {
     val state=loadPage(q,kind)
     val focus=LocalFocusManager.current
     BackHandler(query.isNotEmpty() && !p.deck.expanded) {query="";focus.clearFocus()}
-    Column(Modifier.fillMaxSize().padding(horizontal=19.dp).padding(top=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
+    val typing=WindowInsets.ime.getBottom(LocalDensity.current)>0
+    val gap=if(typing)4.dp else 12.dp
+    Column(Modifier.fillMaxSize().padding(horizontal=19.dp).padding(top=gap),verticalArrangement=Arrangement.spacedBy(gap)) {
+        if(!typing) Row(verticalAlignment=Alignment.CenterVertically) {
             Title("Search",32,Modifier.weight(1f))
             if(!p.live && p.feed.count>0)Txt("%,d songs".format(p.feed.count),14,Lagoon)
         }
@@ -154,8 +177,9 @@ fun LazyListScope.endOfPage(r:Results) {
     val lists=p.playlists.filter { it.name.contains(q,true) }.sortedByDescending {it.pinned}
     val artists=p.followed.filter { it.title.contains(q,true) }
     val tracks=p.imports.filter { it.title.contains(q,true) || it.artist.contains(q,true) }
-    Column(Modifier.fillMaxSize().padding(horizontal=19.dp).padding(top=10.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
+    val typing=WindowInsets.ime.getBottom(LocalDensity.current)>0
+    Column(Modifier.fillMaxSize().padding(horizontal=19.dp).padding(top=if(typing)4.dp else 10.dp),verticalArrangement=Arrangement.spacedBy(if(typing)4.dp else 13.dp)) {
+        if(!typing) Row(verticalAlignment=Alignment.CenterVertically) {
             Title("Your Library",29,Modifier.weight(1f))
             Btn(I.Add,"Create"){p.show("create")}
             Btn(I.Settings,"Settings"){p.show("settings")}

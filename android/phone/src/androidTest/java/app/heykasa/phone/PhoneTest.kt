@@ -1,6 +1,7 @@
 package app.heykasa.phone
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +21,104 @@ class PhoneTest {
     }
     private fun tap(text:String) = ui.onNodeWithText(text).performTouchInput { click() }
     private fun icon(text:String)=ui.onNodeWithContentDescription(text).performClick()
+    @Test fun accountChangeResetsFieldsAndProtectsUnconfirmedPrivacy() {
+        home()
+        ui.waitUntil(30000){!p.refreshing}
+        val profile=json("id" to "test-listener")
+        val search=ui.onNodeWithContentDescription("Songs, artists, playlists")
+        val library=ui.onNodeWithContentDescription("Find in your library")
+        try {
+            ui.runOnIdle {
+                p.switchAccount(profile)
+                assertTrue(p.privacyPending && p.serverPrivate)
+                val history=p.history
+                p.searchTerm("private example")
+                p.played(p.saved.top.first())
+                assertFalse("private example" in p.searches)
+                assertEquals(history,p.history)
+                p.tab=1
+            }
+            search.performTextInput("Nirvana")
+            ui.runOnIdle { p.tab=2 }
+            library.performTextInput("Alice")
+            ui.runOnIdle { p.switchAccount(null) }
+            ui.waitForIdle()
+            ui.runOnIdle { p.tab=1 }
+            assertEquals("",search.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+            ui.runOnIdle { p.tab=2 }
+            assertEquals("",library.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        } finally { ui.runOnIdle { p.switchAccount(null);p.tab=0 } }
+    }
+
+    @Test fun missingImportsArePrunedOnAccountLoad() {
+        home()
+        ui.waitUntil(30000){!p.refreshing}
+        val id="file:12345678-1234-1234-1234-1234567890ab"
+        val account=json("id" to "import-test")
+        ui.runOnIdle {
+            val song=p.saved.top.first().id
+            p.switchAccount(account)
+            p.likes=listOf(id,song)
+            p.history=listOf(id)
+            p.playlists=listOf(Playlist("device:qa","Offline",listOf(id,song,id)))
+            p.save()
+            p.switchAccount(null)
+            p.switchAccount(account)
+            assertEquals(listOf(song),p.likes)
+            assertTrue(p.history.isEmpty())
+            assertEquals(listOf(song),p.playlists.single().songs)
+            p.switchAccount(null)
+        }
+    }
+
+    @Test fun chartShortcutsPlayEveryPage() {
+        home()
+        ui.waitUntil(30000){!p.refreshing}
+        val phone=p
+        for((title,id) in listOf("Top songs" to "top","New releases" to "new")) {
+            val expected=mutableListOf<String>()
+            do {
+                val page=phone.catalog.collection(id,false,expected.size)
+                expected.addAll(page.items.map { it.id })
+            } while(page.next!=null)
+            assertTrue(expected.size>40)
+            ui.runOnIdle { p.live=false }
+            ui.onNodeWithText(title).performScrollTo().performClick()
+            ui.waitUntil(10000){ui.onAllNodesWithContentDescription("Play all").fetchSemanticsNodes().isNotEmpty()}
+            ui.runOnIdle { assertEquals(id,p.panel?.item?.id) }
+            icon(if(id=="top")"Play all" else "Shuffle")
+            ui.waitUntil(10000){phone.deck.queue.isNotEmpty()}
+            ui.runOnIdle {
+                val ids=p.deck.queue.map { it.song.id }
+                if(id=="top")assertEquals(expected.distinct(),ids)
+                else assertEquals(expected.distinct().sorted(),ids.sorted())
+                p.deck.clear()
+            }
+        }
+    }
+
+    @Test fun explicitVideoRetryKeepsTheSelectedMode() {
+        home()
+        ui.runOnIdle {
+            val deck=p.deck
+            p.play(p.saved.top)
+            deck.selectMode(true)
+            deck.embedFailed()
+            assertTrue(deck.failure)
+            deck.toggle()
+            assertTrue(deck.videoMode)
+            assertNotNull(deck.embed)
+            deck.pause()
+            deck.leavingScreen()
+            deck.screenVisible(false)
+            assertFalse(deck.loading || deck.playing)
+            assertTrue(deck.videoMode)
+            deck.screenVisible(true)
+            deck.next()
+            assertFalse(deck.videoMode)
+            deck.clear()
+        }
+    }
     @Test fun filtersAndNavigation() {
         home()
         for(y in listOf(.5f,.83f)) for(name in listOf("Music","All","Made for you","Music","Made for you","All")) {

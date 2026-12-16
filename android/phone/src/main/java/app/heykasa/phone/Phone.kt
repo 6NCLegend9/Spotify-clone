@@ -51,7 +51,9 @@ class Phone(val app:Kasa) {
     var refreshing by mutableStateOf(false)
     var ready by mutableStateOf(false)
     var privateMode by mutableStateOf(false)
-    var serverPrivate by mutableStateOf(false)
+    private var profilePrivate by mutableStateOf<Boolean?>(false)
+    val privacyPending get()=profilePrivate==null
+    val serverPrivate get()=profilePrivate!=false
     var likes by mutableStateOf(listOf<String>())
     var history by mutableStateOf(listOf<String>())
     var searches by mutableStateOf(listOf<String>())
@@ -111,12 +113,18 @@ class Phone(val app:Kasa) {
     }
     private fun loadLibrary() {
         val data=runCatching { JSONObject(prefs.getString(libKey,"{}")!!) }.getOrElse { JSONObject() }
-        likes=data.optJSONArray("likes").strings()
-        history=data.optJSONArray("history").strings()
+        // Imports belong to the device. Another listener may have removed a file.
+        val available=imports.mapTo(hashSetOf()) { it.id }
+        fun missing(id:String)=id.startsWith("file:") && id !in available
+        likes=data.optJSONArray("likes").strings().filterNot(::missing)
+        history=data.optJSONArray("history").strings().filterNot(::missing)
         searches=data.optJSONArray("search").strings()
         followed=data.optJSONArray("followed").items()
         privateMode=data.optBoolean("privateMode")
         playlists=data.optJSONArray("lists").objects().mapNotNull { runCatching { Playlist.read(it) }.getOrNull() }
+            .map { if(it.local) it.copy(songs=it.songs.filterNot(::missing)) else it }
+        if(prefs.getString("last:"+uid,null)?.let(::missing)==true)
+            prefs.edit().remove("last:"+uid).remove("position:"+uid).apply()
         remember(data.optJSONArray("known").songs())
     }
     fun save() {
@@ -129,10 +137,11 @@ class Phone(val app:Kasa) {
             "known" to JSONArray(resolve(ids).filterNot { it.local }.map { it.encode() }))
         prefs.edit().putString(libKey,data.toString()).apply()
     }
-    private fun switchAccount(u:JSONObject?) {
+    internal fun switchAccount(u:JSONObject?) {
         if(uid!=u?.text("id").orEmpty()) {
             deck.clear();panel=null;tab=0
-            user=u;serverPrivate=false;feed=saved;live=false
+            user=u;profilePrivate=if(u==null) false else null
+            feed=saved;live=false
             loadLibrary()
         } else user=u
     }
@@ -157,7 +166,8 @@ class Phone(val app:Kasa) {
                 val top=picks.optJSONArray("tracks").songs()
                 val fresh=sections.optJSONArray("newReleases").songs()
                 val more=sections.optJSONObject("explore")?.optJSONArray("tracks").songs()
-                serverPrivate=response.optJSONObject("profile")?.optBoolean("privateSession")?:false
+                ensureActive()
+                profilePrivate=if(who==null) false else response.optJSONObject("profile")?.opt("privateSession") as? Boolean
                 live=true
                 feed=Feed(top.ifEmpty { saved.top },fresh.ifEmpty { saved.fresh },more.ifEmpty { saved.explore },
                     picks.optJSONArray("playlists").items().ifEmpty { saved.cards },saved.count,response.text("basis")!="popular")
@@ -169,7 +179,7 @@ class Phone(val app:Kasa) {
                     val past=api.request("history").optJSONArray("data").songs()
                     if(revision==current && !busy) {
                         remember(past)
-                        likes=(likes.filter { localId.matches(it) }+liked).distinct()
+                        likes=(likes.filter { localId.matches(it) }+liked.asReversed()).distinct()
                         playlists=playlists.filter { it.local }+lists
                         followed=follows
                         history=(history.filter { localId.matches(it) }+past.map { it.id }).distinct().take(100)
@@ -184,7 +194,7 @@ class Phone(val app:Kasa) {
         }
     }
     suspend fun page(q:String,kind:Int,card:Item?=null,token:String?=null):Page {
-        if(live && token?.startsWith("local:")!=true) {
+        if((live || token!=null) && token?.startsWith("local:")!=true) {
             try {
                 val p=api.page(q,kind,card,token)
                 if(p.items.isNotEmpty() || token!=null) return p
@@ -309,9 +319,10 @@ class Phone(val app:Kasa) {
         deck.forget(s.id)
         localFile(s).delete()
         cache.remove(s.id)
-        imports=imports-s
-        likes=likes-s.id;history=history-s.id
-        playlists=playlists.map { if(it.local)it.copy(songs=it.songs-s.id) else it }
+        imports=imports.filterNot { it.id==s.id }
+        likes=likes.filterNot { it==s.id };history=history.filterNot { it==s.id }
+        playlists=playlists.map { if(it.local)it.copy(songs=it.songs.filterNot { id -> id==s.id }) else it }
+        if(prefs.getString("last:"+uid,null)==s.id) checkpoint()
         saveImports();save()
     }
     fun importAudio(uris:List<Uri>)=action {

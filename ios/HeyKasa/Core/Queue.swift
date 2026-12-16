@@ -59,6 +59,16 @@ struct PlaybackQueue {
         original.removeAll { $0 == id }
     }
 
+    /// An import can appear both before and after the current entry, even in shuffle.
+    mutating func forget(trackID: String) {
+        let removed = Set(entries.filter { $0.track.id == trackID }.map(\.id))
+        guard !removed.isEmpty else { return }
+        let preceding = entries.prefix(index).filter { !removed.contains($0.id) }.count
+        entries.removeAll { removed.contains($0.id) }
+        original.removeAll { removed.contains($0) }
+        index = min(preceding, max(0, entries.count - 1))
+    }
+
     mutating func move(_ id: UUID, by delta: Int) {
         guard let i = entries.firstIndex(where: { $0.id == id }), i > index,
               i + delta > index, entries.indices.contains(i + delta) else { return }

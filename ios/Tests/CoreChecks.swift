@@ -69,6 +69,22 @@ enum CoreChecks {
     }
 
     static func testQueue(_ songs: [Track]) {
+        let file = Track(id: "file:test", title: "Local", artist: "Test", source: .imported)
+        var files = PlaybackQueue()
+        files.start([file, songs[0], file, songs[1], file], at: 1, random: true)
+        let playing = files.current
+        files.forget(trackID: file.id)
+        files.toggleShuffle()
+        precondition(files.current == playing && files.entries.map(\.track) == Array(songs.prefix(2)))
+        files.start([file, songs[0], file, songs[1]], at: 1)
+        files.forget(trackID: file.id)
+        precondition(files.current?.track == songs[0] && files.index == 0 && files.entries.count == 2)
+        files.start([songs[0], file, file, songs[2]], at: 1)
+        files.forget(trackID: file.id)
+        precondition(files.current?.track == songs[2])
+        files.start([file], at: 0)
+        files.forget(trackID: file.id)
+        precondition(files.current == nil && files.entries.isEmpty)
         var queue = PlaybackQueue()
         precondition(queue.current == nil && !queue.advance(ended: true))
         queue.start(songs, at: -1)

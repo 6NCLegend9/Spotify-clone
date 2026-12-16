@@ -7,10 +7,14 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,7 +71,7 @@ fun VideoSlot(session:YouTubeSession, modifier:Modifier, label:String) {
 @Composable
 fun YouTubeSurface(deck:Deck, session:YouTubeSession) {
     val size=session.size
-    if(size==IntSize.Zero) return
+    if(size.width<=0 || size.height<=0) return
     val density=LocalDensity.current
     // Lay out the full frame once and fit the entire video into the current slot.
     // Keeping a single WebView preserves the stream and playback position.
@@ -76,7 +80,9 @@ fun YouTubeSurface(deck:Deck, session:YouTubeSession) {
     val scale=minOf(1f,slotWidth/360.dp,slotHeight/200.dp)
     key(session) {
         AndroidView(factory={ctx -> WebView(ctx).apply { prepareVideo(deck,session) }},
-            modifier=Modifier.offset { session.offset }
+            modifier=Modifier.absoluteOffset { session.offset }
+                .size(slotWidth,slotHeight).clipToBounds()
+                .wrapContentSize(AbsoluteAlignment.TopLeft,unbounded=true)
                 .requiredSize(slotWidth/scale,slotHeight/scale)
                 .graphicsLayer {
                     transformOrigin=TransformOrigin(0f,0f)

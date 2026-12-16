@@ -4,19 +4,40 @@
   import Foundation
   protocol ObservableObject {}
   @propertyWrapper struct Published<T> { var wrappedValue: T }
-  enum SHA256 { static func hash(data: Data) -> [UInt8] { fatalError("Guest access only") } }
+  // Isolated test data only. Give the mock listener its own library file.
+  enum SHA256 { static func hash(data: Data) -> [UInt8] { Array(data) } }
   enum KasaError: Error {
     case message(String)
     case expired, unavailable
   }
-  class Service {
-    func identity() async throws -> Listener? { nil }
+  @MainActor class Service {
+    var remote: [RemoteItem]?
+    var beforeHistoryReply: (() -> Void)?
+    func identity() async throws -> Listener? {
+      remote == nil ? nil : Listener(id: "sync-test", name: nil, email: nil)
+    }
     func get<T>(_ url: String, _ q: [String: String] = [:]) async throws -> T {
-      throw KasaError.unavailable
+      guard let rows = remote else { throw KasaError.unavailable }
+      switch url {
+      case "recommendations":
+        let shelf = HomeResponse.Shelf(tracks: rows, playlists: [])
+        return HomeResponse(sections: .init(forYou: shelf, explore: shelf, newReleases: []),
+                            basis: "popular", profile: .init(privateSession: false)) as! T
+      case "favourite": return Payload(data: Favourites(favourites: rows.map(\.id).reversed())) as! T
+      case "userPlaylists": return Payload(data: Playlists(playlists: [])) as! T
+      case "followedArtists": return Following(artists: []) as! T
+      case "history":
+        beforeHistoryReply?()
+        return Payload(data: rows) as! T
+      default: throw KasaError.unavailable
+      }
     }
     func change<T>(_ url: String, _ fields: [String: Any], method: String = "POST") async throws
       -> T
-    { fatalError("Unexpected guest mutation") }
+    {
+      guard remote != nil && url == "history" else { fatalError("Unexpected mutation") }
+      return Acknowledgement(success: true) as! T
+    }
     func songs(_ ids: [String]) async throws -> [Track] { fatalError("Unexpected network lookup") }
     func reset() throws {}
     func logout() async throws {}
@@ -45,6 +66,7 @@
     func restore(_ song: Track, position: Double) { fatalError("No imported tracks in guest data") }
     func enqueue(_ t: Track, next: Bool) { queue.enqueue(t, next: next) }
     func clear() { queue = PlaybackQueue() }
+    func forgetImport(_ id: String) { queue.forget(trackID: id) }
   }
 
   @main enum GuestChecks {
@@ -57,6 +79,18 @@
         store.offline && store.usingSnapshot && store.searchOnDevice && store.user == nil)
       let songs = store.popular
       precondition(songs.count > 2)
+      let chart = RemoteItem(id: "top", title: "Top songs")
+      let first = try await store.collection(chart, artist: false, page: nil)
+      let complete = try await store.completeCollection(
+        chart, artist: false, loaded: first.tracks.compactMap(\.track), next: first.nextPageToken)
+      precondition(!complete.isEmpty && complete == complete.unique)
+      if first.nextPageToken != nil { precondition(complete.count > first.tracks.count) }
+      for mix in [false, true] {
+        var queue = PlaybackQueue()
+        queue.start(complete, at: 0, random: mix)
+        precondition(Set(queue.entries.map(\.track)) == Set(complete))
+      }
+      print("Passed full collection and shuffle with \(complete.count) tracks.")
       let a = songs[0]
       let b = songs[1]
       let c = songs[2]
@@ -139,6 +173,20 @@
       print(
         "Passed create, add, duplicate prevention, move, remove, rename, pin, delete, unlike and persistence."
       )
+      let sync = MusicStore()
+      let remote = ["A", "B", "C", "D"].map { RemoteItem(id: $0 + "0000000001", title: $0) }
+      sync.api.remote = Array(remote.prefix(2))
+      await sync.boot()
+      let newest = Array(remote.prefix(3).reversed())
+      sync.api.remote = newest
+      await sync.refresh()
+      precondition(sync.library.likes == newest.map(\.id) && sync.library.history == newest.map(\.id))
+      let started = remote[3].track!
+      sync.api.beforeHistoryReply = { sync.play([started], 0) }
+      await sync.refresh()
+      sync.api.beforeHistoryReply = nil
+      precondition(sync.history.first == started && sync.player.song == started)
+      print("Passed sync order and playback during a delayed history response.")
     }
   }
 #endif

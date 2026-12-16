@@ -25,6 +25,7 @@ final class Playback: ObservableObject {
     private let audioSearch = AudioSearch()
     private let deviceAudio = QueueAudio(YouTubeAudio())
     @Published private var hostedVideo = false
+    private var requestedVideo = false
     var videoMode: Bool { delivery == .youtube || (delivery == .hosted && hostedVideo) }
     var allowAudioSearch: () -> Bool = { true }
     @Published private(set) var embed: YouTubeSession?
@@ -192,6 +193,15 @@ final class Playback: ObservableObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    func forgetImport(_ id: String) {
+        let active = song?.id == id
+        let continuePlaying = wantsPlay && queue.upcoming.contains { $0.track.id != id }
+        queue.forget(trackID: id)
+        guard active else { return }
+        if song == nil { clear() }
+        else { prepare(autoplay: continuePlaying) }
+    }
+
     private func detachItem() {
         itemToken = UUID()
         pendingSeek = nil
@@ -251,6 +261,7 @@ final class Playback: ObservableObject {
         if !switching { deviceAudio.keepOnly(allowAudioSearch() ? song?.id : nil) }
         teardown()
         recorded = keepHistory
+        requestedVideo = videoOnly
         hostedVideo = false
         guard let track = song else { return }
         if !switching { duration = track.duration }
@@ -397,7 +408,7 @@ final class Playback: ObservableObject {
 
     func selectMode(video: Bool) {
         guard song?.source == .youtube, video != videoMode else { return }
-        if delivery == .hosted { hostedVideo = video; return }
+        if delivery == .hosted && failure == nil { requestedVideo = video; hostedVideo = video; return }
         var time = position
         if pendingSeek == nil, let current = engine.currentItem?.currentTime().seconds,
            current.isFinite, current > 0 { time = current }
@@ -437,7 +448,10 @@ final class Playback: ObservableObject {
         guard song != nil, !(embed != nil && inBackground) else { return }
         shouldResume = false
         let ended = position > 0 && duration > 0 && position >= duration - 0.15
-        if failure != nil || ended { prepare(from: ended ? 0 : position); return }
+        if failure != nil || ended {
+            prepare(from: ended ? 0 : position, videoOnly: requestedVideo, switching: failure != nil)
+            return
+        }
         wantsPlay = true
         loading = true
         if let embed { try? activateAudio(); embed.play(true); return }
