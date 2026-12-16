@@ -78,6 +78,22 @@ final class TapChecks: XCTestCase {
         XCTAssertLessThanOrEqual(mini.frame.height, 58, "Keep the controls in one row")
     }
 
+    @MainActor func testSongTapRecordsSearchWithoutSubmit() {
+        let app = launch()
+        tap(app, "tab.1")
+        let field = app.textFields["search.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: controlTimeout))
+        field.tap()
+        field.typeText("Nirvana")
+        let song = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Play ' AND label CONTAINS ' by '")).firstMatch
+        XCTAssertTrue(song.waitForExistence(timeout: controlTimeout))
+        song.tap()
+        tap(app, "player.collapse")
+        tap(app, "Clear search")
+        let recent = app.buttons.matching(NSPredicate(format: "label ==[c] 'Nirvana'")).firstMatch
+        XCTAssertTrue(recent.waitForExistence(timeout: controlTimeout))
+    }
+
     @MainActor func testHeaderAndTabs() {
         let app = launch()
         tap(app, "home.settings")

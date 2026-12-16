@@ -40,6 +40,7 @@ struct RemoteItem: Decodable, Identifiable, Hashable {
     var channelId: String?
     var thumbnail: String?
     var duration: Double?
+    var playedAt: String?
     var label: String { title?.trimmed.nonempty ?? channel?.trimmed.nonempty ?? "Untitled" }
     var track: Track? {
         guard Track.validVideoID(id) else { return nil }
@@ -160,6 +161,64 @@ struct Library: Codable {
     var lastPosition: Double?
     var privateListening = false
     var savedMetadata: [Track]?
+    var importPlays: [String: Date]?
+
+    mutating func recordPlay(_ track: Track) {
+        history = Array(([track.id] + history.filter { $0 != track.id }).prefix(100))
+        if track.source == .imported {
+            if importPlays == nil { importPlays = [:] }
+            importPlays?[track.id] = Date()
+        }
+        prunePlayDates()
+    }
+
+    private mutating func prunePlayDates() {
+        guard importPlays != nil else { return }
+        let retained = Set(history)
+        importPlays = importPlays?.filter { retained.contains($0.key) }
+    }
+
+    mutating func mergeHistory(_ rows: [RemoteItem]) {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions.insert(.withFractionalSeconds)
+        let plain = ISO8601DateFormatter()
+        var dates: [String: Date] = [:]
+        for row in rows where dates[row.id] == nil {
+            if let value = row.playedAt {
+                dates[row.id] = formatter.date(from: value) ?? plain.date(from: value)
+            }
+        }
+        history = Array(Self.mergedIDs(history, rows.map(\.id), localDates: importPlays ?? [:],
+                                       remoteDates: dates).prefix(100))
+        prunePlayDates()
+    }
+
+    // Preserve the server order. For undated likes and old libraries, keep each
+    // import behind new arrivals and the surviving tracks that preceded it.
+    static func mergedIDs(_ current: [String], _ remote: [String],
+                          localDates: [String: Date] = [:], remoteDates: [String: Date] = [:]) -> [String] {
+        var seen = Set<String>()
+        let synced = remote.filter { seen.insert($0).inserted }
+        let ranks = Dictionary(uniqueKeysWithValues: synced.enumerated().map { ($0.element, $0.offset) })
+        let known = Set(current)
+        var boundary = synced.prefix { !known.contains($0) }.count
+        var cursor = 0
+        var result: [String] = []
+        for id in current {
+            if let rank = ranks[id] { boundary = max(boundary, rank + 1) }
+            guard id.hasPrefix("file:"), seen.insert(id).inserted else { continue }
+            while cursor < synced.count {
+                let next = synced[cursor]
+                if let local = localDates[id], let date = remoteDates[next] {
+                    if date < local { break }
+                } else if cursor >= boundary { break }
+                result.append(next)
+                cursor += 1
+            }
+            result.append(id)
+        }
+        return result + synced.dropFirst(cursor)
+    }
 
     /// Builds 1 and 2 stored sample IDs alongside real songs in local libraries.
     mutating func pruneUnavailableTracks(imports: Set<String>) {
@@ -169,6 +228,7 @@ struct Library: Codable {
         }
         likes.removeAll(where: missing)
         history.removeAll(where: missing)
+        prunePlayDates()
         savedMetadata?.removeAll { missing($0.id) }
         for i in playlists.indices where playlists[i].isLocal {
             playlists[i].songs.removeAll(where: missing)

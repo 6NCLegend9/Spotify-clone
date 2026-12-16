@@ -13,6 +13,7 @@
   @MainActor class Service {
     var remote: [RemoteItem]?
     var beforeHistoryReply: (() -> Void)?
+    var profile: HomeResponse.Profile? = .init(privateSession: false)
     func identity() async throws -> Listener? {
       remote == nil ? nil : Listener(id: "sync-test", name: nil, email: nil)
     }
@@ -22,7 +23,7 @@
       case "recommendations":
         let shelf = HomeResponse.Shelf(tracks: rows, playlists: [])
         return HomeResponse(sections: .init(forYou: shelf, explore: shelf, newReleases: []),
-                            basis: "popular", profile: .init(privateSession: false)) as! T
+                            basis: "popular", profile: profile) as! T
       case "favourite": return Payload(data: Favourites(favourites: rows.map(\.id).reversed())) as! T
       case "userPlaylists": return Payload(data: Playlists(playlists: [])) as! T
       case "followedArtists": return Following(artists: []) as! T
@@ -181,6 +182,24 @@
       sync.api.remote = newest
       await sync.refresh()
       precondition(sync.library.likes == newest.map(\.id) && sync.library.history == newest.map(\.id))
+      let originalHistory = sync.library.history
+      let originalResume = sync.library.lastTrack
+      for profile in [HomeResponse.Profile(privateSession: true), nil, .init(privateSession: nil)] {
+        sync.api.profile = profile
+        await sync.refresh()
+        precondition(sync.user != nil && sync.privateMode && !sync.player.allowAudioSearch())
+        sync.rememberSearch("Private")
+        sync.play([remote[3].track!], 0)
+        sync.checkpoint()
+        precondition(sync.library.recentSearches.isEmpty && sync.library.history == originalHistory)
+        precondition(sync.library.lastTrack == originalResume)
+      }
+      sync.api.profile = .init(privateSession: false)
+      await sync.refresh()
+      precondition(!sync.privateMode)
+      sync.rememberSearch("Normal")
+      precondition(sync.library.recentSearches == ["Normal"])
+      print("Passed signed-in privacy for absent profile, missing flag and explicit opt-out.")
       let started = remote[3].track!
       sync.api.beforeHistoryReply = { sync.play([started], 0) }
       await sync.refresh()

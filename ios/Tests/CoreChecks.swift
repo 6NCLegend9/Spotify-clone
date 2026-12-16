@@ -19,7 +19,31 @@ enum CoreChecks {
         precondition(RemoteItem.safeImage("http://i.ytimg.com/img") == nil)
         try responses()
         testQueue(songs)
+        try testMixedLibrary()
         print("Passed HeyKasa track, playlist, API decoding, persistence and queue checks.")
+    }
+
+    static func testMixedLibrary() throws {
+        let file = "file:1"
+        let current = ["B", file, "A"]
+        precondition(Library.mergedIDs(current, ["B", "A"]) == current)
+        let updated = Library.mergedIDs(current, ["C", "B", "B", "A"])
+        precondition(updated == ["C", "B", file, "A"])
+        precondition(Library.mergedIDs(updated, ["C", "B", "A"]) == updated)
+        precondition(Library.mergedIDs([file, "A"], ["B", "A"]) == ["B", file, "A"])
+        var library = Library()
+        library.history = (1...100).map { "file:\($0)" }
+        library.mergeHistory([RemoteItem(id: "B"), RemoteItem(id: "A")])
+        precondition(library.history.count == 100 && library.history.prefix(2) == ["B", "A"])
+        library.recordPlay(Track(id: file, title: "Imported", artist: "Artist", source: .imported))
+        let saved = try JSONEncoder().encode(library)
+        library = try JSONDecoder().decode(Library.self, from: saved)
+        precondition(library.importPlays?[file] != nil)
+        library.mergeHistory([RemoteItem(id: "A", playedAt: "2099-01-01T00:00:00.000Z"),
+                              RemoteItem(id: "B", playedAt: "2000-01-01T00:00:00Z")])
+        precondition(library.history.prefix(3) == ["A", file, "B"])
+        library.pruneUnavailableTracks(imports: [])
+        precondition(library.importPlays?.isEmpty == true)
     }
 
     static func responses() throws {

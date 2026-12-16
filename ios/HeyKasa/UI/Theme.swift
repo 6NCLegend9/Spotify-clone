@@ -242,10 +242,14 @@ struct TrackRow: View {
 struct TrackRows: View {
     @EnvironmentObject var store: MusicStore
     let tracks: [Track]
+    var onSelect: (() -> Void)? = nil
     var body: some View {
         LazyVStack(spacing: 4) {
             ForEach(tracks.indices, id: \.self) { i in
-                TrackRow(track: tracks[i], play: { store.play(tracks, i) })
+                TrackRow(track: tracks[i], play: {
+                    onSelect?()
+                    store.play(tracks, i)
+                })
             }
         }
     }

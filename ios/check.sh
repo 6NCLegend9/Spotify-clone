@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
+node Tests/VideoPlayerChecks.mjs
 xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 \
     HeyKasa/Core/{Models,Queue}.swift Tests/CoreChecks.swift -o build/CoreChecks
 ./build/CoreChecks

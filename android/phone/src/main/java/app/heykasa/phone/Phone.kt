@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import java.io.File
 import java.util.UUID
+import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,6 +30,35 @@ data class Playlist(val id:String,val name:String,val songs:List<String>,val pin
         }
     }
 }
+// Merge newest first. Undated likes and old libraries use the last known
+// relative order, with new server entries ahead of previously seen tracks.
+internal fun mergedIds(current:List<String>, remote:List<String>,
+                       localDates:Map<String,Long> = emptyMap(), remoteDates:Map<String,Long> = emptyMap()):List<String> {
+    val synced=remote.distinct()
+    val ranks=synced.withIndex().associate { it.value to it.index }
+    val known=current.toHashSet()
+    var boundary=synced.takeWhile { it !in known }.size
+    var cursor=0
+    val result=linkedSetOf<String>()
+    for(id in current) {
+        ranks[id]?.let { boundary=maxOf(boundary,it+1) }
+        if(!localId.matches(id) || id in result) continue
+        val local=localDates[id]
+        while(cursor<synced.size) {
+            val next=synced[cursor]
+            val date=remoteDates[next]
+            if(local!=null && date!=null) {
+                if(date<local) break
+            } else if(cursor>=boundary) break
+            result.add(next)
+            cursor++
+        }
+        result.add(id)
+    }
+    result.addAll(synced.drop(cursor))
+    return result.toList()
+}
+
 class Phone(val app:Kasa) {
     val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     val api=Service(app)
@@ -56,6 +86,7 @@ class Phone(val app:Kasa) {
     val serverPrivate get()=profilePrivate!=false
     var likes by mutableStateOf(listOf<String>())
     var history by mutableStateOf(listOf<String>())
+    private val importPlays=mutableMapOf<String,Long>()
     var searches by mutableStateOf(listOf<String>())
     var playlists by mutableStateOf(listOf<Playlist>())
     var followed by mutableStateOf(listOf<Item>())
@@ -118,6 +149,10 @@ class Phone(val app:Kasa) {
         fun missing(id:String)=id.startsWith("file:") && id !in available
         likes=data.optJSONArray("likes").strings().filterNot(::missing)
         history=data.optJSONArray("history").strings().filterNot(::missing)
+        importPlays.clear()
+        data.optJSONObject("importPlays")?.let { dates ->
+            for(id in history) if(localId.matches(id) && dates.optLong(id)>0) importPlays[id]=dates.optLong(id)
+        }
         searches=data.optJSONArray("search").strings()
         followed=data.optJSONArray("followed").items()
         privateMode=data.optBoolean("privateMode")
@@ -131,7 +166,9 @@ class Phone(val app:Kasa) {
         revision++
         if(privateMode || serverPrivate) checkpoint()
         val ids=(likes+history+playlists.flatMap { it.songs }).distinct().take(1500)
+        importPlays.keys.retainAll(history.toSet())
         val data=json("likes" to JSONArray(likes),"history" to JSONArray(history),"privateMode" to privateMode,
+            "importPlays" to JSONObject(importPlays),
             "followed" to JSONArray(followed.map { it.encode() }),"search" to JSONArray(searches),
             "lists" to JSONArray(playlists.map { it.encode() }),
             "known" to JSONArray(resolve(ids).filterNot { it.local }.map { it.encode() }))
@@ -176,13 +213,18 @@ class Phone(val app:Kasa) {
                     val liked=api.request("favourite").getJSONObject("data").optJSONArray("favourites").strings()
                     val lists=api.request("userPlaylists").getJSONObject("data").optJSONArray("playlists").objects().map { Playlist.read(it) }
                     val follows=api.request("followedArtists").optJSONArray("artists").items()
-                    val past=api.request("history").optJSONArray("data").songs()
+                    val rows=api.request("history").optJSONArray("data")
+                    val past=rows.songs()
+                    val dates=rows.objects().mapNotNull { row ->
+                        val time=runCatching { Instant.parse(row.text("playedAt")).toEpochMilli() }.getOrNull()
+                        time?.let { row.text("id") to it }
+                    }.toMap()
                     if(revision==current && !busy) {
                         remember(past)
-                        likes=(likes.filter { localId.matches(it) }+liked.asReversed()).distinct()
+                        likes=mergedIds(likes,liked.asReversed())
                         playlists=playlists.filter { it.local }+lists
                         followed=follows
-                        history=(history.filter { localId.matches(it) }+past.map { it.id }).distinct().take(100)
+                        history=mergedIds(history,past.map { it.id },importPlays,dates).take(100)
                         save()
                     }
                 }
@@ -232,6 +274,7 @@ class Phone(val app:Kasa) {
         remember(listOf(s))
         checkpoint()
         if(privateMode || serverPrivate)return
+        if(s.local) importPlays[s.id]=System.currentTimeMillis()
         history=(listOf(s.id)+history.filter { it!=s.id }).take(100)
         save()
         if(user!=null && !s.local) scope.launch {

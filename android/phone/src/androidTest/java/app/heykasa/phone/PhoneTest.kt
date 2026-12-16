@@ -71,6 +71,83 @@ class PhoneTest {
         }
     }
 
+    @Test fun mixedLibraryPreservesOrderAndCapsAfterMerge() {
+        val file="file:"+java.util.UUID.randomUUID()
+        val current=listOf("B",file,"A")
+        assertEquals(current,mergedIds(current,listOf("B","A")))
+        val updated=mergedIds(current,listOf("C","B","B","A"))
+        assertEquals(listOf("C","B",file,"A"),updated)
+        assertEquals(updated,mergedIds(updated,listOf("C","B","A")))
+        assertEquals(listOf("B",file,"A"),mergedIds(listOf(file,"A"),listOf("B","A")))
+        val files=List(100) { "file:"+java.util.UUID.randomUUID() }
+        assertEquals(listOf("B","A"),mergedIds(files,listOf("B","A")).take(100).take(2))
+        assertEquals(listOf("A",file,"B"),mergedIds(current,listOf("A","B"),
+            mapOf(file to 200L),mapOf("A" to 300L,"B" to 100L)))
+    }
+
+    @Test fun removingCurrentFileKeepsSurvivorsAndPauseIntent() {
+        home()
+        ui.runOnIdle {
+            val d=p.deck
+            fun track(name:String)=Item("file:"+java.util.UUID.randomUUID(),name)
+            val a=track("A")
+            val b=track("B")
+            val c=track("C")
+            val removed=track("Remove")
+            try {
+                d.play(listOf(a,removed,removed,b,c),1)
+                d.forget(removed.id)
+                assertEquals(listOf(a,b,c),d.queue.map { it.song })
+                assertEquals(b,d.current)
+                assertTrue(d.engine.playWhenReady)
+                d.play(listOf(removed,b,c,removed))
+                d.shuffle()
+                val next=d.queue.first { it.song!=removed }
+                d.pause()
+                d.forget(removed.id)
+                assertEquals(next,d.queue[d.index])
+                assertFalse(d.engine.playWhenReady)
+                d.shuffle()
+                assertEquals(listOf(b,c),d.queue.map { it.song })
+                assertEquals(next,d.queue[d.index])
+                d.play(listOf(a,removed),1)
+                d.forget(removed.id)
+                assertEquals(a,d.current)
+                assertFalse(d.engine.playWhenReady)
+                d.forget(a.id)
+                assertTrue(d.queue.isEmpty())
+            } finally { d.clear() }
+        }
+    }
+
+    @Test fun allLibrarySearchIncludesLikesAndImportsOnce() {
+        home()
+        ui.waitUntil(30000){!p.refreshing}
+        val liked=Item("liked000001","Library fixture","Test artist")
+        val file=Item("file:"+java.util.UUID.randomUUID(),"Local fixture","Test artist")
+        val originals=p.imports
+        try {
+            ui.runOnIdle {
+                p.switchAccount(json("id" to "search-test"))
+                p.imports=listOf(file)
+                p.remember(listOf(liked,file))
+                p.likes=listOf(liked.id,file.id)
+                p.tab=2
+            }
+            val field=ui.onNodeWithContentDescription("Find in your library")
+            field.performTextInput("Test artist")
+            ui.onNodeWithText(liked.title).assertExists()
+            ui.onAllNodesWithText(file.title).assertCountEquals(1)
+            field.performTextReplacement("Library fix")
+            ui.onNodeWithText(liked.title).assertExists()
+            ui.onNodeWithText(file.title).assertDoesNotExist()
+            field.performTextReplacement("no such title")
+            ui.onNodeWithText("No matches").assertExists()
+        } finally {
+            ui.runOnIdle { p.imports=originals;p.switchAccount(null) }
+        }
+    }
+
     @Test fun chartShortcutsPlayEveryPage() {
         home()
         ui.waitUntil(30000){!p.refreshing}

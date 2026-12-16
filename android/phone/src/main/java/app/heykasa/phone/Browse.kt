@@ -102,6 +102,44 @@ fun LazyListScope.endOfPage(r:Results) {
     }
 }
 
+// Keep the field in the same composition as the keyboard animates. In a
+// short landscape window, the remaining height may only fit a single row.
+@Composable private fun BrowseLayout(
+    heading:@Composable RowScope.()->Unit,
+    field:@Composable ()->Unit,
+    filters:@Composable ()->Unit,
+    filtersFirst:Boolean=false,
+    actions:@Composable ()->Unit={},
+    results:@Composable ()->Unit
+) {
+    val typing=WindowInsets.ime.getBottom(LocalDensity.current)>0
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=19.dp)) {
+        val compact=typing || maxHeight<260.dp
+        val sideBySide=maxWidth>=380.dp && maxHeight<155.dp
+        val gap=if(compact)4.dp else 12.dp
+        Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            val scroll=rememberScrollState()
+            val controls=if(sideBySide) Modifier.verticalScroll(scroll) else Modifier
+            Column(Modifier.weight(1f).then(controls).padding(top=if(sideBySide)0.dp else gap),
+                verticalArrangement=Arrangement.spacedBy(gap)) {
+                if(!compact) Row(verticalAlignment=Alignment.CenterVertically) {
+                    heading()
+                    actions()
+                }
+                if(filtersFirst && !sideBySide) filters()
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { field() }
+                    if(compact && !typing && !sideBySide) actions()
+                }
+                if(!filtersFirst || sideBySide) filters()
+                if(sideBySide && !typing) Row { actions() }
+                if(!sideBySide) results()
+            }
+            if(sideBySide) Box(Modifier.weight(1.25f)) { results() }
+        }
+    }
+}
+
 @Composable fun Search() {
     val p=LocalPhone.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -110,18 +148,19 @@ fun LazyListScope.endOfPage(r:Results) {
     val state=loadPage(q,kind)
     val focus=LocalFocusManager.current
     BackHandler(query.isNotEmpty() && !p.deck.expanded) {query="";focus.clearFocus()}
-    val typing=WindowInsets.ime.getBottom(LocalDensity.current)>0
-    val gap=if(typing)4.dp else 12.dp
-    Column(Modifier.fillMaxSize().padding(horizontal=19.dp).padding(top=gap),verticalArrangement=Arrangement.spacedBy(gap)) {
-        if(!typing) Row(verticalAlignment=Alignment.CenterVertically) {
+    BrowseLayout(
+        heading={
             Title("Search",32,Modifier.weight(1f))
             if(!p.live && p.feed.count>0)Txt("%,d songs".format(p.feed.count),14,Lagoon)
-        }
-        Input(query,"Songs, artists, playlists",search=true,done={p.searchTerm(q)}) {
-            query=it.take(100)
-            if(it.isEmpty()) {kind=0;focus.clearFocus()}
-        }
-        if(q.isNotEmpty())Chips(listOf("Songs","Artists","Playlists"),kind){kind=it}
+        },
+        field={
+            Input(query,"Songs, artists, playlists",search=true,done={p.searchTerm(q)}) {
+                query=it.take(100)
+                if(it.isEmpty()) {kind=0;focus.clearFocus()}
+            }
+        },
+        filters={ if(q.isNotEmpty())Chips(listOf("Songs","Artists","Playlists"),kind){kind=it} }
+    ) {
         key(kind,q) {
             LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(9.dp),contentPadding=PaddingValues(bottom=32.dp)) {
                 if(q.isBlank()) {
@@ -172,25 +211,37 @@ fun LazyListScope.endOfPage(r:Results) {
 @Composable fun Library() {
     val p=LocalPhone.current
     var kind by rememberSaveable { mutableIntStateOf(0) }
-    var q by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
+    val q=query.trim()
     var removal by remember { mutableStateOf<Item?>(null) }
     val lists=p.playlists.filter { it.name.contains(q,true) }.sortedByDescending {it.pinned}
     val artists=p.followed.filter { it.title.contains(q,true) }
-    val tracks=p.imports.filter { it.title.contains(q,true) || it.artist.contains(q,true) }
-    val typing=WindowInsets.ime.getBottom(LocalDensity.current)>0
-    Column(Modifier.fillMaxSize().padding(horizontal=19.dp).padding(top=if(typing)4.dp else 10.dp),verticalArrangement=Arrangement.spacedBy(if(typing)4.dp else 13.dp)) {
-        if(!typing) Row(verticalAlignment=Alignment.CenterVertically) {
-            Title("Your Library",29,Modifier.weight(1f))
+    val tracks=when {
+        kind==0 && q.isNotEmpty() -> (p.resolve(p.likes)+p.imports).distinctBy { it.id }
+        kind==3 -> p.imports
+        else -> emptyList()
+    }.filter { it.title.contains(q,true) || it.artist.contains(q,true) }
+    BrowseLayout(
+        heading={ Title("Your Library",29,Modifier.weight(1f)) },
+        actions={
             Btn(I.Add,"Create"){p.show("create")}
             Btn(I.Settings,"Settings"){p.show("settings")}
-        }
-        Chips(listOf("All","Playlists","Artists","On device"),kind){kind=it}
-        Input(q,"Find in your library",search=true){q=it.take(100)}
+        },
+        filtersFirst=true,
+        filters={ Chips(listOf("All","Playlists","Artists","On device"),kind){kind=it} },
+        field={ Input(query,"Find in your library",search=true){query=it.take(100)} }
+    ) {
         key(q,kind) {
             LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=26.dp)){
                 if(kind==0 && q.isBlank()) {
                     item { CardRow("Liked Songs",songCount(p.likes.size),I.Favorite,Color(0xff5951a6)){p.show("likes")} }
                     item { CardRow("Recently played",songCount(p.history.size),I.History,Ocean){p.show("history")} }
+                }
+                if(kind==0 && q.isNotEmpty()) {
+                    itemsIndexed(tracks) { i,s -> Song(s) { p.play(tracks,i) } }
+                    if(tracks.isEmpty() && lists.isEmpty() && artists.isEmpty()) item {
+                        Empty("No matches","Try another title, artist or playlist.",I.Search)
+                    }
                 }
                 if(kind==0 || kind==1) {
                     items(lists) { list ->

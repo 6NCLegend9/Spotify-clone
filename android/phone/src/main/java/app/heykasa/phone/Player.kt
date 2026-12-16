@@ -134,8 +134,21 @@ class Deck(private val phone:Phone) : Player.Listener {
         natural=natural-entry
     }
     fun forget(id:String) {
-        if(current?.id==id) { clear();return }
-        queue.indices.reversed().filter { queue[it].song.id==id }.forEach { remove(it) }
+        val active=queue.getOrNull(index) ?: return
+        val remaining=queue.filterNot { it.song.id==id }
+        if(remaining.size==queue.size) return
+        if(remaining.isEmpty()) { clear();return }
+        val before=queue.take(index).count { it.song.id!=id }
+        natural=natural.filterNot { it.song.id==id }
+        queue=remaining
+        if(active.song.id!=id) {
+            index=before
+            return
+        }
+        // The next survivor slides into this slot. At the end, keep the
+        // previous song selected but paused unless repeat-all wraps around.
+        val next=if(before==remaining.size && repeat==1) 0 else before
+        pick(next.coerceAtMost(remaining.lastIndex),autoplay=wantsPlay && next<remaining.size)
     }
     fun shuffle() {
         val active=queue.getOrNull(index)?:return
@@ -286,6 +299,7 @@ class Deck(private val phone:Phone) : Player.Listener {
     }
     fun embedFailed() {
         if(route!=Route.YouTube) return
+        embed?.stop()
         embed=null
         failed()
     }

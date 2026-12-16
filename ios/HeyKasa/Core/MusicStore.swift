@@ -152,7 +152,8 @@ final class MusicStore: ObservableObject {
             guard request == version else { return }
             serverReady = true
             liveHome = feed.sections.forYou.tracks.isEmpty && snapshot != nil ? nil : feed
-            profilePrivate = feed.profile?.privateSession == true
+            // A missing profile cannot opt a signed-in listener out of privacy.
+            profilePrivate = user != nil && feed.profile?.privateSession != false
             remember(popular + explore + releases)
             offline = false
         } catch {
@@ -172,12 +173,12 @@ final class MusicStore: ObservableObject {
                 let recent: Payload<[RemoteItem]> = try await api.get("history")
                 guard request == version, !busy, snapshot == libraryRevision else { return }
                 // The favourites endpoint appends likes. History is newest first.
-                library.likes = mergedIDs(library.likes, Array(likes.data.favourites.reversed()))
+                library.likes = Library.mergedIDs(library.likes, Array(likes.data.favourites.reversed()))
                 library.playlists = library.playlists.filter(\.isLocal) + lists.data.playlists
                 library.followed = follows.artists
                 remember(recent.data.compactMap(\.track))
                 if historyRevision == historySnapshot && historyWrites == 0 {
-                    library.history = Array(mergedIDs(library.history, recent.data.map(\.id)).prefix(100))
+                    library.mergeHistory(recent.data)
                 }
                 save()
             }
@@ -189,12 +190,6 @@ final class MusicStore: ObservableObject {
             if case KasaError.expired = error { show(error) }
             else if !Task.isCancelled { toast("Some library items couldn’t refresh.") }
         }
-    }
-
-    private func mergedIDs(_ current: [String], _ remote: [String]) -> [String] {
-        var seen = Set<String>()
-        let imports = current.filter { $0.hasPrefix("file:") }
-        return (imports + remote).filter { seen.insert($0).inserted }
     }
 
     func hydrate(_ ids: [String]) async throws {
@@ -347,7 +342,7 @@ final class MusicStore: ObservableObject {
         remember([song])
         guard !privateMode else { return }
         historyRevision = UUID()
-        library.history = Array(([song.id] + library.history.filter { $0 != song.id }).prefix(100))
+        library.recordPlay(song)
         checkpoint()
         if song.source == .youtube && user != nil {
             let request = version
@@ -430,6 +425,7 @@ final class MusicStore: ObservableObject {
             }
             library.likes.removeAll { $0 == song.id }
             library.history.removeAll { $0 == song.id }
+            library.importPlays?[song.id] = nil
             if library.lastTrack == song.id {
                 library.lastTrack = nil
                 library.lastPosition = nil

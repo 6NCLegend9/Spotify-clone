@@ -110,7 +110,10 @@ struct SearchScreen: View {
     @ViewBuilder private var searchResults: some View {
         if kind == 0 && !results.isEmpty {
             Text("Songs").font(.printTitle(21))
-            TrackRows(tracks: results.compactMap(\.track))
+            TrackRows(tracks: results.compactMap(\.track), onSelect: {
+                editing = false
+                store.rememberSearch(terms)
+            })
         } else if kind != 0 {
             ForEach(results, id: \.id) { item in
                 Button {
