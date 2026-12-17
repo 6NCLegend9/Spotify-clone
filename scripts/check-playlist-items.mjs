@@ -20,6 +20,7 @@ import * as origin from "../src/utils/trustedOrigin.js";
 import * as apiCore from "../src/utils/apiResponseCore.mjs";
 import * as diagnostics from "../src/utils/diagnostics.mjs";
 import * as music from "../src/utils/officialMusicSearch.mjs";
+import * as pulse from "../src/utils/weekPulse.mjs";
 
 // No inherited application DB URI is read. Only a disposable loopback replica
 // set is accepted; its random database is removed after these actual-route tests.
@@ -158,7 +159,7 @@ after(async () => {
   } finally { await mongoose.disconnect(); }
 });
 
-test("account deletion removes only the owner's legacy personal tags and their Jam rooms and memberships", async () => {
+test("account deletion removes only the owner's personal tags, Week on Kasa markers and Jam data", async t => {
   await JamRoom.deleteMany({});
   const ownerId = String(owner._id), otherId = String(collaborator._id);
   const room = (code, hostId, members, removedMembers = []) => ({
@@ -175,6 +176,22 @@ test("account deletion removes only the owner's legacy personal tags and their J
     { scope: "personal", ownerId: collaborator._id, displayName: "Theirs" },
     { scope: "system", ownerId: null, displayName: "Everyone" },
   ]);
+  // MongoDB may retry a transaction. Keep the marker fixture in the same
+  // database so aborted attempts roll back along with the account changes.
+  const markers = User.db.collection("weekPulseListeners");
+  const now = new Date("2026-12-15T12:00:00Z");
+  const weekKey = pulse.utcWeekKey(now);
+  if (!process.env.JWT_SECRET && !process.env.NEXTAUTH_SECRET) {
+    process.env.JWT_SECRET = randomUUID();
+    t.after(() => { delete process.env.JWT_SECRET; });
+  }
+  const store = load("../src/utils/weekPulseStore.mjs", {
+    "@/utils/dbconnect": esmDefault(async () => {}),
+    "@/models/WeekPulse": { __esModule: true, WeekPulseListener: markers },
+    "@/utils/catalog.mjs": {}, "@/utils/weekPulse.mjs": pulse, "@/utils/youtubeVideoId.mjs": {},
+  });
+  const marker = id => store.weekPulseListener(weekKey, id);
+  await markers.insertMany([ownerId, otherId].map(id => ({ weekKey, listener: marker(id), id: A })));
   const route = load("../src/app/api/deleteAccount/route.js", {
     "@/models/User": esmDefault(User),
     "@/models/UserData": esmDefault(UserData),
@@ -187,9 +204,13 @@ test("account deletion removes only the owner's legacy personal tags and their J
     "@/utils/sessionAuth": { getSessionUser: async () => owner },
     "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
     "@/utils/mailSender": esmDefault(async () => {}),
-    "@/utils/weekPulseStore.mjs": { deleteWeekPulseMarkers: async (userId, options) => { markerDeletes.push([userId, Boolean(options?.session)]); } },
+    "@/utils/weekPulseStore.mjs": { deleteWeekPulseMarkers: async (userId, { session }) => {
+      assert.equal(userId, ownerId);
+      assert.ok(session.inTransaction(), "Week on Kasa markers must be removed in the transaction");
+      assert.equal(await markers.countDocuments({ listener: marker(ownerId) }, { session }), 1, "one cleanup per attempt");
+      await store.deleteWeekPulseMarkers(userId, { session, now });
+    } },
   });
-  const markerDeletes = [];
   const invitedTo = await Playlist.create({ name: "Theirs", user: collaborator._id, pendingCollaborators: [
     { user: owner._id, invitedAt: new Date() }, { user: outsider._id, invitedAt: new Date() },
   ] });
@@ -204,7 +225,7 @@ test("account deletion removes only the owner's legacy personal tags and their J
     [String(outsider._id)], "the deleted account's pending invites are removed");
   assert.deepEqual((await Playlist.collection.findOne({ _id: invitedTo._id })).declinedInvites.map((invite) => String(invite.user)),
     [String(outsider._id)], "the deleted account's declined invites are removed");
-  assert.deepEqual(markerDeletes, [[String(owner._id), true]], "Week on Kasa markers are deleted inside the transaction");
+  assert.deepEqual(await markers.distinct("listener"), [marker(otherId)], "only the owner's markers were deleted");
   const rooms = await JamRoom.find({}).sort({ code: 1 }).lean();
   assert.deepEqual(rooms.map(({ code, members, removedMembers }) => [code, members, removedMembers]), [
     ["JOINED", [otherId], []],
