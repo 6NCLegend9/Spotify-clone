@@ -21,14 +21,14 @@ const record = {
   expiresAt: "2099-01-01T00:00:00Z",
 };
 
-test("Android download works without an account or database lookup", async () => {
-  const release = await phoneRelease("android", request, production);
-  assert.equal(release.manifest.download, "/api/mobile/android/download");
-  assert.match(release.remote, /^https:\/\/raw\.githubusercontent\.com\/6NCLegend9\/Spotify-clone\/[a-f0-9]{40}\/downloads\/HeyKasa-Phone-9\.apk$/);
-  assert.equal(release.manifest.qr, release.remote);
+test("Android download is offered only from the public Blob store, without an account or database lookup", async () => {
+  assert.equal(await phoneRelease("android", request, production), null);
+  assert.equal(await phoneRelease("android", request, { ...production, NEXT_PUBLIC_ANDROID_PHONE_APK_URL: "https://evil.example/phone.apk" }), null);
   const blob = "https://demo.public.blob.vercel-storage.com/phone.apk";
-  const custom = await phoneRelease("android", request, { ...production, NEXT_PUBLIC_ANDROID_PHONE_APK_URL: blob });
-  assert.equal(custom.remote, blob);
+  const release = await phoneRelease("android", request, { ...production, NEXT_PUBLIC_ANDROID_PHONE_APK_URL: blob });
+  assert.equal(release.remote, blob);
+  assert.equal(release.manifest.download, "/api/mobile/android/download");
+  assert.equal(release.manifest.qr, blob);
 });
 
 test("guests and unapproved accounts get no IPA, even with a configured development URL", async () => {

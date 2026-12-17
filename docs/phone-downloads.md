@@ -4,9 +4,7 @@ Open `/settings#ios-app-heading` for phone updates. The existing Android web pre
 
 ## Public Android
 
-[Download phone build 9](https://raw.githubusercontent.com/6NCLegend9/Spotify-clone/7c11e1e0d0a6a488f2ff1f09b1707c4649a237f5/downloads/HeyKasa-Phone-9.apk) for Android 8 or later. The SHA-256 is `ba56045dcfd5df97a9ff0e26b1cffd6d8de7e6f21d6bddd95f1a9f2d9fb3c1dc`.
-
-The website redirects `/api/mobile/android/download` to the signed APK pinned to its commit. The optional `NEXT_PUBLIC_ANDROID_PHONE_APK_URL` overrides it with a public Vercel Blob APK. No phone package is included in the web service worker.
+The website offers the native Android app only from the public Vercel Blob store `heykasa-downloads`, through `NEXT_PUBLIC_ANDROID_PHONE_APK_URL`; `/api/mobile/android/download` redirects there. Without that variable the Android row is hidden. Publish only a build with Song mode turned off: build 9 (`downloads/HeyKasa-Phone-9.apk`) still contains it and is not offered. No phone package is included in the web service worker.
 
 Increment the version code, build with the existing phone key, and check the contents and signature before publishing a new APK. Update the file link, size, build and checksum together. Keep keys outside Git.
 

@@ -1,6 +1,5 @@
 import { stat } from "node:fs/promises";
 
-const publicApk = "https://raw.githubusercontent.com/6NCLegend9/Spotify-clone/7c11e1e0d0a6a488f2ff1f09b1707c4649a237f5/downloads/HeyKasa-Phone-9.apk";
 const blobApk = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/[\w./-]+\.apk$/i;
 
 // File downloads and the Safari installation page serve different purposes.
@@ -29,14 +28,15 @@ export async function phoneRelease(platform, request, env = process.env, now = D
   if (!preview) {
     // Hosted iOS is resolved only by the authenticated GridFS handler.
     if (ios) return null;
-    const override = env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL;
-    const remote = blobApk.test(override || "") ? override : publicApk;
+    // Public Android only from the Blob store: build 9 on GitHub still contains Song mode.
+    const remote = blobApk.test(env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL || "") ? env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL : null;
+    if (!remote) return null;
     return {
       remote,
       manifest: {
-        build: remote === publicApk ? "9" : null,
-        filename: remote === publicApk ? "HeyKasa-Phone-9.apk" : "HeyKasa-Phone.apk",
-        sizeBytes: remote === publicApk ? 44352554 : null,
+        build: null,
+        filename: "HeyKasa-Phone.apk",
+        sizeBytes: null,
         download: "/api/mobile/android/download",
         qr: remote,
       },
