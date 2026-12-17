@@ -85,6 +85,14 @@ struct LibraryScreen: View {
                     }
                 } else if !filter.isEmpty && selection == 0 {
                     TrackRows(tracks: (store.liked + store.files).unique.filter { $0.matches(filter) })
+                    if store.liked.count < store.library.likes.count {
+                        if store.refreshing { ProgressView("Searching liked songs…") }
+                        else {
+                            Button("Some liked songs couldn’t load. Retry") {
+                                Task { do { try await store.hydrate(store.library.likes) } catch { store.show(error) } }
+                            }
+                        }
+                    }
                 }
                 if store.user == nil {
                     Button { store.panel = .login } label: {
@@ -159,6 +167,8 @@ struct CollectionView: View {
     var list: Playlist?
     var savedIDs: [String]?
     var artist: RemoteItem?
+    var catalogTotal: Int?
+    var hasMore = false
     var loadMore: (() -> Void)?
     var playCollection: ((Bool) -> Void)?
     var loadingCollection = false
@@ -182,7 +192,9 @@ struct CollectionView: View {
                         Text(artist != nil ? "ARTIST" : list?.isLocal == true ? "ON THIS IPHONE" : "HEYKASA")
                             .font(.caption2.bold()).tracking(1.5).foregroundStyle(Color.lagoon)
                         Text(title).font(.printTitle(23)).lineLimit(3).minimumScaleFactor(0.7)
-                        Text("\(rows.count) songs").font(.kasa(14)).foregroundStyle(Color.muted)
+                        let count = catalogTotal ?? rows.count
+                        Text(hasMore && catalogTotal == nil ? "\(count) loaded" : "\(count) \(count == 1 ? "song" : "songs")")
+                            .font(.kasa(14)).foregroundStyle(Color.muted)
                     }
                 }
                 HStack {
@@ -300,6 +312,7 @@ struct BrowseCollection: View {
     let isArtist: Bool
     @State private var songs: [Track] = []
     @State private var page: String?
+    @State private var catalogTotal: Int?
     @State private var loadedFirstPage = false
     @State private var loading = false
     @State private var playRequest: Bool?
@@ -314,6 +327,7 @@ struct BrowseCollection: View {
             } else if !loadedFirstPage { ProgressView() }
             else {
                 CollectionView(title: item.label, songs: songs, artist: isArtist ? item : nil,
+                               catalogTotal: catalogTotal, hasMore: page != nil,
                                loadMore: page == nil || loading || playRequest != nil ? nil : { Task { await load() } },
                                playCollection: { playRequest = $0 }, loadingCollection: loading || playRequest != nil)
             }
@@ -342,6 +356,7 @@ struct BrowseCollection: View {
             let data = try await store.collection(item, artist: isArtist, page: page)
             try Task.checkCancellation()
             loadedFirstPage = true
+            if page == nil { catalogTotal = data.catalogTotal }
             songs = (songs + data.tracks.compactMap(\.track)).unique
             page = data.nextPageToken?.nonempty
         } catch {

@@ -95,7 +95,8 @@ private struct AccountSettings: View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle("Private listening", isOn: Binding(get: { store.privateMode }, set: store.setPrivate))
                 .disabled(store.serverPrivate)
-            Text(store.serverPrivate ? "Private session is enabled in your HeyKasa account." :
+            Text(store.privacyPending ? "Activity stays private until we can verify your account settings." :
+                    store.serverPrivate ? "Private session is enabled in your HeyKasa account." :
                     "Skip listening history, recent searches and resume position on this iPhone.")
                 .font(.kasa(14)).foregroundStyle(Color.muted)
         }

@@ -47,7 +47,8 @@ private fun share(context:Context,path:String) {
 @Composable fun Sheet(panel:Panel) {
     val p=LocalPhone.current
     val state=rememberModalBottomSheetState(skipPartiallyExpanded=true,confirmValueChange={ it!=SheetValue.Hidden || !p.busy })
-    ModalBottomSheet(onDismissRequest={if(!p.busy)p.panel=null},sheetState=state,containerColor=Ink,contentColor=Paper,dragHandle=null) {
+    ModalBottomSheet(onDismissRequest={if(!p.busy)p.panel=null},sheetState=state,containerColor=Ink,contentColor=Paper,dragHandle=null,
+        modifier=Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top+WindowInsetsSides.Horizontal))) {
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).imePadding().navigationBarsPadding().padding(bottom=15.dp)) {
             Box(Modifier.fillMaxWidth().height(45.dp)) {
                 Box(Modifier.align(Alignment.TopCenter).padding(top=9.dp).width(36.dp).height(4.dp).background(Muted.copy(.55f),pill))
@@ -155,7 +156,14 @@ private fun share(context:Context,path:String) {
             Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
                 if(cover!=null)Art(cover,152,if(panel.artist)76 else 14)
                 Title(title,27,lines=3)
-                Txt(songCount(rows.size),14,Muted)
+                val total=result?.total
+                val count=when {
+                    total!=null -> songCount(total)
+                    result?.next!=null -> "${rows.size} loaded"
+                    result!=null && rows.isEmpty() && result.loading -> "Loading songs…"
+                    else -> songCount(rows.size)
+                }
+                Txt(count,14,Muted)
             }
         }
         item {

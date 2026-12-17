@@ -59,6 +59,16 @@ internal fun mergedIds(current:List<String>, remote:List<String>,
     return result.toList()
 }
 
+internal fun mergedLikes(current:List<String>, data:JSONObject, importLikes:Map<String,Long>):List<String> {
+    val liked=data.optJSONArray("favourites").strings().asReversed()
+    val added=data.optJSONObject("favouriteAddedAt")
+    val dates=liked.mapNotNull { id ->
+        val value=added?.text(id)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        runCatching { id to Instant.parse(value).toEpochMilli() }.getOrNull()
+    }.toMap()
+    return mergedIds(current,liked,importLikes,dates)
+}
+
 class Phone(val app:Kasa) {
     val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     val api=Service(app)
@@ -87,6 +97,7 @@ class Phone(val app:Kasa) {
     var likes by mutableStateOf(listOf<String>())
     var history by mutableStateOf(listOf<String>())
     private val importPlays=mutableMapOf<String,Long>()
+    private val importLikes=mutableMapOf<String,Long>()
     var searches by mutableStateOf(listOf<String>())
     var playlists by mutableStateOf(listOf<Playlist>())
     var followed by mutableStateOf(listOf<Item>())
@@ -148,6 +159,10 @@ class Phone(val app:Kasa) {
         val available=imports.mapTo(hashSetOf()) { it.id }
         fun missing(id:String)=id.startsWith("file:") && id !in available
         likes=data.optJSONArray("likes").strings().filterNot(::missing)
+        importLikes.clear()
+        data.optJSONObject("importLikes")?.let { dates ->
+            for(id in likes) if(localId.matches(id) && dates.optLong(id)>0) importLikes[id]=dates.optLong(id)
+        }
         history=data.optJSONArray("history").strings().filterNot(::missing)
         importPlays.clear()
         data.optJSONObject("importPlays")?.let { dates ->
@@ -167,8 +182,9 @@ class Phone(val app:Kasa) {
         if(privateMode || serverPrivate) checkpoint()
         val ids=(likes+history+playlists.flatMap { it.songs }).distinct().take(1500)
         importPlays.keys.retainAll(history.toSet())
+        importLikes.keys.retainAll(likes.toSet())
         val data=json("likes" to JSONArray(likes),"history" to JSONArray(history),"privateMode" to privateMode,
-            "importPlays" to JSONObject(importPlays),
+            "importPlays" to JSONObject(importPlays),"importLikes" to JSONObject(importLikes),
             "followed" to JSONArray(followed.map { it.encode() }),"search" to JSONArray(searches),
             "lists" to JSONArray(playlists.map { it.encode() }),
             "known" to JSONArray(resolve(ids).filterNot { it.local }.map { it.encode() }))
@@ -210,7 +226,7 @@ class Phone(val app:Kasa) {
                     picks.optJSONArray("playlists").items().ifEmpty { saved.cards },saved.count,response.text("basis")!="popular")
                 remember(top+fresh+more)
                 if(who!=null) {
-                    val liked=api.request("favourite").getJSONObject("data").optJSONArray("favourites").strings()
+                    val liked=api.request("favourite").getJSONObject("data")
                     val lists=api.request("userPlaylists").getJSONObject("data").optJSONArray("playlists").objects().map { Playlist.read(it) }
                     val follows=api.request("followedArtists").optJSONArray("artists").items()
                     val rows=api.request("history").optJSONArray("data")
@@ -221,7 +237,7 @@ class Phone(val app:Kasa) {
                     }.toMap()
                     if(revision==current && !busy) {
                         remember(past)
-                        likes=mergedIds(likes,liked.asReversed())
+                        likes=mergedLikes(likes,liked,importLikes)
                         playlists=playlists.filter { it.local }+lists
                         followed=follows
                         history=mergedIds(history,past.map { it.id },importPlays,dates).take(100)
@@ -284,6 +300,7 @@ class Phone(val app:Kasa) {
     fun like(s:Item)=action {
         val enable=s.id !in likes
         if(user!=null && !s.local)api.change("favourite",json("id" to s.id,"liked" to enable))
+        if(enable && s.local)importLikes[s.id]=System.currentTimeMillis()
         likes=if(enable) listOf(s.id)+likes else likes-s.id
         remember(listOf(s));save()
         toast(if(enable)"Added to Liked Songs" else "Removed from Liked Songs")

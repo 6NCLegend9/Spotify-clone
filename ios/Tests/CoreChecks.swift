@@ -32,6 +32,12 @@ enum CoreChecks {
         precondition(Library.mergedIDs(updated, ["C", "B", "A"]) == updated)
         precondition(Library.mergedIDs([file, "A"], ["B", "A"]) == ["B", file, "A"])
         var library = Library()
+        library.likes = [file, "A"]
+        library.importLikes = [file: Date()]
+        let response = #"{"favourites":["A","B","C"],"favouriteAddedAt":{"A":null,"B":"2020-01-01T00:00:00Z","C":"2099-01-01T00:00:00.000Z"}}"#
+        let favourites = try JSONDecoder().decode(Favourites.self, from: Data(response.utf8))
+        library.mergeLikes(favourites)
+        precondition(library.likes == ["C", file, "B", "A"])
         library.history = (1...100).map { "file:\($0)" }
         library.mergeHistory([RemoteItem(id: "B"), RemoteItem(id: "A")])
         precondition(library.history.count == 100 && library.history.prefix(2) == ["B", "A"])
@@ -39,11 +45,14 @@ enum CoreChecks {
         let saved = try JSONEncoder().encode(library)
         library = try JSONDecoder().decode(Library.self, from: saved)
         precondition(library.importPlays?[file] != nil)
+        library.mergeLikes(favourites)
+        precondition(library.importLikes?[file] != nil && library.likes == ["C", file, "B", "A"])
         library.mergeHistory([RemoteItem(id: "A", playedAt: "2099-01-01T00:00:00.000Z"),
                               RemoteItem(id: "B", playedAt: "2000-01-01T00:00:00Z")])
         precondition(library.history.prefix(3) == ["A", file, "B"])
         library.pruneUnavailableTracks(imports: [])
         precondition(library.importPlays?.isEmpty == true)
+        precondition(library.importLikes?.isEmpty == true)
     }
 
     static func responses() throws {
@@ -107,8 +116,16 @@ enum CoreChecks {
         files.forget(trackID: file.id)
         precondition(files.current?.track == songs[2])
         files.start([file], at: 0)
-        files.forget(trackID: file.id)
+        files.loop = .all
+        precondition(!files.forget(trackID: file.id))
         precondition(files.current == nil && files.entries.isEmpty)
+        for mode in [PlaybackQueue.Loop.all, .off, .one] {
+            files.start([file, songs[0], songs[1], file, file], at: 3)
+            files.loop = mode
+            let playable = files.forget(trackID: file.id)
+            precondition(playable == (mode == .all))
+            precondition(files.current?.track == songs[mode == .all ? 0 : 1])
+        }
         var queue = PlaybackQueue()
         precondition(queue.current == nil && !queue.advance(ended: true))
         queue.start(songs, at: -1)
@@ -134,7 +151,8 @@ enum CoreChecks {
         let original = queue.entries
         for _ in 0..<100 {
             queue.toggleShuffle()
-            precondition(queue.current == active && queue.index == 0 && queue.shuffled)
+            precondition(queue.current == active && queue.index == 1 && queue.shuffled)
+            precondition(queue.upcoming == [original[2]])
             precondition(Set(queue.entries.map(\.id)) == Set(original.map(\.id)))
             queue.toggleShuffle()
             precondition(queue.current == active && queue.entries == original)
@@ -152,5 +170,15 @@ enum CoreChecks {
         precondition(queue.current == active)
         queue.start(songs, at: 2, random: true)
         precondition(queue.current?.track == songs[2] && queue.upcoming.count == 2)
+        queue.start(songs + songs + songs + songs, at: 7)
+        let before = queue.entries
+        queue.toggleShuffle()
+        precondition(queue.entries.prefix(8) == before.prefix(8))
+        precondition(Set(queue.upcoming.map(\.id)) == Set(before.dropFirst(8).map(\.id)))
+        queue.toggleShuffle()
+        precondition(queue.entries == before && queue.index == 7)
+        queue.start(songs, at: 2)
+        queue.toggleShuffle()
+        precondition(queue.upcoming.isEmpty && queue.index == 2)
     }
 }

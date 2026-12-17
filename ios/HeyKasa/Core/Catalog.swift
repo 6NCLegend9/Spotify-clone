@@ -132,7 +132,14 @@ actor CatalogIndex {
         } else {
             items = try list(id, limit: pageSize+1, offset: start)
         }
-        return CollectionResponse(tracks: Array(items.prefix(pageSize)), nextPageToken: items.count > pageSize ? "local:\(start+pageSize)" : nil)
+        var total: Int?
+        if !artist && start == 0 && items.count > pageSize {
+            let count = try rows("SELECT count(DISTINCT song) FROM entries WHERE list=?", [id])
+            total = Int(count[0][0])
+        }
+        return CollectionResponse(tracks: Array(items.prefix(pageSize)),
+                                  nextPageToken: items.count > pageSize ? "local:\(start+pageSize)" : nil,
+                                  catalogTotal: total)
     }
 
     /// Alternate artists so a single long discography cannot fill the first shelf.

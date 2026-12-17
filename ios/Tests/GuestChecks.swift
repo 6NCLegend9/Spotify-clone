@@ -12,10 +12,15 @@
   }
   @MainActor class Service {
     var remote: [RemoteItem]?
+    var identityUnavailable = false
+    var hasSessionCookie = false
+    var favourites: Favourites?
+    var lookupSizes: [Int] = []
     var beforeHistoryReply: (() -> Void)?
     var profile: HomeResponse.Profile? = .init(privateSession: false)
     func identity() async throws -> Listener? {
-      remote == nil ? nil : Listener(id: "sync-test", name: nil, email: nil)
+      if identityUnavailable { throw KasaError.unavailable }
+      return remote == nil ? nil : Listener(id: "sync-test", name: nil, email: nil)
     }
     func get<T>(_ url: String, _ q: [String: String] = [:]) async throws -> T {
       guard let rows = remote else { throw KasaError.unavailable }
@@ -24,7 +29,7 @@
         let shelf = HomeResponse.Shelf(tracks: rows, playlists: [])
         return HomeResponse(sections: .init(forYou: shelf, explore: shelf, newReleases: []),
                             basis: "popular", profile: profile) as! T
-      case "favourite": return Payload(data: Favourites(favourites: rows.map(\.id).reversed())) as! T
+      case "favourite": return Payload(data: favourites ?? Favourites(favourites: rows.map(\.id).reversed())) as! T
       case "userPlaylists": return Payload(data: Playlists(playlists: [])) as! T
       case "followedArtists": return Following(artists: []) as! T
       case "history":
@@ -39,7 +44,11 @@
       guard remote != nil && url == "history" else { fatalError("Unexpected mutation") }
       return Acknowledgement(success: true) as! T
     }
-    func songs(_ ids: [String]) async throws -> [Track] { fatalError("Unexpected network lookup") }
+    func songs(_ ids: [String]) async throws -> [Track] {
+      guard let favourites, ids.allSatisfy(favourites.favourites.contains) else { fatalError("Unexpected network lookup") }
+      lookupSizes.append(ids.count)
+      return ids.map { Track(id: $0, title: $0, artist: "Fixture") }
+    }
     func reset() throws {}
     func logout() async throws {}
     func login(email: String, password: String) async throws -> Listener {
@@ -85,7 +94,9 @@
       let complete = try await store.completeCollection(
         chart, artist: false, loaded: first.tracks.compactMap(\.track), next: first.nextPageToken)
       precondition(!complete.isEmpty && complete == complete.unique)
-      if first.nextPageToken != nil { precondition(complete.count > first.tracks.count) }
+      if first.nextPageToken != nil {
+        precondition(complete.count > first.tracks.count && complete.count == first.catalogTotal)
+      }
       for mix in [false, true] {
         var queue = PlaybackQueue()
         queue.start(complete, at: 0, random: mix)
@@ -211,6 +222,53 @@
       sync.api.beforeHistoryReply = nil
       precondition(sync.history.first == started && sync.player.song == started)
       print("Passed sync order and playback during a delayed history response.")
+      let baseline = Disk.read("guest.json", fallback: Library())
+      let unknown = MusicStore()
+      unknown.api.identityUnavailable = true
+      unknown.api.hasSessionCookie = true
+      unknown.api.remote = remote
+      unknown.api.profile = .init(privateSession: true)
+      await unknown.boot()
+      precondition(unknown.user == nil && unknown.privateMode && !unknown.player.allowAudioSearch())
+      unknown.rememberSearch("Private")
+      unknown.play([started], 0)
+      unknown.player.position = 77
+      unknown.checkpoint()
+      let guest = Disk.read("guest.json", fallback: Library())
+      precondition(guest.recentSearches == baseline.recentSearches && guest.history == baseline.history)
+      precondition(guest.lastTrack == baseline.lastTrack && guest.lastPosition == baseline.lastPosition)
+      unknown.api.profile = nil
+      await unknown.refresh()
+      precondition(unknown.privacyPending && unknown.privateMode)
+      unknown.api.remote = nil
+      await unknown.refresh()
+      precondition(unknown.offline && unknown.privateMode)
+      let offlineGuest = MusicStore()
+      offlineGuest.api.identityUnavailable = true
+      await offlineGuest.boot()
+      precondition(offlineGuest.offline && !offlineGuest.privateMode)
+      print("Passed private activity isolation after failed identity lookup and offline guest boot.")
+
+      let file = Track(id: "file:1", title: "Imported", artist: "Test", source: .imported)
+      try Disk.save([file], as: "imports.json")
+      let likes = MusicStore()
+      likes.api.remote = []
+      await likes.boot()
+      await likes.toggleLike(file)
+      let ids = (0..<150).map { String(format: "Q%010d", $0) }
+      likes.api.favourites = Favourites(favourites: ids.reversed(), favouriteAddedAt: [ids[0]: "2020-01-01T00:00:00Z"])
+      await likes.refresh()
+      precondition(likes.library.likes == [file.id] + ids)
+      precondition(likes.liked.filter { $0.matches(ids[149]) }.map(\.id) == [ids[149]])
+      precondition(likes.api.lookupSizes == [50, 50, 50])
+      let reloaded = MusicStore()
+      reloaded.api.remote = []
+      reloaded.api.favourites = likes.api.favourites
+      await reloaded.boot()
+      precondition(reloaded.liked == likes.liked && reloaded.library.importLikes?[file.id] != nil)
+      await reloaded.toggleLike(file)
+      precondition(reloaded.library.importLikes?[file.id] == nil)
+      print("Passed first-load search of 150 likes, dated sync, reload and unlike.")
     }
   }
 #endif

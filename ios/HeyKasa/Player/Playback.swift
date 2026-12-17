@@ -195,11 +195,10 @@ final class Playback: ObservableObject {
 
     func forgetImport(_ id: String) {
         let active = song?.id == id
-        let continuePlaying = wantsPlay && queue.upcoming.contains { $0.track.id != id }
-        queue.forget(trackID: id)
+        let hasSuccessor = queue.forget(trackID: id)
         guard active else { return }
         if song == nil { clear() }
-        else { prepare(autoplay: continuePlaying) }
+        else { prepare(autoplay: wantsPlay && hasSuccessor) }
     }
 
     private func detachItem() {

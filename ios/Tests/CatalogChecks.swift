@@ -35,14 +35,16 @@ enum CatalogChecks {
             precondition(hits.results.contains { $0.id == list.id })
             var seen = Set<String>()
             var token: String?
+            var firstPageCount = 0
             repeat {
                 let page = try await index.collection(id: list.id, artist: false, page: token)
+                if token == nil { firstPageCount = page.catalogTotal ?? page.tracks.count }
                 for row in page.tracks {
                     precondition(row.track != nil && seen.insert(row.id).inserted)
                 }
                 token = page.nextPageToken
             } while token != nil
-            precondition(!seen.isEmpty)
+            precondition(!seen.isEmpty && seen.count == firstPageCount)
             entries += seen.count
         }
         let common = try await index.search("love", kind: 0)

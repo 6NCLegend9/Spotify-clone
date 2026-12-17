@@ -43,6 +43,7 @@ private val hues=listOf(0xffac435d,0xff6b4893,0xffa44c2c,0xff086d7d,0xff345ab1,
 class Results {
     var rows by mutableStateOf(listOf<Item>())
     var next by mutableStateOf<String?>(null)
+    var total by mutableStateOf<Int?>(null)
     var attempt by mutableIntStateOf(0)
     var loading by mutableStateOf(true)
     var failed by mutableStateOf(false)
@@ -81,6 +82,7 @@ class Results {
             val page=p.page(q,kind,card,state.next)
             ensureActive()
             state.rows=(state.rows+page.items).distinctBy { it.id }
+            state.total=page.total ?: state.total
             state.next=page.next
             if(kind==0 || card!=null)p.remember(page.items)
         } catch(e:CancellationException){ throw e }

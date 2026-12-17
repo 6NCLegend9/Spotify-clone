@@ -30,7 +30,7 @@ fun JSONArray?.items() = objects().map { Item.read(it) }.filter { it.id.isNotBla
 fun JSONArray?.songs() = items().filter { videoId.matches(it.id) }
 data class Feed(val top:List<Item> = listOf(), val fresh:List<Item> = listOf(),
     val explore:List<Item> = listOf(), val cards:List<Item> = listOf(), val count:Int=0, val personalized:Boolean=false)
-data class Page(val items:List<Item>, val next:String? = null)
+data class Page(val items:List<Item>, val next:String? = null, val total:Int? = null)
 class Catalog(private val ctx:Context) {
     private val db:SQLiteDatabase? by lazy {
         val f = File(ctx.noBackupFilesDir,"songs-"+BuildConfig.CATALOG_KEY+".db")
@@ -74,7 +74,10 @@ class Catalog(private val ctx:Context) {
         val range=" LIMIT 41 OFFSET "+start.coerceIn(0,10000000)
         val rows=if(artist) songs("artists x JOIN credits c ON c.artist=x.n JOIN songs s ON s.n=c.song $artists WHERE x.id=? ORDER BY c.song$range",listOf(id))
         else songs("entries e JOIN songs s ON s.n=e.song $artists WHERE e.list=? ORDER BY e.position$range",listOf(id))
-        return page(start,rows)
+        val page=page(start,rows)
+        if(artist || start!=0 || page.next==null)return page
+        val total=query("SELECT count(DISTINCT song) FROM entries WHERE list=?",listOf(id)){it.getInt(0)}.firstOrNull()
+        return page.copy(total=total)
     }
     fun find(ids:List<String>)=ids.distinct().chunked(100).flatMap { group ->
         songs("songs s $artists WHERE s.id IN ("+group.joinToString(","){"?"}+")",group)

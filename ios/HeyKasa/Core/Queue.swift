@@ -28,16 +28,21 @@ struct PlaybackQueue {
         entries = tracks.map { Entry(track: $0) }
         original = entries.map(\.id)
         index = start
-        shuffled = false
-        if random { toggleShuffle() }
+        shuffled = random
+        if random {
+            // A fresh shuffled collection can start at any song. None have been played yet.
+            let active = entries.remove(at: start)
+            entries.shuffle()
+            entries.insert(active, at: 0)
+            index = 0
+        }
     }
 
     mutating func toggleShuffle() {
         guard let active = current else { return }
         shuffled.toggle()
         if shuffled {
-            entries = [active] + entries.filter { $0.id != active.id }.shuffled()
-            index = 0
+            entries[(index + 1)...].shuffle()
         } else {
             let positions = Dictionary(uniqueKeysWithValues: original.enumerated().map { ($1, $0) })
             entries.sort { positions[$0.id, default: 0] < positions[$1.id, default: 0] }
@@ -60,13 +65,18 @@ struct PlaybackQueue {
     }
 
     /// An import can appear both before and after the current entry, even in shuffle.
-    mutating func forget(trackID: String) {
+    /// Returns true if the active entry was removed and has a successor to play.
+    @discardableResult
+    mutating func forget(trackID: String) -> Bool {
         let removed = Set(entries.filter { $0.track.id == trackID }.map(\.id))
-        guard !removed.isEmpty else { return }
+        guard !removed.isEmpty else { return false }
+        let active = current?.track.id == trackID
         let preceding = entries.prefix(index).filter { !removed.contains($0.id) }.count
         entries.removeAll { removed.contains($0.id) }
         original.removeAll { removed.contains($0) }
-        index = min(preceding, max(0, entries.count - 1))
+        let wrap = preceding == entries.count && loop == .all && !entries.isEmpty
+        index = wrap ? 0 : min(preceding, max(0, entries.count - 1))
+        return active && (wrap || preceding < entries.count)
     }
 
     mutating func move(_ id: UUID, by delta: Int) {

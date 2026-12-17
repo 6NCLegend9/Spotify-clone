@@ -124,10 +124,17 @@ struct LyricSheet: Decodable {
     let instrumental: Bool
 }
 
-struct CollectionResponse: Decodable { let tracks: [RemoteItem]; let nextPageToken: String? }
+struct CollectionResponse: Decodable {
+    let tracks: [RemoteItem]
+    let nextPageToken: String?
+    var catalogTotal: Int?
+}
 struct SearchResponse: Decodable { let results: [RemoteItem]; let nextPageToken: String? }
 struct Payload<Value: Decodable>: Decodable { let data: Value }
-struct Favourites: Decodable { let favourites: [String] }
+struct Favourites: Decodable {
+    let favourites: [String]
+    var favouriteAddedAt: [String: String?]?
+}
 struct Playlists: Decodable { let playlists: [Playlist] }
 struct ChangedPlaylist: Decodable { let playlist: Playlist }
 struct Following: Decodable { let artists: [Artist] }
@@ -162,6 +169,7 @@ struct Library: Codable {
     var privateListening = false
     var savedMetadata: [Track]?
     var importPlays: [String: Date]?
+    var importLikes: [String: Date]?
 
     mutating func recordPlay(_ track: Track) {
         history = Array(([track.id] + history.filter { $0 != track.id }).prefix(100))
@@ -178,16 +186,27 @@ struct Library: Codable {
         importPlays = importPlays?.filter { retained.contains($0.key) }
     }
 
-    mutating func mergeHistory(_ rows: [RemoteItem]) {
+    private static func dates(_ entries: [(String, String?)]) -> [String: Date] {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions.insert(.withFractionalSeconds)
         let plain = ISO8601DateFormatter()
         var dates: [String: Date] = [:]
-        for row in rows where dates[row.id] == nil {
-            if let value = row.playedAt {
-                dates[row.id] = formatter.date(from: value) ?? plain.date(from: value)
+        for (id, value) in entries where dates[id] == nil {
+            if let value {
+                dates[id] = formatter.date(from: value) ?? plain.date(from: value)
             }
         }
+        return dates
+    }
+
+    mutating func mergeLikes(_ data: Favourites) {
+        let dates = Self.dates((data.favouriteAddedAt ?? [:]).map { ($0.key, $0.value) })
+        likes = Self.mergedIDs(likes, Array(data.favourites.reversed()), localDates: importLikes ?? [:],
+                               remoteDates: dates)
+    }
+
+    mutating func mergeHistory(_ rows: [RemoteItem]) {
+        let dates = Self.dates(rows.map { ($0.id, $0.playedAt) })
         history = Array(Self.mergedIDs(history, rows.map(\.id), localDates: importPlays ?? [:],
                                        remoteDates: dates).prefix(100))
         prunePlayDates()
@@ -227,6 +246,7 @@ struct Library: Codable {
             retired.contains(id) || (id.hasPrefix("file:") && !imports.contains(id))
         }
         likes.removeAll(where: missing)
+        importLikes = importLikes?.filter { imports.contains($0.key) && likes.contains($0.key) }
         history.removeAll(where: missing)
         prunePlayDates()
         savedMetadata?.removeAll { missing($0.id) }

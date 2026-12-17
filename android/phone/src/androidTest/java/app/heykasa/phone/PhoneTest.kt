@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -21,6 +23,16 @@ class PhoneTest {
     }
     private fun tap(text:String) = ui.onNodeWithText(text).performTouchInput { click() }
     private fun icon(text:String)=ui.onNodeWithContentDescription(text).performClick()
+    private fun closeSheet() {
+        val close=ui.onNodeWithContentDescription("Close")
+        val top=ui.runOnIdle {
+            ViewCompat.getRootWindowInsets(ui.activity.window.decorView)!!
+                .getInsets(WindowInsetsCompat.Type.statusBars()).top
+        }
+        assertTrue("Close overlaps status bar",close.fetchSemanticsNode().boundsInWindow.top>=top)
+        close.performTouchInput { click(center) }
+        ui.runOnIdle { assertNull(p.panel) }
+    }
     @Test fun accountChangeResetsFieldsAndProtectsUnconfirmedPrivacy() {
         home()
         ui.waitUntil(30000){!p.refreshing}
@@ -83,6 +95,37 @@ class PhoneTest {
         assertEquals(listOf("B","A"),mergedIds(files,listOf("B","A")).take(100).take(2))
         assertEquals(listOf("A",file,"B"),mergedIds(current,listOf("A","B"),
             mapOf(file to 200L),mapOf("A" to 300L,"B" to 100L)))
+    }
+
+    @Test fun datedLikesSurviveSyncAndAccountReload() {
+        home()
+        ui.waitUntil(30000){!p.refreshing}
+        val file=Item("file:"+java.util.UUID.randomUUID(),"Test import")
+        val profile=json("id" to "like-order-test")
+        val original=p.imports
+        val added=json("old" to "2020-02-01T00:00:00.000Z","new" to "2099-01-01T00:00:00Z")
+        val data=json("favourites" to org.json.JSONArray(listOf("old","new")),"favouriteAddedAt" to added)
+        val dates=mapOf(file.id to System.currentTimeMillis())
+        val expected=listOf("new",file.id,"old")
+        assertEquals(expected,mergedLikes(listOf(file.id),data,dates))
+        assertEquals(expected,mergedLikes(expected,data,dates))
+        added.put("old",org.json.JSONObject.NULL)
+        assertEquals(expected,mergedLikes(expected,data,dates))
+        try {
+            ui.runOnIdle {
+                p.imports=listOf(file)
+                p.switchAccount(profile)
+                p.like(file)
+                p.switchAccount(null)
+                p.switchAccount(profile)
+                assertEquals(listOf(file.id),p.likes)
+                val prefs=p.app.getSharedPreferences("library",android.content.Context.MODE_PRIVATE)
+                fun stored()=org.json.JSONObject(prefs.getString("account:"+p.uid,"{}")!!).getJSONObject("importLikes")
+                assertTrue(stored().optLong(file.id)>0L)
+                p.like(file)
+                assertFalse(stored().has(file.id))
+            }
+        } finally { ui.runOnIdle { p.imports=original;p.switchAccount(null) } }
     }
 
     @Test fun removingCurrentFileKeepsSurvivorsAndPauseIntent() {
@@ -166,6 +209,12 @@ class PhoneTest {
             ui.onNodeWithText(title).performScrollTo().performClick()
             ui.waitUntil(10000){ui.onAllNodesWithContentDescription("Play all").fetchSemanticsNodes().isNotEmpty()}
             ui.runOnIdle { assertEquals(id,p.panel?.item?.id) }
+            ui.onNodeWithText(songCount(expected.distinct().size)).assertExists()
+            if(id=="top") {
+                closeSheet()
+                ui.onNodeWithText(title).performClick()
+                ui.waitUntil(10000){ui.onAllNodesWithContentDescription("Play all").fetchSemanticsNodes().isNotEmpty()}
+            }
             icon(if(id=="top")"Play all" else "Shuffle")
             ui.waitUntil(10000){phone.deck.queue.isNotEmpty()}
             ui.runOnIdle {
@@ -209,7 +258,7 @@ class PhoneTest {
         }
         icon("Settings")
         ui.onNodeWithText("Private listening").assertIsDisplayed()
-        icon("Close")
+        closeSheet()
         tap("Search")
         ui.onNodeWithTag("search.card.0").performTouchInput {click()}
         ui.waitUntil(10000){ui.onAllNodesWithContentDescription("Play all").fetchSemanticsNodes().isNotEmpty()}

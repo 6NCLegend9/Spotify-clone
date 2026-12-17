@@ -176,11 +176,16 @@ final class Service: MediaAPI {
         else { throw KasaError.denied }
     }
 
+    private var sessionCookies: [HTTPCookie] {
+        (session.configuration.httpCookieStorage?.cookies(for: Self.origin) ?? [])
+            .filter { $0.name.contains("next-auth.session-token") }
+    }
+    var hasSessionCookie: Bool { !sessionCookies.isEmpty }
+
     func identity() async throws -> Listener? {
         let response: SessionResponse = try await get("auth/session")
         if response.user != nil {
-            let cookies = session.configuration.httpCookieStorage?.cookies(for: Self.origin) ?? []
-            try SessionKeychain.replace(cookies.filter { $0.name.contains("next-auth.session-token") })
+            try SessionKeychain.replace(sessionCookies)
         } else { try SessionKeychain.replace([]) }
         return response.user
     }
@@ -207,13 +212,8 @@ final class Service: MediaAPI {
     }
 
     func songs(_ ids: [String]) async throws -> [Track] {
-        let requests = Array(Set(ids.filter(Track.validVideoID)))
-        var found: [Track] = []
-        for start in stride(from: 0, to: requests.count, by: 50) {
-            let chunk = requests[start..<min(start + 50, requests.count)]
-            let batch: CollectionResponse = try await get("youtube-videos", ["id": chunk.joined(separator: ",")])
-            found += batch.tracks.compactMap(\.track)
-        }
-        return found
+        guard (1...50).contains(ids.count), ids.allSatisfy(Track.validVideoID) else { throw KasaError.invalidResponse }
+        let batch: CollectionResponse = try await get("youtube-videos", ["id": ids.joined(separator: ",")])
+        return batch.tracks.compactMap(\.track)
     }
 }

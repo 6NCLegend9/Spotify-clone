@@ -63,7 +63,8 @@ final class MusicStore: ObservableObject {
     private var historyRevision = UUID()
     private var historyWrites = 0
     private var toastTask: Task<Void, Never>?
-    private var profilePrivate = false { didSet { player.refreshNextAudio() } }
+    // Unknown identity or privacy settings must not write activity to the guest library.
+    @Published private var profilePrivate: Bool? = nil { didSet { player.refreshNextAudio() } }
     private var fileName: String {
         guard let user else { return "guest.json" }
         let key = SHA256.hash(data: Data(user.id.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -74,8 +75,9 @@ final class MusicStore: ObservableObject {
     var popular: [Track] { home?.sections.forYou.tracks.compactMap(\.track).unique ?? [] }
     var releases: [Track] { home?.sections.newReleases?.compactMap(\.track).unique ?? [] }
     var explore: [Track] { home?.sections.explore.tracks.compactMap(\.track).unique ?? [] }
-    var privateMode: Bool { profilePrivate || library.privateListening }
-    var serverPrivate: Bool { profilePrivate }
+    var privateMode: Bool { serverPrivate || library.privateListening }
+    var serverPrivate: Bool { profilePrivate != false }
+    var privacyPending: Bool { profilePrivate == nil }
 
     func resolve(_ ids: [String]) -> [Track] {
         let device = Dictionary(uniqueKeysWithValues: files.map { ($0.id, $0) })
@@ -137,27 +139,40 @@ final class MusicStore: ObservableObject {
         let request = version
         refreshing = true
         defer { if request == version { refreshing = false } }
+        var confirmedGuest = false
         do {
             if user == nil {
-                // Public catalog reads can still work if the session endpoint is unavailable.
-                let identity = try? await api.identity()
+                let identity: Listener?
+                do {
+                    identity = try await api.identity()
+                    confirmedGuest = identity == nil
+                } catch {
+                    // Public recommendations may still succeed with the same session.
+                    identity = nil
+                }
                 guard request == version, !busy, !Task.isCancelled else { return }
                 if let identity {
                     switchUser(identity)
                     await refresh()
                     return
                 }
+                if !confirmedGuest { profilePrivate = nil }
             }
             let feed: HomeResponse = try await api.get("recommendations")
             guard request == version else { return }
             serverReady = true
             liveHome = feed.sections.forYou.tracks.isEmpty && snapshot != nil ? nil : feed
-            // A missing profile cannot opt a signed-in listener out of privacy.
-            profilePrivate = user != nil && feed.profile?.privateSession != false
+            if user != nil || feed.profile?.privateSession == true {
+                profilePrivate = feed.profile?.privateSession
+            } else {
+                profilePrivate = confirmedGuest ? false : nil
+            }
             remember(popular + explore + releases)
             offline = false
         } catch {
             guard request == version, !Task.isCancelled else { return }
+            // A fresh offline install has no credentials and can still use its guest library.
+            if user == nil && (confirmedGuest || !api.hasSessionCookie) { profilePrivate = false }
             offline = true
             serverReady = false
             if snapshot != nil { liveHome = nil }
@@ -173,7 +188,7 @@ final class MusicStore: ObservableObject {
                 let recent: Payload<[RemoteItem]> = try await api.get("history")
                 guard request == version, !busy, snapshot == libraryRevision else { return }
                 // The favourites endpoint appends likes. History is newest first.
-                library.likes = Library.mergedIDs(library.likes, Array(likes.data.favourites.reversed()))
+                library.mergeLikes(likes.data)
                 library.playlists = library.playlists.filter(\.isLocal) + lists.data.playlists
                 library.followed = follows.artists
                 remember(recent.data.compactMap(\.track))
@@ -183,7 +198,7 @@ final class MusicStore: ObservableObject {
                 save()
             }
             guard request == version, !offline || snapshot != nil else { return }
-            try await hydrate(Array((library.likes + library.history).prefix(100)) + library.playlists.compactMap { $0.songs.first })
+            try await hydrate(library.likes + library.history + library.playlists.compactMap { $0.songs.first })
             if request == version { save() }
         } catch {
             guard request == version else { return }
@@ -194,7 +209,8 @@ final class MusicStore: ObservableObject {
 
     func hydrate(_ ids: [String]) async throws {
         let request = version
-        var missing = ids.filter { catalog[$0] == nil && Track.validVideoID($0) }
+        var seen = Set<String>()
+        var missing = ids.filter { catalog[$0] == nil && Track.validVideoID($0) && seen.insert($0).inserted }
         if snapshot != nil && !missing.isEmpty {
             let stored = try await index.resolve(missing)
             guard request == version else { return }
@@ -202,8 +218,12 @@ final class MusicStore: ObservableObject {
             missing.removeAll { catalog[$0] != nil }
         }
         guard !missing.isEmpty, !offline else { return }
-        let result = try await api.songs(missing)
-        if request == version { remember(result) }
+        for start in stride(from: 0, to: missing.count, by: 50) {
+            try Task.checkCancellation()
+            let result = try await api.songs(Array(missing[start..<min(start + 50, missing.count)]))
+            guard request == version, !Task.isCancelled else { return }
+            remember(result)
+        }
     }
 
     func suggestions(artists: [String], excluding ids: Set<String>) async throws -> [Track] {
@@ -268,7 +288,7 @@ final class MusicStore: ObservableObject {
         historyWrites = 0
         refreshing = false
         player.clear()
-        profilePrivate = account != nil
+        profilePrivate = account == nil ? false : nil
         panel = nil
         notice = nil
         user = account
@@ -424,6 +444,7 @@ final class MusicStore: ObservableObject {
                 try? FileManager.default.removeItem(at: Disk.music.appendingPathComponent(art))
             }
             library.likes.removeAll { $0 == song.id }
+            library.importLikes?[song.id] = nil
             library.history.removeAll { $0 == song.id }
             library.importPlays?[song.id] = nil
             if library.lastTrack == song.id {
@@ -448,6 +469,10 @@ final class MusicStore: ObservableObject {
             }
             library.likes.removeAll { $0 == song.id }
             if liked { library.likes.insert(song.id, at: 0) }
+            if song.source == .imported {
+                if library.importLikes == nil { library.importLikes = [:] }
+                library.importLikes?[song.id] = liked ? Date() : nil
+            }
             save()
             toast(liked ? "Saved to Liked Songs" : "Removed from Liked Songs")
         } catch { show(error) }
