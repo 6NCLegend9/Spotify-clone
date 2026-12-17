@@ -27,6 +27,9 @@
         "src/app/api/media/**/route.js": {
           "maxDuration": 300
         },
+        "src/app/api/mobile/*/download/route.js": {
+          "maxDuration": 300
+        },
         "src/app/api/**/*.js": {
           "maxDuration": 30
         }

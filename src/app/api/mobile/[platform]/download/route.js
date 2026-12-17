@@ -4,6 +4,7 @@ import { resolveRelease } from "../../releases";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 async function download(request, { params }) {
   const { platform } = await params;
