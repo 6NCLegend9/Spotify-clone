@@ -19,7 +19,7 @@ export async function waitForHttp(url, {
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
-  throw new Error(`HayKasa web renderer did not become ready at ${url}.`);
+  throw new Error(`HeyKasa web renderer did not become ready at ${url}.`);
 }
 
 export function stopChild(child) {

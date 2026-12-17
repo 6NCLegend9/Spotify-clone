@@ -1,0 +1,6 @@
+{
+  "name": "temp",
+  "version": "0.9.4-haykasa.1",
+  "private": true,
+  "main": "index.cjs"
+}

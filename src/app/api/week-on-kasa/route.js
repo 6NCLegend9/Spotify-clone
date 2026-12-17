@@ -3,7 +3,7 @@ import dbConnect from "@/utils/dbconnect";
 import WeekPulse from "@/models/WeekPulse";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { apiError, handleApiError } from "@/utils/apiResponse";
-import { publicPulseTracks, utcWeekKey } from "@/utils/weekPulse.mjs";
+import { PUBLIC_PULSE_LIMIT, publicPulseTracks, utcWeekKey } from "@/utils/weekPulse.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
@@ -23,8 +23,12 @@ export async function GET(request) {
 
     await dbConnect();
     const weekKey = utcWeekKey();
-    const pulse = await WeekPulse.findOne({ weekKey }).select("weekKey tracks").lean();
-    const tracks = publicPulseTracks(pulse?.tracks);
+    const top = await WeekPulse.find({ weekKey })
+      .sort({ plays: -1, id: 1 })
+      .limit(PUBLIC_PULSE_LIMIT)
+      .select("id plays -_id")
+      .lean();
+    const tracks = publicPulseTracks(top);
     return NextResponse.json(
       { success: true, weekKey, tracks },
       {

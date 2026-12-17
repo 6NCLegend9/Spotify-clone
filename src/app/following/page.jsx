@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import AccessNotice from "@/components/StatusScreen/AccessNotice";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import MediaImage from "@/components/MediaImage";
@@ -12,8 +13,12 @@ import { toUserError } from "@/utils/userError";
 import { readNavCache, writeNavCache } from "@/utils/navCache";
 import { followedArtistsForDisplay } from "@/utils/followedArtistsList.mjs";
 import { accountOwner } from "@/utils/accountCache.mjs";
+import { preferredArtistChannel } from "@/utils/artistNavigation.mjs";
 
 const FOLLOWING_CACHE_KEY = "following";
+// Follows already tried in this tab, so a failed repair isn't searched and PATCHed again on every visit.
+// shortcut: forgotten on reload, so a follow with no match is retried once per page load; persist it if that shows up in logs.
+const repairAttempted = new Set();
 
 export default function FollowingPage() {
   const { data: session, status } = useSession();
@@ -75,21 +80,16 @@ function AccountFollowing({ status, owner }) {
     };
   }, [status, owner, cacheKey]);
 
-  // Repair legacy follows saved with only a name: resolve the channel (id + avatar) so
-  // the card shows a real image and links to the artist channel, then persist the fix.
-  const backfilledRef = useRef(new Set());
+  // Repair legacy follows saved with only a name: find the artist with exactly that name so
+  // the card links to the artist page, then persist the fix.
   useEffect(() => {
     if (status !== "authenticated" || !owner) return undefined;
+    const attemptKey = (artist) => `${owner}:${artist.name.toLowerCase()}`;
     const pending = artists
-      .filter(
-        (artist) =>
-          artist.name &&
-          (!artist.channelId || !artist.thumbnail) &&
-          !backfilledRef.current.has(artist.name.toLowerCase()),
-      )
+      .filter((artist) => artist.name && !artist.channelId && !repairAttempted.has(attemptKey(artist)))
       .slice(0, 12);
     if (pending.length === 0) return undefined;
-    pending.forEach((artist) => backfilledRef.current.add(artist.name.toLowerCase()));
+    pending.forEach((artist) => repairAttempted.add(attemptKey(artist)));
     let cancelled = false;
     const resolveMissing = async () => {
       const results = await Promise.all(
@@ -99,13 +99,13 @@ function AccountFollowing({ status, owner }) {
               buildYoutubeSearchUrl({ type: "channel", q: artist.name }, "discovery"),
               { fallbackTitle: "", fallbackMessage: "" },
             );
-            const match = Array.isArray(search?.results)
-              ? search.results.find((result) => result?.id)
-              : null;
-            if (!match || cancelled) return null;
-            const channelId = typeof match.id === "string" ? match.id : "";
-            const thumbnail = typeof match.thumbnail === "string" ? match.thumbnail : "";
-            if (!channelId && !thumbnail) return null;
+            if (cancelled) {
+              repairAttempted.delete(attemptKey(artist)); // left the page mid-search: try again next visit
+              return null;
+            }
+            const match = preferredArtistChannel(search?.results, artist.name);
+            if (!match) return null;
+            const { id: channelId, thumbnail } = match;
             void requestJson("/api/followedArtists", {
               method: "PATCH",
               body: { name: artist.name, channelId, thumbnail },
@@ -154,11 +154,10 @@ function AccountFollowing({ status, owner }) {
       </header>
 
         {status === "unauthenticated" ? (
-        <UserMessage
-          title="Please log in"
-          message="Log in to see the artists you follow."
-          href="/login"
-          hrefLabel="Log in"
+        <AccessNotice
+          as="section"
+          title="Log in to see who you follow"
+          message="You’re not logged in. The artists you follow are saved to your account, so log in to see them and their new songs, or sign up for free."
         />
       ) : loading && artists.length === 0 ? (
         <p className="mt-8 text-sm text-[#9aa8b5]">Loading artists…</p>

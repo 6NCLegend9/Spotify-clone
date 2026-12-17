@@ -1,0 +1,35 @@
+name: Catalog requests
+
+# Nightly, in this order: refreshes or removes songs found through the YouTube API before YouTube's
+# 30-day limit and deletes answered requests after 30 days; answers "Request this song" (MusicBrainz
+# first, then at most 80 official YouTube searches); adds library songs the catalog lacks (YouTube
+# Music-category videos); fills similar artists from ListenBrainz.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-requests
+  cancel-in-progress: false
+
+jobs:
+  requests:
+    runs-on: ubuntu-latest
+    # Requests (up to ~22 min at 1 MusicBrainz call a second) + similar artists (1,500 at 1 a second, ~28 min).
+    timeout-minutes: 90
+    env:
+      MONGODB_URL: ${{ secrets.MONGODB_URL }}
+      DB_NAME: ${{ vars.CATALOG_DB_NAME }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/catalog/requests.mjs

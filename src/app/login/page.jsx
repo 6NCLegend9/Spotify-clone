@@ -56,7 +56,7 @@ const LoginPage = () => {
       setRetryAction("google");
       setFormError({
         title: "Desktop sign-in failed",
-        message: next.detail || "HayKasa could not finish the desktop sign-in. Start the Google sign-in again.",
+        message: next.detail || "HeyKasa could not finish the desktop sign-in. Start the Google sign-in again.",
         retryable: true,
       });
     };
@@ -153,7 +153,7 @@ const LoginPage = () => {
       if (desktopApi?.auth?.start) {
         const result = await desktopApi.auth.start();
         if (result?.state === "error") throw new Error(result.detail || "Desktop sign-in could not start.");
-        toast("Continue sign-in in your browser, then return to HayKasa.");
+        toast("Continue sign-in in your browser, then return to HeyKasa.");
         return;
       }
 
@@ -197,7 +197,7 @@ const LoginPage = () => {
         <p className="eyebrow">Welcome back</p>
         <h1 className="mt-2 text-3xl font-bold">
           <GradientText
-            colors={["#096192", "#ffffff", "#1399c6", "#096192"]}
+            colors={["#0E7385", "#ffffff", "#2FB9CB", "#0E7385"]}
             animationSpeed={4}
           >
             Log in
@@ -259,6 +259,12 @@ const LoginPage = () => {
               Resend verification
             </Link>
           </div>
+          <p className="text-xs leading-5 text-[#c9d4de]">
+            By logging in, you agree to the{" "}
+            <Link href="/terms" className="text-[#3CC8D8] underline underline-offset-2">Terms of Service</Link>
+            {" "}and confirm you have read the{" "}
+            <Link href="/privacy" className="text-[#3CC8D8] underline underline-offset-2">Privacy Policy</Link>.
+          </p>
           <button type="submit" disabled={submitting || googleSubmitting} className="btn-primary w-full">
             {submitting ? "Signing in..." : "Log in"}
           </button>
@@ -271,7 +277,7 @@ const LoginPage = () => {
           )}
           <p className="text-center text-sm text-[#c9d4de]">
             Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-semibold text-[#096192]">
+            <Link href="/signup" className="font-semibold text-[#3CC8D8]">
               Sign up
             </Link>
           </p>

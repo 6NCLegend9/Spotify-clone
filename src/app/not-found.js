@@ -1,5 +1,7 @@
-import Link from "next/link";
 import NotFoundPlaybackGuard from "@/components/Layout/NotFoundPlaybackGuard";
+import StatusScreen from "@/components/StatusScreen/StatusScreen";
+import NotFoundCountdown from "@/components/StatusScreen/NotFoundCountdown";
+import { statusPage } from "@/utils/statusPages.mjs";
 import { SITE_URL, SITE_NAME } from "@/utils/siteConfig";
 
 export const metadata = {
@@ -9,26 +11,15 @@ export const metadata = {
   robots: { index: false, follow: true },
 };
 
-const NotFound = () => {
+// Next.js serves this with a real 404 status for any unknown address.
+export default function NotFound() {
+  const page = statusPage(404);
   return (
     <>
       <NotFoundPlaybackGuard />
-      <div className="page grid min-h-full place-items-center text-center text-white">
-      <div>
-        <p className="eyebrow">Error</p>
-        <h1 className="mt-2 text-8xl font-black text-[#096192]">404</h1>
-        <h2 className="mt-3 text-2xl font-bold">Page not found</h2>
-        <p className="mx-auto mt-3 max-w-md text-[#9aa8b5]">
-          The page you are looking for moved, renamed, or never existed on{" "}
-          {SITE_NAME}.
-        </p>
-        <Link href="/" className="btn-primary mt-6">
-          Back to Home
-        </Link>
-      </div>
-      </div>
+      <StatusScreen {...page}>
+        <NotFoundCountdown />
+      </StatusScreen>
     </>
   );
-};
-
-export default NotFound;
+}

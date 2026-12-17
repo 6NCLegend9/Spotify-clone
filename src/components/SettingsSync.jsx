@@ -8,6 +8,7 @@ import { invalidateClientCache, requestJson } from "@/services/http";
 import { clearNavCache } from "@/utils/navCache";
 import { accountOwner } from "@/utils/accountCache.mjs";
 import { clearDiagnostics } from "@/utils/diagnostics.mjs";
+import { keepTransitionsLoaded } from "@/services/transitionsApi";
 
 const SYNC_ERROR_TOAST_ID = "account-preferences-sync-error";
 
@@ -54,6 +55,15 @@ const SettingsSync = () => {
       cancelled = true;
       controller.abort();
     };
+  }, [owner, dispatch]);
+
+  // Saved song transitions follow the account too; a failed load hides the editor until a retry
+  // (back online, tab shown again) succeeds.
+  useEffect(() => {
+    if (!owner) return undefined;
+    const controller = new AbortController();
+    dispatch(keepTransitionsLoaded(owner, controller.signal));
+    return () => controller.abort();
   }, [owner, dispatch]);
 
   return null;

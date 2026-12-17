@@ -41,7 +41,6 @@ export default function HomeHeader({ filter, onFilter, onRefresh, refreshing }) 
   useEffect(() => { setHello(greetingForHour(new Date().getHours())); }, []);
   const href = status === "authenticated" ? "/settings" : status === "unauthenticated" ? "/login" : null;
   const label = status === "authenticated" ? `Open settings for ${userName}` : status === "unauthenticated" ? "Log in" : "Loading account";
-  const guest = status !== "authenticated";
   return (
     <header className="home-header">
       <div className="kasa-home-filters">
@@ -61,23 +60,18 @@ export default function HomeHeader({ filter, onFilter, onRefresh, refreshing }) 
           <h1 className={`home-display ${customMessage ? `appearance-home-text--${homeSize}` : ""}`}>
             {customMessage || hello}
           </h1>
-          <p className="home-subtitle">
-            {guest
-              ? "Listen now. Save, follow, and Jam when you make an account."
-              : "Music for a brighter today."}
-          </p>
         </div>
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={refreshing}
-          aria-label={refreshing ? "Refreshing discovery" : "Refresh discovery"}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-white/20 px-4 text-sm font-semibold text-white transition hover:border-[var(--accent)] hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-wait disabled:opacity-50"
-        >
-          <FiRefreshCw size="1em" aria-hidden="true" className={refreshing ? "animate-spin" : ""} />
-          <span>{refreshing ? "Refreshing" : "Refresh"}</span>
-        </button>
       </div>
+      <button
+        type="button"
+        title="Refresh discovery"
+        onClick={onRefresh}
+        disabled={refreshing}
+        aria-label={refreshing ? "Refreshing discovery" : "Refresh discovery"}
+        className="discovery-refresh"
+      >
+        <FiRefreshCw size={17} aria-hidden="true" className={refreshing ? "animate-spin" : ""} />
+      </button>
     </header>
   );
 }

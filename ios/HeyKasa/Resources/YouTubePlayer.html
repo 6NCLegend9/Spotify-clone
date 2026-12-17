@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>HeyKasa video</title>
+<style>
+html, body { margin:0; padding:0; overflow:hidden; background:black }
+#video, iframe { position:absolute; top:0; left:0; display:block; border:0 }
+</style>
+</head>
+<body>
+<div id="video"></div>
+<script>
+"use strict";
+// Only the containing app issues transport commands. No native bridge is exposed to frames.
+let player, ready = false, error = 0, state = -1, blocked = false;
+let playRevision = -1, seekRevision = -1, pendingPosition = null;
+// Both native clients poll this document. An initialized frame can stay
+// stuck buffering or report "playing" with a frozen clock indefinitely.
+const stallLimitMs = 21000;
+let lastProgress = null, lastTime = 0;
+function stalled(play, command, time) {
+  const now = performance.now();
+  if (!play || blocked || state === 0 || state === 2 || state === 5) {
+    lastProgress = null;
+  } else if (command || lastProgress === null || Math.abs(time - lastTime) > 0.05) {
+    lastProgress = now;
+    lastTime = time;
+  }
+  return lastProgress !== null && now - lastProgress >= stallLimitMs;
+}
+
+function fitVideo() {
+  // Android WebView can report zero for CSS viewport units while Compose is measuring.
+  if (!innerWidth || !innerHeight) return;
+  const width = innerWidth, height = innerHeight;
+  document.body.style.height = height + "px";
+  if (ready) player.setSize(width, height);
+  const element = document.getElementById("video");
+  if (element) {
+    element.style.width = width + "px";
+    element.style.height = height + "px";
+  }
+}
+fitVideo();
+window.addEventListener("resize", fitVideo);
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("video", {
+    width:innerWidth, height:innerHeight, videoId:"__VIDEO_ID__",
+    playerVars:{start:Number("__START_SECONDS__") || 0, origin:"__APP_ORIGIN__", playsinline:1, controls:0, disablekb:1, rel:0, fs:0},
+    events:{
+      onReady(){ ready = true; fitVideo(); },
+      onStateChange(event){ state = event.data; if(state === 1) blocked = false; },
+      onAutoplayBlocked(){ blocked = true; },
+      onError(event){ error = event.data || -1; }
+    }
+  });
+}
+// Only apply new app commands. Polls also report progress and YouTube state changes.
+window.kasa = function(playVersion, play, seekVersion, seconds) {
+  if (!ready || error) return {ready:false,error};
+  const command = seekRevision !== seekVersion || playRevision !== playVersion;
+  if (seekRevision !== seekVersion) {
+    seekRevision = seekVersion;
+    if (seconds > 0 || seekVersion > 0) {
+      pendingPosition = seconds;
+      player.seekTo(seconds, true);
+    }
+    if (!play) player.pauseVideo();
+  }
+  if (playRevision !== playVersion) {
+    playRevision = playVersion;
+    blocked = false;
+    if (play) {
+      state = 3;
+      if (pendingPosition !== null) player.seekTo(pendingPosition, true);
+      player.playVideo();
+    }
+    else { state = 2; player.pauseVideo(); }
+  }
+  // A newly cued iframe reports 0 while paused, even after accepting a seek.
+  // Hold the app's target until playback starts or the frame confirms its time.
+  const current = player.getCurrentTime() || 0;
+  if (stalled(play, command, current)) {
+    error = -1;
+    return {ready:false,error};
+  }
+  if (pendingPosition !== null && (Math.abs(current - pendingPosition) < 1 || (state === 1 && current > 0))) {
+    pendingPosition = null;
+  }
+  return {ready:true,error,state,blocked,time:pendingPosition ?? current,duration:player.getDuration() || 0};
+};
+</script>
+<script src="https://www.youtube.com/iframe_api" onerror="error=-1"></script>
+</body>
+</html>

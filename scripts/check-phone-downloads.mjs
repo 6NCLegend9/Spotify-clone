@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { createHash, randomBytes } from "node:crypto";
+import { installationPlist, privateRelease, ticketValid } from "../src/utils/hostedIpa.mjs";
+import { phoneRelease } from "../src/utils/phoneDownloads.mjs";
+
+const id = "0123456789abcdef01234567";
+const production = {
+  NODE_ENV: "production",
+  HEYKASA_IOS_IPA_URL: "https://private.example/app.ipa",
+  HEYKASA_IOS_INSTALL_URL: "https://private.example/install/",
+  HEYKASA_IOS_ALLOWED_USER_IDS: id,
+  HEYKASA_ANDROID_APK_URL: "https://public.example/app.apk",
+};
+const request = new Request("https://example/api/mobile/manifest", { headers: { host: "example" } });
+const record = {
+  sha256: "c".repeat(64), build: "15", bundleId: "app.heykasa.test", sizeBytes: 1200,
+  expiresAt: "2099-01-01T00:00:00Z",
+};
+
+test("Android download is offered only from the public Blob store, without an account or database lookup", async () => {
+  assert.equal(await phoneRelease("android", request, production), null);
+  assert.equal(await phoneRelease("android", request, { ...production, NEXT_PUBLIC_ANDROID_PHONE_APK_URL: "https://evil.example/phone.apk" }), null);
+  const blob = "https://demo.public.blob.vercel-storage.com/phone.apk";
+  const release = await phoneRelease("android", request, { ...production, NEXT_PUBLIC_ANDROID_PHONE_APK_URL: blob });
+  assert.equal(release.remote, blob);
+  assert.equal(release.manifest.download, "/api/mobile/android/download");
+  assert.equal(release.manifest.qr, blob);
+});
+
+test("guests and unapproved accounts get no IPA, even with a configured development URL", async () => {
+  assert.equal(await phoneRelease("ios", request, production), null);
+  assert.equal(privateRelease(record, {}), null);
+  assert.equal(privateRelease(record, { allowed: id, accountId: "b".repeat(24) }), null);
+  const release = privateRelease(record, { allowed: id, accountId: id });
+  assert.equal(release.manifest.download, "/api/mobile/ios/download");
+  assert.ok(!JSON.stringify(release.manifest).includes(id));
+});
+
+test("invitation is revocable and installer tickets are scoped to the file, purpose and expiry", () => {
+  const secret = randomBytes(32).toString("hex");
+  const invite = randomBytes(32).toString("base64url");
+  const data = { ...record, inviteHash: createHash("sha256").update(invite).digest("hex") };
+  assert.equal(privateRelease(record, { invite, secret }), null);
+  assert.equal(privateRelease(data, { invite: "a".repeat(43), secret }), null);
+  const { manifest } = privateRelease(data, { invite, secret });
+  assert.ok(!JSON.stringify(manifest).includes(invite));
+  const plistUrl = new URL(new URL(manifest.install).searchParams.get("url"));
+  const token = plistUrl.searchParams.get("ticket");
+  assert.equal(privateRelease(data, { token, kind: "ipa", secret }), null);
+  const plist = installationPlist(data, token, secret);
+  const ipaToken = /download\?ticket=([^<]+)/.exec(plist)[1];
+  assert.ok(ticketValid(ipaToken, secret, data.sha256, "ipa"));
+  assert.equal(installationPlist(data, ipaToken, secret), null);
+  assert.equal(installationPlist(data, token, secret, Date.now() + 16 * 60000), null);
+  assert.equal(installationPlist({ ...data, sha256: "b".repeat(64) }, token, secret), null);
+  assert.ok(!ticketValid(ipaToken, secret + "x", data.sha256, "ipa"));
+});
+
+test("invalid platforms and expired profiles stay unavailable", async () => {
+  assert.equal(await phoneRelease("other", request, production), null);
+  for (const expiry of ["invalid", "2000-01-01T00:00:00Z"]) {
+    assert.equal(privateRelease({ ...record, expiresAt: expiry }, { allowed: id, accountId: id }), null);
+  }
+});
+
+test("local files survive link expiry but are never served on the network or in production", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "heykasa-download-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, "app.ipa");
+  await writeFile(file, "fixture");
+  const local = new Request("http://localhost/", { headers: { host: "localhost:3000" } });
+  const env = { ...production, NODE_ENV: "development", HEYKASA_IOS_IPA_FILE: file, HEYKASA_IOS_EXPIRES: "2000-01-01T00:00:00Z" };
+  const release = await phoneRelease("ios", local, env);
+  assert.equal(release.localPath, file);
+  assert.equal(release.manifest.sizeBytes, 7);
+  assert.equal(release.manifest.qr, null);
+  assert.equal(release.manifest.install, null);
+  assert.ok(!JSON.stringify(release.manifest).includes("fixture"));
+  assert.ok(!Object.hasOwn(release.manifest, "localPath"));
+  assert.equal(await phoneRelease("ios", request, env), null);
+  assert.equal(await phoneRelease("ios", local, { ...env, NODE_ENV: "production" }), null);
+  local.headers.set("sec-fetch-site", "cross-site");
+  assert.equal(await phoneRelease("ios", local, env), null);
+});

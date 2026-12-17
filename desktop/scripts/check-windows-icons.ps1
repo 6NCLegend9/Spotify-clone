@@ -30,11 +30,11 @@ $results = foreach ($file in $ExecutablePaths) {
         $expectedBitmap = $expected.ToBitmap()
         $actualHash = Get-PixelHash $actualBitmap
         $expectedHash = Get-PixelHash $expectedBitmap
-        if ($actualHash -ne $expectedHash) { throw "Executable does not contain the HayKasa icon: $resolved" }
+        if ($actualHash -ne $expectedHash) { throw "Executable does not contain the HeyKasa icon: $resolved" }
         $name = [IO.Path]::GetFileNameWithoutExtension($resolved)
         $actualBitmap.Save((Join-Path $output "$name.png"), [Drawing.Imaging.ImageFormat]::Png)
-        [PSCustomObject]@{ executable = [IO.Path]::GetFileName($resolved); width = $actual.Width; height = $actual.Height; pixelSha256 = $actualHash; matchesHayKasaIcon = $true }
-        Write-Host "PASS: HayKasa branding embedded in $name"
+        [PSCustomObject]@{ executable = [IO.Path]::GetFileName($resolved); width = $actual.Width; height = $actual.Height; pixelSha256 = $actualHash; matchesHeyKasaIcon = $true }
+        Write-Host "PASS: HeyKasa branding embedded in $name"
     } finally {
         if ($actualBitmap) { $actualBitmap.Dispose() }
         if ($expectedBitmap) { $expectedBitmap.Dispose() }

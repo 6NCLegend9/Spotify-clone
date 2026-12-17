@@ -1,4 +1,4 @@
-import { fetchManualDesktopDownload } from "../../../../utils/desktopManualDownload.mjs";
+import { fetchLatestDesktopPreview } from "../../../../utils/desktopManualDownload.mjs";
 import { CURRENT_DESKTOP_API_VERSION } from "../../../../generated/desktopContract.mjs";
 import {
   desktopAppDownloadUrl,
@@ -8,6 +8,7 @@ import {
 } from "../../../../utils/desktopRelease.mjs";
 import {
   fetchVerifiedDesktopGithubRelease,
+  githubFetch,
   verifyDesktopReleaseEnvelope,
 } from "../../../../utils/desktopReleaseTrust.mjs";
 import { desktopRolloutPercent } from "../../../../utils/desktopRollout.mjs";
@@ -119,8 +120,10 @@ async function fetchVerifiedManifest(manifestUrl, expectedChannel) {
   return payload;
 }
 
+const verifiedRelease = (channel) => fetchVerifiedDesktopGithubRelease(channel, { fetchImpl: githubFetch });
+
 async function githubReleaseManifest(channel) {
-  const verified = await fetchVerifiedDesktopGithubRelease(channel);
+  const verified = await verifiedRelease(channel);
   if (!verified) return null;
 
   const { bundle, payload } = verified;
@@ -169,13 +172,13 @@ async function loadManifest(channel) {
   if (channel === "stable") {
     let manualDownload = null;
     try {
-      const manual = await fetchManualDesktopDownload();
-      if (manual) {
-        const { installerUrl: _installerUrl, ...publicDownload } = manual;
+      const preview = await fetchLatestDesktopPreview(verifiedRelease);
+      if (preview) {
+        const { installerUrl: _installerUrl, ...publicDownload } = preview;
         manualDownload = publicDownload;
       }
     } catch (error) {
-      console.error(JSON.stringify({ level: "error", msg: "desktop_manual_download_lookup_failed",
+      console.error(JSON.stringify({ level: "error", msg: "desktop_preview_lookup_failed",
         error: error instanceof Error ? error.message : String(error) }));
     }
     return {

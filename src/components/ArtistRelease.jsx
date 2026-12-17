@@ -19,6 +19,7 @@ import { requestJson } from "@/services/http";
 import { toUserError } from "@/utils/userError";
 import { cleanTitle } from "@/utils/text";
 import { isYoutubeVideoId } from "@/utils/youtubeVideoId.mjs";
+import { isMbid } from "@/utils/catalogShape.mjs";
 import styles from "./artistRelease.module.css";
 
 const RELEASE_TYPES = { album: "Album", single: "Single", ep: "EP" };
@@ -67,6 +68,8 @@ export default function ArtistRelease({ albumId }) {
   }, [albumId, retryKey]);
 
   const title = cleanTitle(album?.title, "Release");
+  // Song-catalog releases (MusicBrainz IDs) list their songs most played first, not in album order.
+  const byPopularity = isMbid(albumId);
   const queue = useMemo(() => tracks.map(track => ({
     ...track,
     seedQuery: track.seedQuery || title,
@@ -107,7 +110,7 @@ export default function ArtistRelease({ albumId }) {
             <div className={styles.metadata}>
               <ArtistNameLink track={{ artists: album.artists }} className={styles.artistCredits} />
               {album.year && <span>{album.year}</span>}
-              <span>{tracks.length} {tracks.length === 1 ? "song" : "songs"}</span>
+              <span>{tracks.length} {tracks.length === 1 ? "song" : "songs"}{byPopularity ? " on HeyKasa" : ""}</span>
             </div>
             {album.description && <p className={styles.description}>{cleanTitle(album.description)}</p>}
           </div>
@@ -116,7 +119,10 @@ export default function ArtistRelease({ albumId }) {
 
       <div className={styles.content}>
         {loading && <div aria-label="Loading release songs"><SongRowsSkeleton count={5} /></div>}
-        {!loading && error && <UserMessage title={error.title} message={error.message} onRetry={() => setRetryKey(value => value + 1)} />}
+        {!loading && error && (error.retryable === false
+          // A link the catalog can't answer (an old /album/MPR… link): trying again can't help.
+          ? <EmptyState title="This album isn’t on HeyKasa yet" message="This link doesn’t match an album on HeyKasa. Search to find its songs." href="/search" actionLabel="Search music" />
+          : <UserMessage title={error.title} message={error.message} onRetry={() => setRetryKey(value => value + 1)} />)}
         {!loading && !error && album && <>
           <section className={styles.actions} aria-label="Release actions">
             <button type="button" onClick={() => play()} disabled={!queue.length} aria-label={`Play ${title}`} className={styles.playAll}>
@@ -124,12 +130,13 @@ export default function ArtistRelease({ albumId }) {
             </button>
             <button type="button" onClick={() => void copyLink()} className={styles.copyLink}><FiLink size="1em" aria-hidden="true" /> Copy link</button>
           </section>
-          {tracks.length === 0 ? <EmptyState title="No playable songs in this release" message="The catalog hasn’t provided playable songs for this release yet." /> : <section aria-label={`${title} songs`}>
-            <div className={styles.rowHeading} aria-hidden="true"><span>#</span><span>Title</span><span /><FiClock size="1em" /><span /></div>
+          {tracks.length === 0 ? <EmptyState title="No playable songs in this release" message="The catalog hasn’t provided playable songs for this release yet." /> : <section aria-label={`${title} songs${byPopularity ? ", most played first" : ""}`}>
+            <div className={styles.rowHeading} aria-hidden="true"><span>{byPopularity ? "" : "#"}</span><span>{byPopularity ? "Most played first" : "Title"}</span><span /><FiClock size="1em" /><span /></div>
             <ol className={styles.trackList}>
               {tracks.map((track, index) => <ContextMenuTarget as="li" key={track.id} className={styles.trackRow}>
                 <button type="button" aria-label={`Play ${cleanTitle(track.title, "Untitled track")}`} onClick={() => play(track)} className={styles.rowPlay}>
-                  <span className={styles.rowNumber}>{index + 1}</span><FiPlay size="1em" fill="currentColor" className={styles.rowPlayIcon} aria-hidden="true" />
+                  {/* Popularity order is not a track number: show the play icon instead. */}
+                  {!byPopularity && <span className={styles.rowNumber}>{index + 1}</span>}<FiPlay size="1em" fill="currentColor" className={byPopularity ? undefined : styles.rowPlayIcon} aria-hidden="true" />
                 </button>
                 <div className={styles.songIdentity}>
                   <MediaImage src={track.thumbnail || album.thumbnail} size="mq" alt="" width={44} height={44} className={styles.trackArt} />

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   LEGACY_SITE_ORIGINS,
+  movesToProductionHost,
   PRODUCTION_SITE_URL,
 } from "./utils/appOrigin.mjs";
 import { isEmbedPath } from "./utils/embedPaths.mjs";
@@ -22,7 +23,7 @@ export function middleware(request) {
       ?.trim()
       ?.toLowerCase();
     const requestHost = forwardedHost || request.nextUrl.host.toLowerCase();
-    if (LEGACY_HOSTS.has(requestHost)) {
+    if (LEGACY_HOSTS.has(requestHost) || movesToProductionHost(requestHost, request.headers.get("user-agent") || "")) {
       const destination = request.nextUrl.clone();
       const canonical = new URL(PRODUCTION_SITE_URL);
       destination.protocol = canonical.protocol;

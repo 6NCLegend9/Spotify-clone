@@ -13,8 +13,13 @@ import {
   persistentRoomExpiry,
   summarizePersistentRoom,
 } from "@/utils/jamRooms.mjs";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { withCatalogDetails } from "@/utils/catalogPlayback.mjs";
 
 export const runtime = "nodejs";
+
+// Saved Jam queues keep IDs only in catalog mode; titles and pictures come from the catalog.
+const withDetails = (tracks) => withCatalogDetails(tracks, { missingOnly: !catalogEnabled() });
 
 function mintCode() {
   return Array.from({ length: JAM_CODE_LENGTH }, () => JAM_CODE_ALPHABET[randomInt(JAM_CODE_ALPHABET.length)]).join("");
@@ -33,6 +38,11 @@ function grant(room, userId, extra = {}) {
   };
 }
 
+function duplicateKeyOn(error, ...keys) {
+  return error.code === 11000 && Object.keys(error.keyPattern || {}).length === keys.length
+    && keys.every((key) => error.keyPattern[key] === 1);
+}
+
 async function createOneShot(userId) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -45,29 +55,32 @@ async function createOneShot(userId) {
         hostSeenAt: new Date(),
       });
     } catch (error) {
-      if (error.code !== 11000 || attempt === 2) throw error;
+      if (!duplicateKeyOn(error, "code") || attempt === 2) throw error;
     }
   }
   return null;
 }
 
+async function reopenNamedRoom(room, userId) {
+  const live = !room.closed && room.expiresAt > new Date();
+  room.closed = false;
+  room.members = [...new Set([userId, ...(room.members || [])])].slice(0, 50);
+  room.startedAt = Date.now();
+  room.expiresAt = persistentRoomExpiry();
+  room.hostSeenAt = new Date();
+  await room.save();
+  return {
+    room,
+    restored: !live && Boolean(room.savedTrack?.id || room.savedQueue?.length),
+  };
+}
+
 async function openNamedRoom(userId, name) {
   const roomName = normalizeJamRoomName(name);
   const nameKey = jamRoomNameKey(roomName);
-  const existing = await JamRoom.findOne({ hostId: userId, nameKey, persistent: true });
-  if (existing) {
-    const live = !existing.closed && existing.expiresAt > new Date();
-    existing.closed = false;
-    existing.members = [...new Set([userId, ...(existing.members || [])])].slice(0, 50);
-    existing.startedAt = Date.now();
-    existing.expiresAt = persistentRoomExpiry();
-    existing.hostSeenAt = new Date();
-    await existing.save();
-    return {
-      room: existing,
-      restored: !live && Boolean(existing.savedTrack?.id || existing.savedQueue?.length),
-    };
-  }
+  const query = { hostId: userId, nameKey, persistent: true };
+  const existing = await JamRoom.findOne(query);
+  if (existing) return reopenNamedRoom(existing, userId);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const room = await JamRoom.create({
@@ -85,7 +98,12 @@ async function openNamedRoom(userId, name) {
       });
       return { room, restored: false };
     } catch (error) {
-      if (error.code !== 11000 || attempt === 2) throw error;
+      if (duplicateKeyOn(error, "hostId", "nameKey")) {
+        const winner = await JamRoom.findOne(query);
+        if (winner) return reopenNamedRoom(winner, userId);
+        throw error;
+      }
+      if (!duplicateKeyOn(error, "code") || attempt === 2) throw error;
     }
   }
   return { room: null, restored: false };
@@ -100,8 +118,9 @@ export async function GET(request) {
       hostId: String(user._id),
       persistent: true,
     }).sort({ name: 1 }).limit(12).lean();
+    const current = new Map((await withDetails(rooms.map((room) => room.savedTrack))).map((track) => [track.id, track]));
     return apiSuccess(
-      { rooms: rooms.map(summarizePersistentRoom).filter(Boolean) },
+      { rooms: rooms.map((room) => summarizePersistentRoom({ ...room, savedTrack: current.get(room.savedTrack?.id) || room.savedTrack })).filter(Boolean) },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
@@ -126,8 +145,8 @@ export async function POST(request) {
         return apiSuccess({
           ...grant(opened.room, userId, {
             restored: opened.restored,
-            queue: opened.restored ? opened.room.savedQueue || [] : undefined,
-            track: opened.restored ? opened.room.savedTrack || null : undefined,
+            queue: opened.restored ? await withDetails(opened.room.savedQueue || []) : undefined,
+            track: opened.restored ? (await withDetails([opened.room.savedTrack]))[0] || null : undefined,
           }),
         }, { headers: { "Cache-Control": "private, no-store" } });
       }
@@ -150,8 +169,9 @@ export async function POST(request) {
           ],
         },
         { $or: [{ members: userId }, { "members.49": { $exists: false } }] },
+        { removedMembers: { $ne: userId } },
       ],
-    }, { $addToSet: { members: userId } }, { new: true });
+    }, { $addToSet: { members: userId } }, { returnDocument: "after" });
     if (!room) return apiError("NOT_FOUND", { message: "This Jam is no longer available or is full." });
     return apiSuccess(grant(room, userId), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

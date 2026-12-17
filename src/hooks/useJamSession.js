@@ -232,6 +232,7 @@ export default function useJamSession() {
     const supabase = supabaseRef.current;
     const channel = channelRef.current;
     channelRef.current = null;
+    channel?.close?.();
     if (channel && supabase) void supabase.removeChannel(channel.__raw || channel);
   }, []);
 
@@ -438,7 +439,7 @@ export default function useJamSession() {
         if (attempt === connectAttemptRef.current) { resetLocal(); setStatus("error"); }
         return;
       }
-      if (attempt !== connectAttemptRef.current) { void supabase.removeChannel(rawChannel); return; }
+      if (attempt !== connectAttemptRef.current) { channel.close(); void supabase.removeChannel(rawChannel); return; }
       channelRef.current = channel;
       const isCurrent = () => (
         attempt === connectAttemptRef.current
@@ -448,10 +449,12 @@ export default function useJamSession() {
       let hostAcknowledged = false;
 
       const waitForHost = async () => {
+        if (!isCurrent()) return false;
         if (hostAcknowledged || hasHostPresence(channel)) return true;
         const deadline = Date.now() + HOST_RECONNECT_GRACE_MS;
         while (isCurrent() && Date.now() < deadline) {
           await new Promise((resolve) => window.setTimeout(resolve, 250));
+          if (!isCurrent()) return false;
           if (hostAcknowledged || hasHostPresence(channel)) return true;
         }
         return false;
@@ -531,6 +534,20 @@ export default function useJamSession() {
           membersRef.current.delete(payload.participantId);
           publishMembers();
           if (asRole === "host" && auxRef.current?.holderId === payload.participantId) {
+            publishAux(null);
+            toast("Aux is back with the host.");
+          }
+        })
+        .on("broadcast", { event: "member-removed" }, ({ payload }) => {
+          if (!isCurrent() || !payload?.targetId) return;
+          if (payload.targetId === participantKeyRef.current && asRole === "guest") {
+            resetLocal();
+            toast.error("The host removed you from this Jam.");
+            return;
+          }
+          membersRef.current.delete(payload.targetId);
+          publishMembers();
+          if (asRole === "host" && auxRef.current?.holderId === payload.targetId) {
             publishAux(null);
             toast("Aux is back with the host.");
           }
@@ -621,6 +638,12 @@ export default function useJamSession() {
         })
         .subscribe(async (state) => {
           if (!isCurrent()) return;
+          if (state === "ACCESS_DENIED") {
+            resetLocal();
+            setStatus("error");
+            toast.error("Your access to this Jam has ended. Join again to continue.");
+            return;
+          }
           if (state === "SUBSCRIBED") {
             const trackResult = await channel.track({
               name: displayName,
@@ -656,6 +679,9 @@ export default function useJamSession() {
                 return;
               }
             }
+            // Leave, revocation or another join may retire this subscription
+            // while its send/host acknowledgement is still pending.
+            if (!isCurrent()) return;
             rememberMember({
               participantId: participantKeyRef.current,
               role: asRole,
@@ -763,6 +789,22 @@ export default function useJamSession() {
     toast(`Aux passed to ${grant.holderName} for ${grant.remaining} songs.`);
     return true;
   }, [publishAux]);
+
+  const removeMember = useCallback(async (participantId) => {
+    const channel = channelRef.current;
+    if (roleRef.current !== "host" || !channel || !participantId || participantId === participantKeyRef.current) return false;
+    const member = membersRef.current.get(participantId);
+    const result = await channel.send({ type: "broadcast", event: "member-removed", payload: { targetId: participantId } });
+    if (result !== "ok") {
+      toast.error("Couldn’t remove that listener. Try again.");
+      return false;
+    }
+    membersRef.current.delete(participantId);
+    publishMembers();
+    if (auxRef.current?.holderId === participantId) publishAux(null);
+    toast(`${member?.name || "Listener"} was removed and can’t rejoin with this code.`);
+    return true;
+  }, [publishAux, publishMembers]);
 
   const reclaimAux = useCallback(() => {
     if (roleRef.current !== "host" || !auxRef.current) return false;
@@ -962,6 +1004,7 @@ export default function useJamSession() {
     postScore,
     hasAux: canControlAux(aux, participantKeyRef.current),
     passAux,
+    removeMember,
     reclaimAux,
     requestAuxSkip,
   };

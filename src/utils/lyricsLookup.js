@@ -1,17 +1,10 @@
+import { decodeHtmlEntities } from "./text";
+
 const JUNK =
   /\b(official(?:\s+music)?(?:\s+video|\s+audio)?|lyrics?(?:\s+video)?|visualizer|audio only|music video|lyric video|remaster(?:ed)?|topic|explicit|clean version|color coded|slowed|reverb|sped up|nightcore|vevo|hd|hq|4k|8k|mv)\b/gi;
 
-export function decodeEntities(value = "") {
-  return String(value)
-    .replace(/&amp;/g, "&")
-    .replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">");
-}
-
 export function cleanLyricText(value = "") {
-  return decodeEntities(value)
+  return decodeHtmlEntities(value)
     .replace(/[\(\[\{][^\)\]\}]{0,80}[\)\]\}]/g, " ")
     .replace(JUNK, " ")
     .replace(/[|•·]+/g, " ")
@@ -21,7 +14,7 @@ export function cleanLyricText(value = "") {
 
 export function parseArtistAndTitle(title = "", channel = "") {
   const artistFromChannel = cleanLyricText(String(channel).replace(/\s*-\s*topic$/i, ""));
-  const raw = decodeEntities(title);
+  const raw = decodeHtmlEntities(title);
   const parts = raw.split(/\s+[-–—]\s+/).map((part) => part.trim()).filter(Boolean);
   if (parts.length >= 2) {
     const artist = cleanLyricText(parts[0]) || artistFromChannel;

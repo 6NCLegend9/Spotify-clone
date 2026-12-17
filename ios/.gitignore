@@ -1,0 +1,11 @@
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+*.xcresult
+*.ipa
+*.mobileprovision
+*.p12
+HeyKasa/Resources/Catalog/*.sqlite*
+*.p8

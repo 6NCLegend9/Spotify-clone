@@ -50,7 +50,14 @@ final class QaCurrentWeb {
     static boolean enabled() {
         return "1".equals(InstrumentationRegistry.getArguments().getString("qaCurrentWeb"));
     }
-    static String mode() { return enabled() ? "runner_current_production_build_with_live_public_apis" : "deployed_production"; }
+    static boolean localGuestSession() {
+        return enabled() && "1".equals(InstrumentationRegistry.getArguments().getString("qaSkipLive"));
+    }
+    static String mode() {
+        if (!enabled()) return "deployed_production";
+        return localGuestSession() ? "runner_current_production_build_with_local_guest_session"
+            : "runner_current_production_build_with_live_public_apis";
+    }
     static String sourceCommit() {
         String value = InstrumentationRegistry.getArguments().getString("qaCommit", "");
         if (enabled() && !value.matches("[0-9a-f]{40}")) throw new IllegalStateException("Current-build QA requires an exact source commit");
@@ -77,8 +84,9 @@ final class QaCurrentWeb {
         String path;
         try { path = new java.net.URI(url).getPath(); }
         catch (java.net.URISyntaxException failure) { return false; }
-        // Authorization, source delivery and every other API remain on the real
-        // public service. The guest tests clear cookies before using this mode.
+        // PR checks use the runner's real, cookie-free NextAuth guest endpoint.
+        // No writes, media requests or live qualification calls are rerouted.
+        if ("/api/auth/session".equals(path) && localGuestSession()) return true;
         return path != null && !path.equals("/api") && !path.startsWith("/api/")
             && !path.equals("/v1") && !path.startsWith("/v1/");
     }

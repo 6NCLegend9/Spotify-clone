@@ -31,10 +31,12 @@ export default function useHorizontalRail(ref) {
     const onWheel = (event) => {
       if (maxScroll() < 2) return;
       if (!pageIsIdle()) return;
+      // A plain vertical wheel scrolls the page, even with the pointer over a rail.
+      // Sideways swipes and Shift+wheel move the rail.
+      const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      if (!sideways && !event.shiftKey) return;
 
-      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY)
-        ? event.deltaX
-        : event.deltaY;
+      const delta = sideways ? event.deltaX : event.deltaY;
       if (!delta) return;
       const next = Math.min(maxScroll(), Math.max(0, node.scrollLeft + delta));
       if (next === node.scrollLeft) return;

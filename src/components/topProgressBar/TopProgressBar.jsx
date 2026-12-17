@@ -11,7 +11,7 @@ const TopProgressBar = () => {
 
   return (
     <LoadingBar
-    color='#096192'
+    color='#0E7385'
     height={1.4}
     progress={progress}
     onLoaderFinished={() => dispatch(setProgress(0))}

@@ -7,12 +7,17 @@ import UserData from "@/models/UserData";
 import { mutateDocument } from "@/utils/documentMutation.mjs";
 import { isArtistFollowed, updateArtistMembership } from "@/utils/followedArtistsList.mjs";
 import { allowlistedMediaUrl } from "@/utils/mediaUrl.mjs";
+import { ARTIST_ID_PATTERN } from "@/utils/artistNavigation.mjs";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { catalogArtistIds, catalogFollowedArtists, catalogFollows } from "@/utils/catalogArtists.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
 
 const MAX_FOLLOWED_ARTISTS = 100;
 const NO_STORE = { "Cache-Control": "private, no-store" };
+// Catalog mode keeps artist IDs and names only; pictures are read from the catalog.
+const followedArtistsResponse = async (meta) => (catalogEnabled() ? catalogFollowedArtists(meta) : meta || []);
 
 export async function GET(request) {
   try {
@@ -21,7 +26,7 @@ export async function GET(request) {
       success: true,
       message: "Followed artists found",
       data: userData.followedArtists || [],
-      artists: userData.followedArtistsMeta || [],
+      artists: await followedArtistsResponse(userData.followedArtistsMeta),
     }, { headers: NO_STORE });
   } catch (e) {
     return handleApiError(e, "get followed artists");
@@ -31,7 +36,7 @@ export async function GET(request) {
 function readArtist(body) {
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const channelId = typeof body.channelId === "string" ? body.channelId.trim() : "";
-  if (!name || name.length > 100 || (channelId && !/^UC[A-Za-z0-9_-]{20,24}$/.test(channelId))
+  if (!name || name.length > 100 || (channelId && !ARTIST_ID_PATTERN.test(channelId))
       || (body.channelId != null && typeof body.channelId !== "string")
       || (body.followed !== undefined && typeof body.followed !== "boolean")) return null;
   return { name, channelId, thumbnail: allowlistedMediaUrl(body.thumbnail) };
@@ -47,8 +52,14 @@ async function updateFollow(request, backfill) {
     const body = await readRequestJson(request);
     const artist = readArtist(body);
     if (!artist) return apiError("VALIDATION_ERROR", { message: "A valid artist and follow state are required." });
+    // Catalog mode: old UC ids are rewritten to MBIDs and no pictures are stored.
+    const mbidOf = catalogEnabled()
+      ? await catalogArtistIds([artist.channelId, ...(userData.followedArtistsMeta || []).map(item => item.channelId)])
+      : null;
+    if (mbidOf) Object.assign(artist, { channelId: mbidOf.get(artist.channelId) || artist.channelId, thumbnail: "" });
     let enabled;
-    const updated = await mutateDocument(UserData, userData._id, current => {
+    const updated = await mutateDocument(UserData, userData._id, stored => {
+      const current = mbidOf ? { ...stored, followedArtistsMeta: catalogFollows(stored.followedArtistsMeta, mbidOf) } : stored;
       const present = isArtistFollowed(current, artist);
       if (backfill && !present) return null;
       enabled = backfill ? true : body.followed ?? !present;
@@ -59,7 +70,7 @@ async function updateFollow(request, backfill) {
       success: true,
       message: backfill ? "Updated" : enabled ? "Followed" : "Unfollowed",
       data: updated.followedArtists || [],
-      artists: updated.followedArtistsMeta || [],
+      artists: await followedArtistsResponse(updated.followedArtistsMeta),
     }, { headers: NO_STORE });
   } catch (error) {
     return handleApiError(error, backfill ? "backfill followed artist" : "update followed artist");

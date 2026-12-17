@@ -3,7 +3,7 @@ import { desktopAppDownloadUrl } from "./desktopInstaller.mjs";
 import {
   desktopGithubReleaseDownloadUrl,
   desktopReleaseBundle,
-  fetchDesktopGithubRelease,
+  fetchDesktopGithubReleases,
   normalizeDesktopReleaseChannel,
 } from "./desktopRelease.mjs";
 
@@ -92,6 +92,14 @@ export function verifyDesktopReleaseEnvelope(envelope, secretValue) {
   return envelope.payload;
 }
 
+// Without a token GitHub allows 60 API requests an hour per server IP; the optional
+// GITHUB_TOKEN raises that. Only api.github.com gets it, never the download hosts.
+export function githubFetch(url, options = {}) {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token || new URL(url).origin !== "https://api.github.com") return globalThis.fetch(url, options);
+  return globalThis.fetch(url, { ...options, headers: { ...options.headers, authorization: `Bearer ${token}` } });
+}
+
 export async function fetchVerifiedDesktopGithubRelease(channelValue, {
   fetchImpl = globalThis.fetch,
   manifestSecret = process.env.HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET,
@@ -99,12 +107,19 @@ export async function fetchVerifiedDesktopGithubRelease(channelValue, {
   const channel = normalizeDesktopReleaseChannel(channelValue);
   if (!channel) return null;
 
-  const release = await fetchDesktopGithubRelease(channel, fetchImpl);
-  const bundle = desktopReleaseBundle(release, channel);
-  if (!bundle) {
-    if (!release) return null;
-    throw new Error("The selected GitHub desktop release is missing required updater assets.");
+  // The highest version whose updater assets are all uploaded. A newer release that is still
+  // uploading (or whose upload failed) is skipped, so it never blocks downloads and updates.
+  // Everything after this point fails closed: a complete release that does not verify is an error.
+  let release = null;
+  let bundle = null;
+  for (const candidate of await fetchDesktopGithubReleases(channel, fetchImpl)) {
+    bundle = desktopReleaseBundle(candidate, channel);
+    if (bundle) {
+      release = candidate;
+      break;
+    }
   }
+  if (!bundle) return null;
 
   const manifestUrl = desktopGithubReleaseDownloadUrl(bundle.tag, bundle.manifestFile);
   const response = await fetchImpl(manifestUrl, {

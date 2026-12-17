@@ -1,6 +1,6 @@
 # HayKasa — QA Audit & Refactor Log
 
-Audited: 2026-09-05. Live: haykasa.vercel.app. Stack: Next.js 15 (App Router), JS, Redux, Tailwind.
+Audited: 2026-09-05. Live: heykasa.vercel.app. Stack: Next.js 15 (App Router), JS, Redux, Tailwind.
 Playback is YouTube IFrame based (see notes). Viewports checked: 1440, 768, 375.
 
 > SAFETY: The **"Permanently Delete My Data"** handler is never triggered during testing —
@@ -29,7 +29,7 @@ Legend: `[ ]` open · `[x]` done · `[~]` staged (large/risky, needs sign-off)
 ## Functional & Interactive Control Fixes
 - [x] Validated (no-trigger) the "Permanently Delete My Data" flow: `DeleteAccountForm` requires opening a confirm panel and typing `DELETE` exactly before `/api/deleteAccount` is called — destructive handler never fired during testing.
 - [x] MediaSession (play/pause/next/prev/seek) wired for both players.
-- [x] Fade-out/fade-in transitions and Shuffle + Discovery are functional. True overlapping crossfade remains disabled in the active YouTube runtime.
+- [x] Fade-out/fade-in transitions and Shuffle + Discovery are functional. Optional overlapping crossfade (Settings → Crossfade songs, 1–6 s) runs on desktop browsers and the Windows app; phones, data saver and native Android keep the fade.
 - [x] Documented: Web Audio EQ/GainNode only affects the direct-`<audio>` path, never YouTube iframe audio (platform limitation, not a bug).
 
 ---

@@ -1,17 +1,17 @@
 export const PRODUCT_NOTIFICATIONS = [
   {
     id: "product:windows-installer-v1",
-    title: "HayKasa for Windows",
+    title: "HeyKasa for Windows",
     body: "Install the desktop app from Settings for Discord presence and a one-click Windows setup.",
     href: "/settings",
     createdAt: "2026-09-19T00:00:00.000Z",
   },
   {
-    id: "product:privacy-v1",
-    title: "Privacy Policy update",
-    body: "We updated how HayKasa describes the data we keep for your account and playback.",
+    id: "product:privacy-v2",
+    title: "Privacy Policy and Terms update",
+    body: "We updated them for saved Jams, the offline library, Your files and where song information comes from.",
     href: "/privacy",
-    createdAt: "2026-09-01T00:00:00.000Z",
+    createdAt: "2026-12-15T00:00:00.000Z",
   },
 ];
 
@@ -23,6 +23,11 @@ export const NOTIFICATION_ID = /^[A-Za-z0-9:._-]{1,80}$/;
 
 export function releaseNotificationId(videoId) {
   return `release:${videoId}`;
+}
+
+// The date is part of the id so a renewed invite shows as unread again.
+export function inviteNotificationId(invite) {
+  return `invite:${invite.playlistId}:${Date.parse(invite.invitedAt)}`;
 }
 
 export function sanitizeNotificationIds(values) {
@@ -70,6 +75,7 @@ export function followedAtByChannel(userData) {
 export function buildNotificationItems({
   authenticated = false,
   releases = [],
+  invites = [],
   followedCount = 0,
   seenIds = [],
   followedAtByChannel: followTimes = new Map(),
@@ -83,7 +89,7 @@ export function buildNotificationItems({
       id: FOLLOW_HINT_ID,
       type: "follow",
       title: "Follow artists you like",
-      body: "HayKasa will tell you here when they drop a new song.",
+      body: "HeyKasa will tell you here when they drop a new song.",
       href: "/search",
       createdAt: new Date(now).toISOString(),
       unread: !seen.has(FOLLOW_HINT_ID),
@@ -93,6 +99,23 @@ export function buildNotificationItems({
   }
 
   if (authenticated) {
+    for (const invite of invites) {
+      const id = inviteNotificationId(invite);
+      if (!NOTIFICATION_ID.test(id)) continue;
+      items.push({
+        id,
+        type: "invite",
+        title: "Playlist invite",
+        body: `${invite.ownerName} invited you to collaborate on “${invite.playlistName}”.`,
+        href: "",
+        createdAt: invite.invitedAt,
+        unread: !seen.has(id),
+        image: "",
+        playable: null,
+        invite: { playlistId: invite.playlistId, playlistName: invite.playlistName },
+      });
+    }
+
     for (const release of releases) {
       const published = Date.parse(release?.publishedAt || "");
       if (!Number.isFinite(published) || !release?.id) continue;

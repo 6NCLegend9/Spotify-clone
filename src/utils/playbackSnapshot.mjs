@@ -1,5 +1,6 @@
 import { canWriteAccountCache } from "./accountStorage.mjs";
 import { normalizeArtistCredits } from "./artistNavigation.mjs";
+import { parsePlaylistMix } from "./transitions.mjs";
 
 const PREFIX = "heykasa:playback:v1:";
 const CURRENT_VERSION = 3;
@@ -18,7 +19,8 @@ function normalizeContext(value) {
   const id = optionalText(value.id, 160);
   const name = optionalText(value.name, 160);
   if (!type && !id && !name) return null;
-  return { type: type || "unknown", ...(id ? { id } : {}), ...(name ? { name } : {}) };
+  const mix = parsePlaylistMix(value.mix);
+  return { type: type || "unknown", ...(id ? { id } : {}), ...(name ? { name } : {}), ...(mix ? { mix } : {}) };
 }
 
 function normalizeTrack(track, fallbackEntryId) {
@@ -39,6 +41,7 @@ function normalizeTrack(track, fallbackEntryId) {
   ]);
   const radioSeedArtist = optionalText(track.radioSeedArtist, 200);
   const queueEntryId = optionalText(track.queueEntryId, 220) || fallbackEntryId;
+  const playlistEntryId = optionalText(track.playlistEntryId, 160);
   if (seedQuery) normalized.seedQuery = seedQuery;
   if (genre) normalized.genre = genre;
   if (channelId) normalized.channelId = channelId;
@@ -46,6 +49,10 @@ function normalizeTrack(track, fallbackEntryId) {
   if (radioSeedArtist) normalized.radioSeedArtist = radioSeedArtist;
   if (track.source === "youtube") normalized.source = "youtube";
   if (queueEntryId) normalized.queueEntryId = queueEntryId;
+  if (playlistEntryId) normalized.playlistEntryId = playlistEntryId;
+  // Tempo and key drive Auto transitions, so a reload must not lose them.
+  if (Number(track.bpm) >= 40 && Number(track.bpm) <= 250) normalized.bpm = Number(track.bpm);
+  if (/^(1[0-2]|[1-9])[AB]$/.test(track.key || "")) normalized.key = track.key;
   if (track.queueSource === "user") normalized.queueSource = "user";
   else if (track.queueSource === "context") normalized.queueSource = "context";
   return normalized;
@@ -97,6 +104,13 @@ export function normalizePlaybackSnapshot(value) {
   const queueSequence = Number.isFinite(value?.queueSequence)
     ? Math.max(0, Math.floor(value.queueSequence))
     : youtubeQueue.length + history.length + userQueue.length;
+  const queueIdentities = youtubeQueue.map((track) => track.queueEntryId);
+  const existingIdentities = new Set(queueIdentities);
+  const unshuffledQueueEntryIds = [...new Set([
+    ...(Array.isArray(value?.unshuffledQueueEntryIds) ? value.unshuffledQueueEntryIds : [])
+      .filter((identity) => typeof identity === "string" && existingIdentities.has(identity)),
+    ...queueIdentities,
+  ])];
   return {
     youtubeVideo,
     youtubeQueue,
@@ -107,6 +121,8 @@ export function normalizePlaybackSnapshot(value) {
     userQueue,
     history,
     queueSequence,
+    shuffleEnabled: value?.shuffleEnabled === true,
+    unshuffledQueueEntryIds,
   };
 }
 

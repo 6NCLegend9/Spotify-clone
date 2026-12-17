@@ -25,8 +25,6 @@ const fileSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
-    discordOAuthStateHash: { type: String, select: false },
-    discordOAuthStateExpires: { type: Date, select: false },
     sessionVersion: {
       type: Number,
       default: 0,
@@ -67,6 +65,7 @@ const fileSchema = new mongoose.Schema(
 
 fileSchema.index({ resetPasswordToken: 1 }, { sparse: true });
 fileSchema.index({ verificationToken: 1 }, { sparse: true });
+fileSchema.index({ userData: 1 });
 
 export default mongoose.models.user ||
   mongoose.model("user", fileSchema, "user");

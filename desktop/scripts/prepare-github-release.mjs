@@ -65,7 +65,7 @@ function writeGithubOutput(values) {
 async function releaseFiles(version) {
   const names = await fsp.readdir(distDir);
   const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const installerPattern = new RegExp(`^HayKasa-Setup-${escapedVersion}-x64\\.exe$`, "i");
+  const installerPattern = new RegExp(`^H[ae]yKasa-Setup-${escapedVersion}-x64\\.exe$`, "i");
   const installer = names.find((name) => installerPattern.test(name));
   if (!installer) throw new Error(`Installer for ${version} was not found in desktop/dist.`);
 

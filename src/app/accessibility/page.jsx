@@ -110,7 +110,7 @@ export default function AccessibilityPage() {
         <header className="border-b border-white/10 pb-6">
           <p className="eyebrow">Accessibility</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Accessibility Statement</h1>
-          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: September 3, 2026</p>
+          <p className="mt-3 text-sm text-[#9aa8b5]">Last updated: December 12, 2026</p>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-[#c9d4de]">
             {SITE_NAME} aims to conform to the Web Content Accessibility Guidelines (WCAG) 2.1
             Level AA. This page explains the accessibility features currently available, where
@@ -125,7 +125,8 @@ export default function AccessibilityPage() {
             Our target is <strong>WCAG 2.1 Level AA</strong> (Level A plus Level AA). We do not
             require Level AAA for the whole site. Music playback uses YouTube embeds, so captions
             and audio description depend on what the uploader provided. We enable YouTube captions
-            when they exist, and you can turn that request on or off in Settings.
+            when they exist, and you can turn that request on or off in Settings. In the full-screen
+            player we show synced lyrics from LRCLIB when available.
           </p>
         </section>
 
@@ -170,7 +171,7 @@ export default function AccessibilityPage() {
         <section className="border-b border-white/10 py-8" aria-labelledby="readable-errors">
           <h2 id="readable-errors" className="text-2xl font-bold">Readable errors</h2>
           <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
-            Errors shown by HayKasa use plain language instead of exposing internal codes. Important
+            Errors shown by HeyKasa use plain language instead of exposing internal codes. Important
             errors are announced to assistive technology, and a Try again action is included when
             the failed operation can be safely repeated.
           </p>
@@ -181,7 +182,7 @@ export default function AccessibilityPage() {
           <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
             The controls above can increase text size, increase color contrast, and reduce
             non-essential motion across the app. Your choices take effect immediately and are
-            saved locally when browser storage is available. HayKasa also respects your operating system&apos;s
+            saved locally when browser storage is available. HeyKasa also respects your operating system&apos;s
             <strong> prefers-reduced-motion</strong> setting even when the in-app toggle is off,
             including for decorative animated backgrounds.
           </p>
@@ -203,7 +204,7 @@ export default function AccessibilityPage() {
           <p className="mt-4 text-sm leading-7 text-[#c9d4de]">
             If you encounter a barrier using {SITE_NAME}, tell us what you were trying to do, the
             page or feature involved, and the browser or assistive technology you use. Contact us at{" "}
-            <a href={`mailto:${ORG_CONTACT_EMAIL}`} className="text-[#096192] underline underline-offset-4">
+            <a href={`mailto:${ORG_CONTACT_EMAIL}`} className="text-[#3CC8D8] underline underline-offset-4">
               {ORG_CONTACT_EMAIL}
             </a>.
           </p>

@@ -1,5 +1,4 @@
 export function discoveryPlaylistHref(playlist) {
-  if (!playlist.playlistId) return `/mix/${encodeURIComponent(playlist.id)}`;
   const params = new URLSearchParams({ title: playlist.title || "Playlist" });
   if (playlist.thumbnail) params.set("thumbnail", playlist.thumbnail);
   if (playlist.channel) params.set("creator", playlist.channel);
@@ -22,7 +21,7 @@ export function mergePlaylistTracks(previous, incoming) {
 
 export function collectionPlayback(collection, tracks, trackId) {
   const queue = mergePlaylistTracks([], tracks).map((track) => ({
-    ...track, seedQuery: collection.query || collection.title, genre: collection.title,
+    ...track, seedQuery: collection.title, genre: collection.title,
   }));
   if (!queue.length) return null;
   return {

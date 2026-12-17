@@ -1,7 +1,4 @@
-import {
-  PRODUCTION_SITE_URL,
-  normalizeAppOrigin,
-} from "./appOrigin.mjs";
+import { PRODUCTION_SITE_URL } from "./appOrigin.mjs";
 
 // Single source of truth for SEO + metadata.
 export { PRODUCTION_SITE_URL };
@@ -10,23 +7,19 @@ export { PRODUCTION_SITE_URL };
 // The Gmail SMTP mail system is unaffected by this flag.
 export const GOOGLE_SIGN_IN_ENABLED = false;
 
-export function normalizeAppUrl(value, { allowHttp = false } = {}) {
-  return normalizeAppOrigin(value, { allowLocalHttp: allowHttp });
-}
-
 export const SITE_URL = PRODUCTION_SITE_URL;
-export const SITE_NAME = "HayKasa";
-export const SITE_BRAND = "HayKasa Music";
+export const SITE_NAME = "HeyKasa";
+export const SITE_BRAND = "HeyKasa Music";
 export const SITE_TAGLINE = "Free Music Streaming";
 
 export const DEFAULT_TITLE = `${SITE_NAME} - ${SITE_TAGLINE}`;
 export const DEFAULT_DESCRIPTION =
-  "HayKasa is a free music streaming platform. Listen songs in high quality. Stream music, build playlists, follow artists, and discover new releases - all without paywalls.";
+  "HeyKasa is a free music streaming platform. Listen songs in high quality. Stream music, build playlists, follow artists, and discover new releases - all without paywalls.";
 
 export const DEFAULT_KEYWORDS = [
-  "HayKasa",
-  "HayKasa music",
-  "HayKasa app",
+  "HeyKasa",
+  "HeyKasa music",
+  "HeyKasa app",
   "music streaming",
   "free music streaming",
   "free music download",

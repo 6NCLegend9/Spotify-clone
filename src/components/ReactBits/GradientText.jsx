@@ -1,7 +1,7 @@
 export default function GradientText({
   children,
   className = "",
-  colors = ["#096192", "#ffffff", "#1399c6", "#096192"],
+  colors = ["#0E7385", "#ffffff", "#2FB9CB", "#0E7385"],
   animationSpeed = 8,
   showBorder = false,
 }) {

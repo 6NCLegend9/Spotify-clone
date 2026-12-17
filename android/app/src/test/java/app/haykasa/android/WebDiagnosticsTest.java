@@ -5,7 +5,7 @@ import static org.junit.Assert.*;
 
 public class WebDiagnosticsTest {
     @Test public void urlsProduceOnlyFixedSourceLabels() {
-        assertEquals("app", WebDiagnostics.sourceCategory("https://haykasa.vercel.app/api/example?token=sensitive-user-value"));
+        assertEquals("app", WebDiagnostics.sourceCategory("https://heykasa.vercel.app/api/example?token=sensitive-user-value"));
         assertEquals("youtube", WebDiagnostics.sourceCategory("https://www.youtube.com/embed/private-id?session=sensitive-user-value"));
         assertEquals("media_delivery", WebDiagnostics.sourceCategory("https://r1.googlevideo.com/videoplayback?signature=sensitive-user-value"));
         assertEquals("other", WebDiagnostics.sourceCategory("https://user:sensitive-user-value@private.example/"));

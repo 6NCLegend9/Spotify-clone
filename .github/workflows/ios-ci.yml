@@ -1,0 +1,42 @@
+name: HeyKasa iOS
+
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-ci.yml"
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    # Cold simulator migrations and diagnostics can consume most of a 20-minute job.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check core logic, build and launch on iPhone Simulator
+        run: bash ios/check.sh
+      - name: Save offline launch screenshot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: heykasa-ios-home
+          path: ios/build/Home.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save simulator failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: heykasa-ios-test-results
+          path: ios/build/TapDerivedData/Logs/Test/*.xcresult
+          retention-days: 3

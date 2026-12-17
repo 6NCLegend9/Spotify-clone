@@ -24,7 +24,7 @@
   height: 28rem;
   left: -8%;
   top: -40%;
-  background: radial-gradient(circle, rgba(9,97,146, 0.32), transparent 68%);
+  background: radial-gradient(circle, rgba(14,115,133, 0.32), transparent 68%);
   animation: fx-drift 14s ease-in-out infinite alternate;
 }
 
@@ -55,7 +55,7 @@
   inset: -5px;
   z-index: -1;
   border-radius: 999px;
-  background: conic-gradient(from 0deg, #096192, transparent 32%, #1171ba, transparent 68%, #096192);
+  background: conic-gradient(from 0deg, #0E7385, transparent 32%, #178EA2, transparent 68%, #0E7385);
   animation: fx-spin 7s linear infinite;
 }
 
@@ -140,15 +140,6 @@
   transform: translateZ(0);
 }
 
-.home-mix-pattern {
-  inset: -35%;
-  animation: fx-drift 22s linear infinite;
-}
-
-.home-mix-stamp {
-  animation: fx-stamp-float 5.5s ease-in-out infinite;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .home-mix,
   .home-square,
@@ -163,17 +154,16 @@
   .home-mix.is-tilting,
   .home-square.is-tilting {
     transform: perspective(980px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-12px) scale(1.05);
-    box-shadow: 0 28px 50px rgba(6,13,27, 0.5), 0 0 36px rgba(9,97,146, 0.24);
+    box-shadow: 0 28px 50px rgba(7,19,40, 0.5), 0 0 36px rgba(14,115,133, 0.24);
   }
 
   .home-quick-card.is-tilting,
   .library-tile.is-tilting,
   .card.is-tilting {
     transform: perspective(980px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-4px) scale(1.02);
-    box-shadow: 0 18px 32px rgba(6,13,27, 0.4);
+    box-shadow: 0 18px 32px rgba(7,19,40, 0.4);
   }
 
-  .home-mix.is-tilting::before,
   .library-tile.is-tilting::after,
   .card.is-tilting::after {
     background: radial-gradient(
@@ -256,7 +246,7 @@
   right: 0;
   top: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent, rgba(9,97,146, 0.55), transparent);
+  background: linear-gradient(90deg, transparent, rgba(14,115,133, 0.55), transparent);
   transform: translate3d(-100%, 0, 0);
   animation: fx-scan 3.2s linear infinite;
 }
@@ -267,7 +257,7 @@
 
 .fx-vinyl.is-spinning {
   animation: fx-spin 16s linear infinite;
-  filter: drop-shadow(0 0 16px rgba(9,97,146, 0.45));
+  filter: drop-shadow(0 0 16px rgba(14,115,133, 0.45));
 }
 
 .fx-eq {
@@ -286,7 +276,7 @@
   width: 3px;
   height: 40%;
   border-radius: 99px;
-  background: #096192;
+  background: #0E7385;
   animation: fx-eq 0.9s ease-in-out infinite;
   transform-origin: bottom;
 }
@@ -308,7 +298,7 @@
 
 .search-field:focus-within {
   transform: scale(1.015);
-  box-shadow: 0 0 0 1px rgba(9,97,146, 0.45), 0 0 28px rgba(9,97,146, 0.18);
+  box-shadow: 0 0 0 1px rgba(14,115,133, 0.45), 0 0 28px rgba(14,115,133, 0.18);
 }
 
 .app-navbar .search-field:focus-within {
@@ -350,10 +340,6 @@
   color: transparent;
 }
 
-.nav-home-btn.is-active {
-  animation: fx-jelly var(--motion-sheet) var(--motion-spring);
-}
-
 .nav-link {
   animation: fx-slide-left var(--motion-sheet) var(--motion-spring) both;
 }
@@ -393,10 +379,6 @@
   background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.28) 50%, transparent 58%);
   transform: translate3d(-30%, 0, 0);
   animation: fx-sheen 4.2s ease-in-out infinite;
-}
-
-.home-mix-bar {
-  animation: fx-bar-pulse 1.4s ease-in-out infinite;
 }
 
 .create-action-icon {
@@ -459,10 +441,6 @@
     animation: fx-wiggle var(--motion-sheet) var(--motion-spring);
   }
 
-  .nav-home-btn:hover {
-    transform: scale(1.08) rotate(-6deg);
-  }
-
   .song-row:hover {
     transform: translateX(6px);
   }
@@ -512,11 +490,6 @@
 @keyframes fx-drift {
   from { transform: translate3d(-8%, 4%, 0) scale(1); }
   to { transform: translate3d(10%, -6%, 0) scale(1.12); }
-}
-
-@keyframes fx-stamp-float {
-  0%, 100% { transform: rotate(-10deg) translate3d(0, 0, 0); }
-  50% { transform: rotate(-6deg) translate3d(0, -8px, 0); }
 }
 
 @keyframes fx-spin {
@@ -606,19 +579,14 @@
   }
 }
 
-@keyframes fx-bar-pulse {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(1.55); }
-}
-
 @keyframes fx-jam-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.06); }
 }
 
 @keyframes fx-focus-ring {
-  0% { box-shadow: 0 0 0 0 rgba(9,97,146, 0.45); }
-  100% { box-shadow: 0 0 0 6px rgba(9,97,146, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(14,115,133, 0.45); }
+  100% { box-shadow: 0 0 0 6px rgba(14,115,133, 0); }
 }
 
 html[data-a11y-contrast="high"] .home-display,
@@ -636,7 +604,7 @@ html[data-a11y-contrast="high"] .eyebrow {
   }
 }
 
-.home-quick-card.is-playing { box-shadow: inset 0 0 0 1px rgba(9,97,146,.45); }
+.home-quick-card.is-playing { box-shadow: inset 0 0 0 1px rgba(14,115,133,.45); }
 
 .search-field-icon { animation: none; }
 
@@ -648,7 +616,7 @@ html[data-a11y-contrast="high"] .eyebrow {
 
 @media (hover: none) {
   .home-wash::before, .home-wash::after, .home-avatar::after,
-  .home-mix-pattern, .home-mix-stamp, .home-mix::after,
+  .home-mix::after,
   .player-dock::after, [data-testid="jam-button"] { animation: none; }
 }
 

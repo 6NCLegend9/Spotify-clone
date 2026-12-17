@@ -47,7 +47,7 @@ export function eqHeadroomGain(bands = []) {
   return 10 ** (-maxBoostDb / 20);
 }
 export function youtubePlaybackVolume(bands, mode) {
-  // YouTube's cross-origin IFrame audio cannot be processed by HayKasa's
+  // YouTube's cross-origin IFrame audio cannot be processed by HeyKasa's
   // Web Audio EQ graph. Preserve the legacy signature, but never fake EQ by
   // changing the whole-track volume when a user moves frequency bands.
   void bands;

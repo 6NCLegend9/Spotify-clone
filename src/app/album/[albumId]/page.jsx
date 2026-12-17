@@ -3,8 +3,7 @@
 import EmptyState from "@/components/EmptyState";
 import { useParams } from "next/navigation";
 import ArtistRelease from "@/components/ArtistRelease";
-
-const MUSIC_ALBUM_ID = /^MPR[A-Za-z0-9_-]{3,125}$/;
+import { musicReleaseHref } from "@/utils/artistNavigation.mjs";
 
 export default function AlbumPage() {
   const params = useParams();
@@ -15,7 +14,7 @@ export default function AlbumPage() {
     searchInput?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  if (MUSIC_ALBUM_ID.test(albumId)) {
+  if (musicReleaseHref(albumId)) {
     return <ArtistRelease key={albumId} albumId={albumId} />;
   }
 

@@ -1,15 +1,16 @@
-# HayKasa Desktop
+# HeyKasa Desktop
 
-HayKasa Desktop is the hardened Windows/Electron shell for the production HayKasa web application. The music product remains a Next.js application deployed on Vercel; Electron adds a deliberately narrow native boundary for updates, Discord presence, startup/tray behavior, authentication handoff, appearance settings, and local diagnostics.
+HeyKasa Desktop is the hardened Windows/Electron shell for the production HeyKasa web application. The music product remains a Next.js application deployed on Vercel; Electron adds a deliberately narrow native boundary for updates, Discord presence, startup/tray behavior, authentication handoff, appearance settings, and local diagnostics.
 
 ## Runtime architecture
 
 ```text
-HayKasa Desktop.exe
+HeyKasa Desktop.exe
   ├─ Electron main process
   │   ├─ signed auto-updater
   │   ├─ Discord Desktop IPC
   │   ├─ Windows startup / tray
+  │   ├─ media keys, thumbnail toolbar, mini player
   │   ├─ system-browser auth handoff
   │   ├─ runtime policy / kill switches
   │   ├─ crash-loop safe mode
@@ -17,15 +18,15 @@ HayKasa Desktop.exe
   │
   ├─ context-isolated preload API
   │
-  └─ https://haykasa.vercel.app
-      └─ normal HayKasa Next.js application
+  └─ https://heykasa.vercel.app
+      └─ normal HeyKasa Next.js application
 ```
 
 The desktop bundle does not contain database credentials, GitHub credentials, Windows signing credentials, NextAuth secrets, Google client secrets, or other server-only material.
 
 ## Security boundary
 
-Production renderer: `https://haykasa.vercel.app`
+Production renderer: `https://heykasa.vercel.app`
 
 Electron enforces:
 
@@ -36,7 +37,7 @@ Electron enforces:
 - permission requests denied by default
 - IPC sender-origin verification for privileged requests
 - an explicit preload capability surface under `window.heykasaDesktop`
-- main-frame navigation restricted to the trusted HayKasa origin
+- main-frame navigation restricted to the trusted HeyKasa origin
 - external HTTPS pages opened in the system browser
 - production devtools disabled
 - production Electron fuses that disable `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, and CLI inspector flags
@@ -66,11 +67,11 @@ Google authentication runs in the system browser rather than an embedded login w
 
 1. Electron creates a random state and PKCE verifier/challenge.
 2. Electron opens `/api/desktop/auth/authorize` in the user's browser.
-3. The browser completes normal HayKasa authentication.
+3. The browser completes normal HeyKasa authentication.
 4. The server returns a short-lived one-time `heykasa://auth` grant.
 5. Electron verifies state and expiry, then exchanges the code and PKCE verifier over HTTPS.
 6. The server atomically consumes the grant and returns the NextAuth session token to the Electron main process.
-7. Electron writes the HTTP-only session cookie into the isolated desktop partition and reloads HayKasa.
+7. Electron writes the HTTP-only session cookie into the isolated desktop partition and reloads HeyKasa.
 
 The session token does not pass through renderer JavaScript.
 
@@ -87,11 +88,11 @@ UI, search, queue, playback, and other web changes deploy through Vercel. The de
 Native Electron changes use a compatibility API backed by public GitHub Releases:
 
 ```text
-Installed HayKasa Desktop
+Installed HeyKasa Desktop
         |
-        +--> https://haykasa.vercel.app/api/desktop/manifest
+        +--> https://heykasa.vercel.app/api/desktop/manifest
         |
-        +--> https://haykasa.vercel.app/api/desktop/update/<channel>/latest.yml
+        +--> https://heykasa.vercel.app/api/desktop/update/<channel>/latest.yml
         |          |
         |          +--> validated public GitHub Release asset
         |
@@ -181,7 +182,7 @@ npm run desktop:install
 npm run desktop:dev
 ```
 
-`desktop:dev` starts the root HayKasa app on port 3003, waits for it to become ready, launches Electron against that same renderer, and cleans up the paired development processes when the Desktop process exits.
+`desktop:dev` starts the root HeyKasa app on port 3003, waits for it to become ready, launches Electron against that same renderer, and cleans up the paired development processes when the Desktop process exits.
 
 Run these commands from the repository root with Node 22:
 
@@ -198,7 +199,7 @@ Use Windows for installer builds and packaged runtime verification. The root
 an installer or updates installed clients. Signed public updates use the
 protected Desktop Release workflow described below.
 
-Automated native and Electron smoke tests have been removed at the owner's request. Desktop CI retains syntax, contract, audit, and packaging checks; verify runtime behavior manually in Electron.
+Desktop CI (`.github/workflows/desktop-ci.yml`) runs syntax, contract and audit checks, the mini player tests (`desktop/scripts/check-mini-player.mjs`: progress line, local file covers, playback reports), and on Windows the thumbnail toolbar and mini player keyboard checks in Electron. Real media keys, tray clicks, SmartScreen and auto-update of an installed build still need a manual check on a Windows PC.
 
 Advanced/manual fallback:
 
@@ -208,7 +209,9 @@ $env:HEYKASA_DESKTOP_URL="http://localhost:3003"
 npm start
 ```
 
-Local renderer overrides are allowed only in unpackaged development builds and only for `localhost` / `127.0.0.1`. Packaged production builds ignore arbitrary renderer overrides and always use the trusted HayKasa production origin.
+An unpackaged `npm start` does not register the `heykasa://` link handler, so the installed app keeps it. Set `HEYKASA_REGISTER_PROTOCOL=1` to test link handling from a development run.
+
+Local renderer overrides are allowed only in unpackaged development builds and only for `localhost` / `127.0.0.1`. Packaged production builds ignore arbitrary renderer overrides and always use the trusted HeyKasa production origin.
 
 Create an unsigned package for development/CI:
 
@@ -239,9 +242,9 @@ Blob publishing scripts and their npm commands are no longer supported.
 
 `.github/workflows/desktop-ci.yml` validates the server/desktop contract, native syntax, runtime dependency audit, and Windows packaging. It uploads unsigned CI artifacts only; it does not publish an end-user update feed.
 
-`.github/workflows/desktop-preview.yml` is also an unsigned Actions-artifact smoke path.
-
 `.github/workflows/desktop-release.yml` attempts stable releases automatically after pushes to `main`, and also supports manual internal/beta/stable releases. After resolving metadata, it checks the protected signing setup before the web or Windows build. Automatic and manual signed releases fail with a blocked-release diagnostic when signing inputs are missing or invalid. No installer is built or published in that case. Internal releases do not require signing secrets or approval of the signing environment.
+
+`.github/workflows/desktop-internal-auto.yml` runs after every successful Desktop CI run of a push to `main` (unit checks, Windows thumbar and end-to-end jobs; a failed or cancelled run publishes nothing). Until a code-signing certificate is configured, it starts this workflow on the `internal` channel with `source_sha` set to the commit Desktop CI tested, so that exact commit becomes a new unsigned internal build. The version is `<desktop/package.json version>-internal.<run number + 10000>`, raised above the newest internal tag; if an internal tag has a higher base version than `desktop/package.json`, the run stops and asks you to bump `desktop/package.json`. Releases are created as drafts and published only after every asset is uploaded.
 
 Once the required signing inputs are present (or an internal release is requested), the workflow:
 
@@ -254,7 +257,7 @@ Once the required signing inputs are present (or an internal release is requeste
 7. reject an already-existing versioned tag or release before publication;
 8. publish that bundle as an immutable public GitHub Release;
 9. fetch every required public release asset to verify publication;
-10. verify the live HayKasa manifest, updater metadata route, and stable installer redirect against the published signed manifest.
+10. verify the live HeyKasa manifest, updater metadata route, and stable installer redirect against the published signed manifest.
 
 Stable publication additionally requires an HTTPS release-notes URL. Release-workflow third-party Actions are pinned to reviewed immutable commit SHAs rather than mutable major tags.
 
@@ -274,8 +277,7 @@ Optional operational configuration:
 
 - `HEYKASA_DESKTOP_UPDATE_ROLLOUT_PERCENT`
 - the desktop feature/maintenance switches listed above
-- `HEYKASA_DESKTOP_DOWNLOAD_URL` as an emergency explicit installer override
-- `HEYKASA_DESKTOP_MANIFEST_URL` as an emergency signed-manifest override
+- `HEYKASA_DESKTOP_MANIFEST_URL` (server-side, on Vercel) as an emergency signed-manifest override. Only `/api/desktop/manifest?channel=stable` reads it, and only an envelope that verifies with `HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET` is used. The update feed (`/api/desktop/update/...`) and the download button (`/api/desktop/download`) always use the verified GitHub release, and the desktop app itself has no manifest or feed URL override (unpackaged builds never check for updates).
 
 If no valid signed GitHub stable release is available, the stable manifest stays unpublished instead of inventing or trusting an unsigned update.
 
@@ -296,21 +298,19 @@ If no valid signed GitHub stable release is available, the stable manifest stays
 
 The desktop shell uses the repository's [MIT License](../LICENSE). Packaged builds include `licenses/LICENSE` in the application resources. Preserve this file when redistributing the desktop package.
 
-### Manual download during release migration
+### Website download while there is no signed stable release
 
-When no verified signed stable release is available, `/api/desktop/manifest`
-can expose a separate `manualDownload` descriptor for the existing
-`desktop-latest/HayKasa-Setup-x64.exe` asset. Its repository, tag, filename,
-uploaded state, size, SHA-256, and canonical GitHub asset URL are pinned and
-validated before `/api/desktop/download` redirects. Mismatched asset metadata fails closed. GitHub metadata is cached for up to
-five minutes; the redirect does not independently verify downloaded bytes. The website labels this as a legacy installer and does not promise
-automatic updates or a verified publisher signature.
+`/api/desktop/download` redirects to the newest verified build:
 
-This descriptor does not set `published`, `signed`, or the updater's
-`downloadUrl`. Stable and beta automatic updates continue to require the
-verified signed release bundle. A verified stable installer takes precedence
-and replaces the manual fallback automatically. Deploy the web change before
-expecting the production download button to change.
+1. the highest-version verified signed stable release (`desktop-v*`);
+2. otherwise the highest-version verified unsigned internal release (`fetchLatestDesktopPreview` in `src/utils/desktopManualDownload.mjs`). The website labels it an "Unsigned preview" and does not promise a verified publisher signature;
+3. otherwise a 404, or a 503 with `Retry-After` when GitHub could not be asked.
+
+Once `HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET` is set, a stable lookup that fails (GitHub error or a release that does not verify) answers 503 instead of falling back to the unsigned build. Without the key no stable release can verify yet, so the unsigned build is served.
+
+"Highest version" is chosen among the newest 100 GitHub releases of the channel, not GitHub's list order. A newer release whose updater assets are missing or still uploading is skipped and the previous verified one is served; a complete release whose manifest, `latest.yml`, hash or size does not match fails closed. There is no legacy installer fallback any more (the old `desktop-latest` asset is never offered), and `/api/desktop/manifest` reports the unsigned build only as `manualDownload` with `published: false` and `signed: false`, so it never becomes the signed stable update.
+
+An installed internal build whose update channel is Stable keeps following internal builds until the stable manifest reports a published, signed release newer than it, then moves to Stable. Choosing "Internal test builds" in Settings keeps it on internal. Installs from before December 2026 that had picked Internal test builds start on Stable once; pick Internal again in Settings to stay on test builds after signed releases ship.
 
 ### Source-quality playback
 
@@ -326,7 +326,7 @@ The workflow uses the same strict check for automatic and manual signed releases
 - `HEYKASA_WINDOWS_CSC_PASSWORD`: the certificate password.
 - `HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET`: a private manifest signing key, also configured with the **same value** in the production Vercel project. Do not replace an existing production key casually.
 
-If a run fails at `Check signing inputs before building` or `Validate signed release secrets`, the installer has not been built or published. A successful Desktop Preview or Desktop Package CI run provides an unsigned artifact, not a signed stable release. Older automatic runs could report success while skipping every build and publication job. After correcting the environment configuration, rerun the entire release workflow or dispatch a stable release from `main`; rerunning failed jobs cannot resume a formerly successful skipped release. Confirm the production manifest reports the intended version with `published: true` and `signed: true`, then verify that version installs over an existing `1.0.0` installation. Automatic versioning, Authenticode verification, immutable versioned tags and production endpoint verification remain required.
+If a run fails at `Check signing inputs before building` or `Validate signed release secrets`, the installer has not been built or published. A successful Desktop Package CI run or internal release provides an unsigned artifact, not a signed stable release. Older automatic runs could report success while skipping every build and publication job. After correcting the environment configuration, rerun the entire release workflow or dispatch a stable release from `main`; rerunning failed jobs cannot resume a formerly successful skipped release. Confirm the production manifest reports the intended version with `published: true` and `signed: true`, then verify that version installs over an existing `1.0.0` installation. Automatic versioning, Authenticode verification, immutable versioned tags and production endpoint verification remain required.
 
 Once publication succeeds, verify `/api/desktop/manifest?channel=stable` reports `published: true` and `signed: true`, and `/api/desktop/update/stable/latest.yml` serves the matching version. The existing production verifier performs these checks. A production key change requires an authorized Vercel deployment before it affects clients. The configured rollout percentage still controls which installations receive an automatic update.
 

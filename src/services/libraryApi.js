@@ -2,6 +2,7 @@ import { accountStorageGeneration } from "@/utils/accountStorage.mjs";
 import { requestJson } from "@/services/http";
 import { knownDuration, withSavedDurations } from "@/utils/playlistDuration.mjs";
 import { toUserError } from "@/utils/userError";
+import { getPlaylistItems } from "@/utils/playlistItems.mjs";
 
 const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
@@ -38,6 +39,13 @@ function libraryLoadError(error, fallback) {
     : toUserError(error, fallback);
 }
 
+// A saved song whose details didn't load (request failed or the server skipped it); never "removed".
+const PENDING_TRACK = Object.freeze({
+  title: "Song details unavailable", channel: "", thumbnail: "",
+  unavailable: true, metadataPending: true,
+  unavailableReason: "Retry loading song details",
+});
+
 export async function hydrateYouTubeTracks(values = [], { retainUnavailable = false, durations = {} } = {}) {
   const ids = validYouTubeIds(values);
   if (ids.length === 0) return [];
@@ -47,9 +55,11 @@ export async function hydrateYouTubeTracks(values = [], { retainUnavailable = fa
   const missing = [];
   const hydrated = [];
 
+  // Offline, an expired entry still beats a request that cannot be made.
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   ids.forEach((id) => {
     const cached = cache[id];
-    if (cached?.track && cached.expiresAt > now && knownDuration(cached.track.duration)) {
+    if (cached?.track && (cached.expiresAt > now || offline) && knownDuration(cached.track.duration)) {
       hydrated.push(cached.track);
     } else {
       missing.push(id);
@@ -81,11 +91,13 @@ export async function hydrateYouTubeTracks(values = [], { retainUnavailable = fa
           message: "We couldn’t load the tracks in this collection. Please try again.",
         });
       }
-      return data.tracks;
+      return data;
     }),
   );
 
-  const fetched = responses.flat();
+  const fetched = responses.flatMap((data) => data.tracks);
+  // Ids the server skipped this time (guest details limit): not gone, just not loaded yet.
+  const pending = new Set(responses.flatMap((data) => (Array.isArray(data.pendingIds) ? data.pendingIds : [])));
   fetched.forEach((track) => {
     if (knownDuration(track.duration)) cache[track.id] = { track, expiresAt: now + TRACK_CACHE_TTL_MS };
     else delete cache[track.id];
@@ -99,10 +111,10 @@ export async function hydrateYouTubeTracks(values = [], { retainUnavailable = fa
   // A successful details response omits deleted/private videos. Keep their saved
   // positions visible; request failures still throw instead of marking songs unavailable.
   if (!retainUnavailable) return withSavedDurations(ids.map((id) => tracksById.get(id)).filter(Boolean), durations);
-  return withSavedDurations(ids.map((id) => tracksById.get(id) || {
+  return withSavedDurations(ids.map((id) => tracksById.get(id) || (pending.has(id) ? { id, duration: 0, ...PENDING_TRACK } : {
     id, title: "Unavailable song", channel: "",
     thumbnail: "", duration: 0, unavailable: true, unavailableReason: "Video unavailable or private",
-  }), durations);
+  })), durations);
 }
 
 export async function getFavouriteLibrary() {
@@ -150,5 +162,27 @@ export async function getPublicLibrary() {
 export function valueFromDateMap(dateMap, id) {
   if (!dateMap) return null;
   if (dateMap instanceof Map) return dateMap.get(id) || null;
-  return dateMap[id] || null;
+  return Object.hasOwn(dateMap, id) ? dateMap[id] || null : null;
+}
+
+// Fetch each recording once, then reconstruct the ordered saved occurrences.
+// Metadata batching and Liked Songs keep their existing unique-id semantics.
+export async function hydratePlaylistTracks(playlist) {
+  const items = getPlaylistItems(playlist);
+  const metadata = await hydrateYouTubeTracks(items.map(item => item.id), {
+    retainUnavailable: true, durations: playlist.songDurations,
+  });
+  return playlistTracksWithMetadata(playlist, metadata);
+}
+
+// Canonical order is immediately usable after a mutation, without waiting for
+// catalog metadata. A temporary metadata failure must not hide saved songs or
+// claim that the source was deleted. Existing recordings are reused by content ID.
+export function playlistTracksWithMetadata(playlist, metadata = []) {
+  const byId = new Map(metadata.filter(track => !track.metadataPending).map(track => [track.id, track]));
+  return withSavedDurations(getPlaylistItems(playlist).map(item => ({
+    ...(byId.get(item.id) || PENDING_TRACK),
+    id: item.id, playlistEntryId: item.entryId,
+    addedAt: item.addedAt || valueFromDateMap(playlist.songAddedAt, item.id),
+  })), playlist.songDurations);
 }

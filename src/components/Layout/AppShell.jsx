@@ -41,6 +41,18 @@ const JamController = dynamic(
   { ssr: false },
 );
 
+// Remote (your other devices) runs on every page, with or without a song, so any device can take over playback.
+const RemoteWatcher = dynamic(
+  () => import("@/components/MusicPlayer/RemoteButton").then((module) => module.RemoteWatcher),
+  { ssr: false },
+);
+
+// "Your files" playback engine runs on every page so leaving /library/files doesn't stop the music.
+const LocalPlayer = dynamic(
+  () => import("@/components/LocalFiles/LocalPlayer"),
+  { ssr: false },
+);
+
 function AppearanceScene() {
   const resolvedAccent = useSelector(selectResolvedAccent);
   const accentForeground = useSelector(selectAccentForeground);
@@ -68,12 +80,13 @@ export function useNav() {
 }
 
 export default function AppShell({ children }) {
-  const hasTrack = useSelector((state) => Boolean(state.player.youtubeVideo?.id || state.player.activeSong?.id));
+  const hasTrack = useSelector((state) => Boolean(state.player.youtubeVideo?.id));
   const fullScreen = useSelector((state) => Boolean(state.player.fullScreen));
   const pathname = usePathname();
   const router = useRouter();
   const authRoute = isAuthPath(pathname);
   const embedRoute = isEmbedPath(pathname);
+  const [previewTracks, setPreviewTracks] = useState([]);
   const [showNav, setShowNav] = useState(false);
   const isPhoneViewport = useIsPhoneViewport();
   const nativePhone = isPhoneViewport && typeof window !== "undefined" && isNativeAndroidPhone({
@@ -257,7 +270,7 @@ export default function AppShell({ children }) {
   }, [navModal]);
 
   const value = useMemo(
-    () => ({ showNav, setShowNav, navModal, collapsed: effectiveCollapsed, toggleCollapsed, rightPanelCollapsed, toggleRightPanel }),
+    () => ({ showNav, setShowNav, setPreviewTracks, navModal, collapsed: effectiveCollapsed, toggleCollapsed, rightPanelCollapsed, toggleRightPanel }),
     [effectiveCollapsed, navModal, showNav, rightPanelCollapsed],
   );
 
@@ -306,9 +319,9 @@ export default function AppShell({ children }) {
           className={`app-overlay phone-only-block ${showNav ? "is-open" : ""}`}
           onClick={() => setShowNav(false)}
         />
-        <div className="app-stage" inert={navModal ? "" : undefined}>
+        <div className="app-stage" inert={navModal}>
           <AppearanceScene />
-          <AppearanceBackdrop isHome={pathname === "/"} />
+          <AppearanceBackdrop />
           <div className="app-ghost-fibers-shade" aria-hidden="true" />
           <Atmosphere />
           <div className="app-content" id="main-content" tabIndex={-1} data-app-scroll-container>
@@ -321,8 +334,9 @@ export default function AppShell({ children }) {
                   <Link href="/terms" className="transition hover:text-white">Terms of Service</Link>
                   <Link href="/privacy" className="transition hover:text-white">Privacy Policy</Link>
                   <Link href="/accessibility" className="transition hover:text-white">Accessibility</Link>
+                  <Link href="/privacy#sources" className="transition hover:text-white">Music data sources</Link>
                 </div>
-                <p className="mt-4">&copy; {new Date().getFullYear()} HayKasa Music. All rights reserved.</p>
+                <p className="mt-4">&copy; {new Date().getFullYear()} HeyKasa Music. All rights reserved.</p>
               </footer>
             )}
           </div>
@@ -343,22 +357,28 @@ export default function AppShell({ children }) {
           onKeyDown={resizeRightPanelWithKeyboard}
         />
         <DesktopNowPlayingPanel collapsed={rightPanelCollapsed} onToggle={toggleRightPanel} />
-        <div className="app-player" id="player" tabIndex={-1}>
+        <div className="app-player" id="player" tabIndex={-1} inert={navModal}>
           <ErrorBoundary
             name="Music player"
             title="The music player stopped"
             message="Reload the player to keep listening. Your queue and library are safe."
           >
-            {hasTrack ? <MusicPlayer /> : <EmptyPlayerDock />}
+            {hasTrack ? <MusicPlayer /> : <EmptyPlayerDock tracks={previewTracks} />}
           </ErrorBoundary>
+          <RemoteWatcher />
+          <LocalPlayer />
         </div>
-        <MobileTabBar hidden={fullScreen} />
+        <MobileTabBar hidden={fullScreen} menuOpen={navModal} />
         <CreateHub />
       </div>
       </JamProvider>
       <Toaster
-        position="top-center"
-        containerStyle={{
+        // Phones show notices at the bottom, above the mini player and tab bar, as the apps do.
+        position={isPhoneViewport ? "bottom-center" : "top-center"}
+        containerStyle={isPhoneViewport ? {
+          zIndex: 2147483647,
+          bottom: "calc(var(--mobile-player-h) + var(--mobile-tabbar-h) + 12px)",
+        } : {
           zIndex: 2147483647,
           top: "max(12px, env(safe-area-inset-top, 0px))",
         }}
@@ -368,12 +388,15 @@ export default function AppShell({ children }) {
             role: "status",
             "aria-live": "polite",
           },
+          // Phone notice: paper capsule, deep bold text.
           style: {
-            background: "rgba(11,22,41, 0.86)",
-            color: "#fff",
-            border: "1px solid rgba(9,97,146, 0.18)",
-            backdropFilter: "blur(18px)",
-            boxShadow: "0 16px 48px rgba(6,13,27, 0.45)",
+            background: "#F2EEE6",
+            color: "#040A18",
+            border: 0,
+            borderRadius: 999,
+            padding: "12px 18px",
+            fontWeight: 700,
+            boxShadow: "0 16px 48px rgba(4,10,24, 0.45)",
           },
         }}
       />

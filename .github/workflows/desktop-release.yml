@@ -16,9 +16,8 @@ on:
           - beta
           - stable
       version:
-        description: Desktop version to publish; must be newer than the installed version
+        description: Desktop version to publish (internal builds look like 1.1.0-internal.N); must be newer than the newest published one
         required: true
-        default: "1.1.0"
         type: string
       minimum_version:
         description: Minimum supported desktop version
@@ -27,6 +26,11 @@ on:
         type: string
       release_notes_url:
         description: HTTPS release notes URL; required for stable releases
+        required: false
+        default: ""
+        type: string
+      source_sha:
+        description: Commit on main to build (desktop-internal-auto.yml passes the commit Desktop CI tested); empty builds the current main
         required: false
         default: ""
         type: string
@@ -48,10 +52,28 @@ jobs:
       version: ${{ steps.release.outputs.version }}
       minimum_version: ${{ steps.release.outputs.minimum_version }}
       release_notes_url: ${{ steps.release.outputs.release_notes_url }}
+      source_sha: ${{ steps.source.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Resolve source commit
+        id: source
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "source_sha must be a full commit SHA." >&2
+            exit 1
+          fi
+          # Every channel auto-installs on someone's machine, so only commits on main are built.
+          if ! git merge-base --is-ancestor "$SOURCE_SHA" origin/main; then
+            echo "$SOURCE_SHA is not on main." >&2
+            exit 1
+          fi
+          echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.x
@@ -60,6 +82,13 @@ jobs:
         env:
           DESKTOP_RELEASE_INPUTS: ${{ toJSON(inputs) }}
         run: node desktop/scripts/resolve-release-metadata.mjs
+      - name: Require internal versions to increase
+        if: steps.release.outputs.channel == 'internal'
+        env:
+          HEYKASA_DESKTOP_RELEASE_CHANNEL: internal
+          HEYKASA_DESKTOP_REQUESTED_VERSION: ${{ steps.release.outputs.version }}
+          HEYKASA_DESKTOP_MINIMUM_VERSION: ${{ steps.release.outputs.minimum_version }}
+        run: node desktop/scripts/validate-release-version.mjs
 
   signing-configuration:
     name: Check protected signing setup
@@ -94,11 +123,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Protect stable channel
+      - name: Protect release channels
         shell: bash
         run: |
-          if [ "${{ needs.prepare.outputs.channel }}" = "stable" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
-            echo "Stable desktop releases must run from main. Current ref: $GITHUB_REF_NAME" >&2
+          # Installed apps auto-install internal and beta builds too, so every channel must come from main.
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "Desktop releases must run from main. Current ref: $GITHUB_REF_NAME" >&2
             exit 1
           fi
       - name: Reject existing versioned release
@@ -167,6 +197,8 @@ jobs:
           check_missing "$api/git/ref/tags/$tag" "Git tag"
           check_missing "$api/releases/tags/$tag" "GitHub Release"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.x
@@ -201,13 +233,15 @@ jobs:
       HEYKASA_DESKTOP_RELEASE_NOTES_URL: ${{ needs.prepare.outputs.release_notes_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.x
       - name: Install desktop dependencies
         run: npm ci --no-audit --no-fund
-      - name: Audit runtime dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit shipped runtime and build dependencies
+        run: npm audit --include=dev --audit-level=high
       - name: Stamp internal release version
         shell: pwsh
         run: |
@@ -222,7 +256,7 @@ jobs:
         with:
           name: heykasa-desktop-internal-${{ needs.prepare.outputs.version }}
           path: |
-            desktop/dist/HayKasa-Setup-*-x64.exe
+            desktop/dist/HeyKasa-Setup-*-x64.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
             desktop/dist/release-manifest.json
@@ -246,24 +280,32 @@ jobs:
         shell: bash
         run: |
           echo "tag=desktop-internal-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-          echo "name=HayKasa Desktop Internal ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+          echo "name=HeyKasa Desktop Internal ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.name }}
           prerelease: true
-          target_commitish: ${{ github.sha }}
+          # Created as a draft and published below, so the website and installed apps never see
+          # a release whose installer or metadata is still uploading.
+          draft: true
+          target_commitish: ${{ needs.prepare.outputs.source_sha }}
           fail_on_unmatched_files: true
           files: |
-            release/HayKasa-Setup-*-x64.exe
+            release/HeyKasa-Setup-*-x64.exe
             release/latest.yml
             release/*.blockmap
             release/release-manifest.json
+      - name: Publish the release once every asset is uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release edit "${{ steps.meta.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --draft=false
       - name: Verify public internal bundle
         shell: bash
         run: |
           set -euo pipefail
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.meta.outputs.tag }}"
           for asset in latest.yml release-manifest.json "$installer" "$installer.blockmap"; do
             curl --fail --location --silent --show-error --retry 5 --retry-delay 2 --output /dev/null "$base/$asset"
@@ -289,6 +331,8 @@ jobs:
       HEYKASA_DESKTOP_RELEASE_NOTES_URL: ${{ needs.prepare.outputs.release_notes_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22.x
@@ -296,8 +340,8 @@ jobs:
         run: node scripts/check-release-config.mjs
       - name: Install desktop dependencies
         run: npm ci --no-audit --no-fund
-      - name: Audit runtime dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit shipped runtime and build dependencies
+        run: npm audit --include=dev --audit-level=high
       - name: Validate release version monotonicity
         env:
           HEYKASA_DESKTOP_REQUESTED_VERSION: ${{ needs.prepare.outputs.version }}
@@ -315,17 +359,24 @@ jobs:
           if ($package.version -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw "Invalid desktop version" }
           if ($package.build.appId -ne 'com.heykasa.desktop') { throw "Desktop appId changed unexpectedly" }
           if (-not ($package.build.protocols.schemes -contains 'heykasa')) { throw "heykasa:// protocol is not registered" }
-          Write-Host "Preparing HayKasa Desktop $($package.version) on $env:HEYKASA_DESKTOP_RELEASE_CHANNEL"
+          Write-Host "Preparing HeyKasa Desktop $($package.version) on $env:HEYKASA_DESKTOP_RELEASE_CHANNEL"
       - name: Build signed Windows installer
         run: npm run dist
       - name: Verify Authenticode signature
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path dist -Filter 'HayKasa-Setup-*-x64.exe' | Select-Object -First 1
+          $installer = Get-ChildItem -Path dist -Filter 'HeyKasa-Setup-*-x64.exe' | Select-Object -First 1
           if (-not $installer) { throw "Signed installer was not produced" }
           $signature = Get-AuthenticodeSignature $installer.FullName
           if ($signature.Status -ne 'Valid') { throw "Installer signature is not valid: $($signature.Status)" }
           if ([string]::IsNullOrWhiteSpace($signature.SignerCertificate.Subject)) { throw "Installer signer identity is missing" }
+          $application = Join-Path (Get-Location) 'dist/win-unpacked/HeyKasa.exe'
+          if (-not (Test-Path -LiteralPath $application)) { throw "Packaged application executable is missing" }
+          $applicationSignature = Get-AuthenticodeSignature -LiteralPath $application
+          if ($applicationSignature.Status -ne 'Valid') { throw "Application signature is not valid: $($applicationSignature.Status)" }
+          if ($applicationSignature.SignerCertificate.Subject -cne $signature.SignerCertificate.Subject) {
+            throw "Application and installer must have the same verified publisher identity"
+          }
           Write-Host "Signed by: $($signature.SignerCertificate.Subject)"
       - name: Prepare GitHub release bundle
         id: prepare
@@ -334,13 +385,16 @@ jobs:
         shell: pwsh
         run: |
           npm sbom --omit=dev --sbom-format=cyclonedx | Out-File -FilePath dist/heykasa-desktop-sbom.cdx.json -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw "Desktop SBOM generation failed" }
+          node scripts/include-electron-in-sbom.mjs dist/heykasa-desktop-sbom.cdx.json
+          if ($LASTEXITCODE -ne 0) { throw "Desktop runtime missing from SBOM" }
           $sbom = Get-Content dist/heykasa-desktop-sbom.cdx.json -Raw | ConvertFrom-Json
           if ($sbom.bomFormat -ne 'CycloneDX') { throw "Desktop SBOM generation failed" }
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: heykasa-desktop-release-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.channel }}
           path: |
-            desktop/dist/HayKasa-Setup-*-x64.exe
+            desktop/dist/HeyKasa-Setup-*-x64.exe
             desktop/dist/latest.yml
             desktop/dist/*.blockmap
             desktop/dist/release-manifest.json
@@ -357,6 +411,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.source_sha }}
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: heykasa-desktop-release-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.channel }}
@@ -367,10 +423,10 @@ jobs:
         run: |
           if [ "${{ needs.prepare.outputs.channel }}" = "stable" ]; then
             echo "tag=desktop-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-            echo "name=HayKasa Desktop ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "name=HeyKasa Desktop ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
           else
             echo "tag=desktop-beta-v${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
-            echo "name=HayKasa Desktop Beta ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
+            echo "name=HeyKasa Desktop Beta ${{ needs.prepare.outputs.version }}" >> "$GITHUB_OUTPUT"
           fi
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
@@ -378,19 +434,25 @@ jobs:
           name: ${{ steps.meta.outputs.name }}
           prerelease: ${{ needs.prepare.outputs.channel == 'beta' }}
           generate_release_notes: true
-          target_commitish: ${{ github.sha }}
+          draft: true
+          target_commitish: ${{ needs.prepare.outputs.source_sha }}
           fail_on_unmatched_files: true
           files: |
-            release/HayKasa-Setup-*-x64.exe
+            release/HeyKasa-Setup-*-x64.exe
             release/latest.yml
             release/*.blockmap
             release/release-manifest.json
             release/heykasa-desktop-sbom.cdx.json
+      - name: Publish the release once every asset is uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release edit "${{ steps.meta.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --draft=false
       - name: Verify public GitHub release bundle
         shell: bash
         run: |
           set -euo pipefail
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${{ steps.meta.outputs.tag }}"
           for asset in latest.yml release-manifest.json "$installer" "$installer.blockmap"; do
             curl --fail --location --silent --show-error --retry 5 --retry-delay 2 --output /dev/null "$base/$asset"
@@ -399,17 +461,17 @@ jobs:
         env:
           HEYKASA_DESKTOP_RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
           HEYKASA_DESKTOP_RELEASE_MANIFEST: release/release-manifest.json
-          HEYKASA_DESKTOP_PRODUCTION_URL: https://haykasa.vercel.app
+          HEYKASA_DESKTOP_PRODUCTION_URL: https://heykasa.vercel.app
         run: node scripts/verify-desktop-production-release.mjs
       - name: Release summary
         shell: bash
         run: |
-          installer="$(basename "$(find release -maxdepth 1 -name 'HayKasa-Setup-*-x64.exe' -print -quit)")"
+          installer="$(basename "$(find release -maxdepth 1 -name 'HeyKasa-Setup-*-x64.exe' -print -quit)")"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${{ steps.meta.outputs.tag }}"
-          echo "### HayKasa Desktop signed release" >> "$GITHUB_STEP_SUMMARY"
+          echo "### HeyKasa Desktop signed release" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: ${{ needs.prepare.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Channel: ${{ needs.prepare.outputs.channel }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Source ref: $GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Source commit: ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Source commit: ${{ needs.prepare.outputs.source_sha }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Release: $base" >> "$GITHUB_STEP_SUMMARY"
           echo "- Installer: $installer" >> "$GITHUB_STEP_SUMMARY"

@@ -10,7 +10,7 @@ import {
   Search,
 } from "lucide-react";
 
-export default function MobileTabBar({ hidden = false }) {
+export default function MobileTabBar({ hidden = false, menuOpen = false }) {
   const pathname = usePathname();
 
   const homeActive = pathname === "/";
@@ -22,7 +22,7 @@ export default function MobileTabBar({ hidden = false }) {
       className={`app-tabbar phone-only-flex${hidden ? " is-hidden" : ""}`}
       aria-label="Primary"
       hidden={hidden}
-      inert={hidden ? "" : undefined}
+      inert={hidden || menuOpen}
       aria-hidden={hidden || undefined}
     >
       <Link
@@ -30,7 +30,7 @@ export default function MobileTabBar({ hidden = false }) {
         aria-current={homeActive ? "page" : undefined}
         className={`app-tab ${homeActive ? "is-active" : ""}`}
       >
-        {homeActive ? <GoHomeFill fill="currentColor" aria-hidden="true" size={26} /> : <GoHome aria-hidden="true" size={26} />}
+        {homeActive ? <GoHomeFill fill="currentColor" aria-hidden="true" size={22} /> : <GoHome aria-hidden="true" size={22} />}
         <span>Home</span>
       </Link>
       <Link
@@ -39,7 +39,7 @@ export default function MobileTabBar({ hidden = false }) {
         onClick={() => window.dispatchEvent(new Event("heykasa:open-search"))}
         className={`app-tab ${searchActive ? "is-active" : ""}`}
       >
-        <Search aria-hidden="true" size={26} strokeWidth={searchActive ? 3 : 2} />
+        <Search aria-hidden="true" size={22} strokeWidth={searchActive ? 3 : 2} />
         <span>Search</span>
       </Link>
       <Link
@@ -47,7 +47,7 @@ export default function MobileTabBar({ hidden = false }) {
         aria-current={libraryActive ? "page" : undefined}
         className={`app-tab ${libraryActive ? "is-active" : ""}`}
       >
-        <LibraryBig aria-hidden="true" size={26} strokeWidth={libraryActive ? 2.5 : 2} />
+        <LibraryBig aria-hidden="true" size={22} strokeWidth={libraryActive ? 2.5 : 2} />
         <span>Your Library</span>
       </Link>
       <button
@@ -56,7 +56,7 @@ export default function MobileTabBar({ hidden = false }) {
         className="app-tab"
         aria-label="Create playlist or Jam"
       >
-        <Plus aria-hidden="true" size={26} />
+        <Plus aria-hidden="true" size={22} />
         <span>Create</span>
       </button>
     </nav>

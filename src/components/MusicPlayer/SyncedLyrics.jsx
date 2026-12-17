@@ -75,7 +75,7 @@ export default function SyncedLyrics({
         <UserMessage
           tone="error"
           title={error?.title || "Lyrics unavailable"}
-          message={error?.message || "We couldn’t load lyrics for this track."}
+          message={error?.message || "Lyrics are unavailable right now."}
           onRetry={error?.retryable === false ? undefined : retry}
           compact
         />
@@ -83,20 +83,20 @@ export default function SyncedLyrics({
     );
   }
   if (data?.instrumental) {
-    return <p className={`px-4 py-6 text-center text-sm text-gray-400 ${className}`}>This track is instrumental.</p>;
+    return <p className={`px-4 py-6 text-center text-sm text-gray-400 ${className}`}>Instrumental.</p>;
   }
   if (status === "empty" || lines.length === 0) {
-    return <p className={`px-4 py-6 text-center text-sm text-gray-400 ${className}`}>No lyrics found for this track.</p>;
+    return <p className={`px-4 py-6 text-center text-sm text-gray-400 ${className}`}>No lyrics available.</p>;
   }
 
   return (
     <div className={`lyrics-live ${compact ? "lyrics-live--compact" : ""} ${className}`}>
       <div className="mb-3 flex items-center justify-between gap-3 px-1">
-        <p className="truncate text-[11px] uppercase tracking-[0.18em] text-[#096192]">
+        <p className="lyrics-heading truncate">
           {live ? "Live lyrics" : "Lyrics"}
         </p>
         {live && (
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-[#096192]">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-[#3CC8D8]">
             <span className="lyrics-live-dot" aria-hidden="true" />
             Synced
           </span>
@@ -138,6 +138,7 @@ export default function SyncedLyrics({
             </button>
           );
         })}
+        <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer" className="lyrics-credit">Lyrics by LRCLIB</a>
       </div>
     </div>
   );

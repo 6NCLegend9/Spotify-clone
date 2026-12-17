@@ -9,6 +9,10 @@ const NON_RUNTIME_PREFIXES = Object.freeze([
   "docs/",
   "scripts/",
   "artifacts/",
+  // Native apps and the media worker are not part of the website build.
+  "android/",
+  "ios/",
+  "media-service/",
 ]);
 
 function normalizedPath(value) {
@@ -19,7 +23,7 @@ export function isNonRuntimeVercelPath(value) {
   const file = normalizedPath(value);
   if (!file) return false;
   if (NON_RUNTIME_PREFIXES.some((prefix) => file.startsWith(prefix))) return true;
-  if (!file.includes("/") && (file.endsWith(".md") || file === "LICENSE" || file === "LICENSE.txt")) return true;
+  if (!file.includes("/") && (file.endsWith(".md") || file === "LICENSE" || file === "LICENSE.txt" || file.startsWith(".git") || file === ".eslintrc.json")) return true;
   return false;
 }
 

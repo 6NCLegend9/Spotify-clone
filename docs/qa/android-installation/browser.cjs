@@ -29,7 +29,7 @@ const downloadBoundary = http.createServer((request, response) => {
     downloadRequests++;
     response.writeHead(200, {
       "content-type": "application/vnd.android.package-archive",
-      "content-disposition": 'attachment; filename="HayKasa-Android.apk"',
+      "content-disposition": 'attachment; filename="HeyKasa-Android.apk"',
       "content-length": syntheticApk.length,
       "cache-control": "no-store",
     });
@@ -81,7 +81,6 @@ const results = [];
       let body = { success: true, data: [] };
       if (url.pathname === "/api/auth/session") body = { user: { id: "507f1f77bcf86cd799439013", name: "Installation QA", email: "qa@example.invalid" }, expires: "2099-01-01T00:00:00Z" };
       if (url.pathname === "/api/settings") body = { success: true, authenticated: true, settings: { privateSession: false, explicitContent: true }, genres: [] };
-      if (url.pathname === "/api/language") body = { success: true, authenticated: true, language: ["English"] };
       if (url.pathname === "/api/genres") body = { success: true, genres: [], tree: [], personal: [] };
       if (url.pathname === "/api/userPlaylists") body = { success: true, data: { playlists: [] } };
       if (url.pathname === "/api/followedArtists") body = { success: true, data: [], artists: [] };
@@ -141,7 +140,7 @@ const results = [];
     await waitHelp(false);
 
     const [apk] = await Promise.all([page.waitForEvent("download"), download.click()]);
-    assert.equal(apk.suggestedFilename(), "HayKasa-Android.apk", "Download preserves the APK filename");
+    assert.equal(apk.suggestedFilename(), "HeyKasa-Android.apk", "Download preserves the APK filename");
     assert.equal(await apk.failure(), null, "Synthetic APK download completes");
     assert.equal(downloadRequests - previousDownloadRequests, 1, "A single click starts one APK download");
     const downloadedBytes = fs.readFileSync(await apk.path());

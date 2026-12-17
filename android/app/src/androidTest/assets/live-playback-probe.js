@@ -54,7 +54,7 @@
     let route = "other";
     try {
       const path = new URL(typeof args[0] === "string" ? args[0] : args[0]?.url, location.href).pathname;
-      if (["/api/media/resolve", "/api/youtube-search", "/api/youtube-videos"].includes(path)) route = path;
+      if (["/api/media/resolve", "/api/youtube-search", "/api/youtube-videos", "/api/catalog/alternates", "/api/catalog/broken"].includes(path)) route = path;
     } catch { /* Request values never enter diagnostic output. */ }
     try {
       const response = await originalFetch(...args);

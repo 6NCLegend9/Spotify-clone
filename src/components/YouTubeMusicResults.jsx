@@ -10,13 +10,14 @@ import { Play as BsPlayFill } from "lucide-react";
 import MediaImage from "@/components/MediaImage";
 import AddToQueueButton from "@/components/AddToQueueButton";
 import FavouriteTrackButton from "@/components/FavouriteTrackButton";
-import { preferredArtistChannel, artistPageHref } from "@/utils/artistNavigation.mjs";
+import { preferredArtistChannel, artistPageHref, withoutDuplicateArtistChannels } from "@/utils/artistNavigation.mjs";
 import ArtistNameLink from "@/components/ArtistNameLink";
 import { CardGridSkeleton } from "@/components/Skeleton";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import EmptyState from "@/components/EmptyState";
 import UserMessage from "@/components/UserMessage";
+import SongRequestButton from "@/components/SongRequestButton";
 import { requestJson } from "@/services/http";
 import { toUserError } from "@/utils/userError";
 import { cleanArtist, cleanTitle } from "@/utils/text";
@@ -29,8 +30,15 @@ import { isTrackAllowed } from "@/utils/explicitContent.mjs";
 import { formatDuration } from "@/utils/trackDuration.mjs";
 import styles from "./Search/search.module.css";
 import { uniqueSearchResults } from "@/utils/searchResults.mjs";
+import useAccountScope from "@/hooks/useAccountScope";
+import usePlaybackRequest from "@/hooks/usePlaybackRequest";
 
 export default function YouTubeMusicResults({ query }) {
+  const scope = useAccountScope();
+  return <AccountSearchResults key={`${scope.key}:${query}`} query={query} />;
+}
+
+function AccountSearchResults({ query }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -39,12 +47,15 @@ export default function YouTubeMusicResults({ query }) {
   const resultType = isAll ? "video" : view;
   const order = searchParams.get("order") === "date" ? "date" : "relevance";
   const length = resultType === "video" && ["short", "medium", "long"].includes(searchParams.get("duration")) ? searchParams.get("duration") : "any";
-  const searchUrl = buildYoutubeSearchUrl({ q: query, type: resultType, order, duration: length }, "interactive");
+  // The Songs tab asks for 50: the catalog answers in one page (YouTube mode ignores limit and keeps Load more).
+  const searchUrl = buildYoutubeSearchUrl({ q: query, type: resultType, order, duration: length, limit: view === "video" ? 50 : undefined }, "interactive");
+  const playlistScope = JSON.stringify([view, searchUrl]);
   const changeSearch = (key, value) => {
     const parameters = new URLSearchParams(searchParams.toString());
     if (key === "type" && value === "all") parameters.delete(key);
     else parameters.set(key, value);
-    if (key === "type") parameters.delete("duration");
+    // Sort and length are Songs-tab controls; another tab must not keep them hidden in the URL.
+    if (key === "type") { parameters.delete("duration"); parameters.delete("order"); }
     router.push(`${pathname}?${parameters}`, { scroll: false });
   };
   const [results, setResults] = useState([]);
@@ -58,6 +69,8 @@ export default function YouTubeMusicResults({ query }) {
   const [artists, setArtists] = useState([]);
   const [albums, setAlbums] = useState([]);
   const dispatch = useDispatch();
+  const { begin, scope } = usePlaybackRequest(playlistScope);
+  const playlistPending = useRef(null);
   const playResult = (video) => {
     const title = cleanTitle(video.title);
     const channel = cleanArtist(video.channel);
@@ -78,6 +91,9 @@ export default function YouTubeMusicResults({ query }) {
   const [extrasLoaded, setExtrasLoaded] = useState(false);
   const [loadingExtras, setLoadingExtras] = useState(false);
   const [extrasError, setExtrasError] = useState(null);
+  // The Top result is chosen once per query, after artist results settle, so
+  // the card never swaps from a song to an artist under the user's pointer.
+  const [topChoice, setTopChoice] = useState(null);
   const [followedArtists, setFollowedArtists] = useState({ followedArtists: [], followedArtistsMeta: [] });
   const [followError, setFollowError] = useState(null);
   const [loadingFollows, setLoadingFollows] = useState(false);
@@ -85,6 +101,11 @@ export default function YouTubeMusicResults({ query }) {
   const [updatingArtists, setUpdatingArtists] = useState([]);
   const extrasRequestId = useRef(0);
   const extrasController = useRef(null);
+
+  useEffect(() => {
+    playlistPending.current = null;
+    setLoadingPlaylistId(null);
+  }, [playlistScope]);
 
   useEffect(() => {
     setUpdatingArtists([]);
@@ -172,7 +193,7 @@ export default function YouTubeMusicResults({ query }) {
       setPageError(null);
       setLoadingMore(false);
       setSongError(null);
-      setSearchSource("");
+      // searchSource stays: the mode doesn't change between filters, and the length options depend on it.
       setArtists([]);
       setAlbums([]);
       setExtrasLoaded(false);
@@ -194,7 +215,7 @@ export default function YouTubeMusicResults({ query }) {
         setSearchSource(data?.source || "");
         if (resultType === "video") setResults(list);
         else if (resultType === "channel") {
-          setArtists(list);
+          setArtists(withoutDuplicateArtistChannels(list));
         }
         else setAlbums(list);
         setNextPageToken(data?.nextPageToken || "");
@@ -247,7 +268,7 @@ export default function YouTubeMusicResults({ query }) {
       if (controller.signal.aborted) return;
       const append = (current) => uniqueSearchResults([...current, ...uniqueSearchResults(response.results)]);
       if (resultType === "video") setResults(append);
-      else if (resultType === "channel") setArtists(append);
+      else if (resultType === "channel") setArtists((current) => withoutDuplicateArtistChannels(append(current)));
       else setAlbums(append);
       setNextPageToken(response.nextPageToken || "");
     } catch (error) { if (!controller.signal.aborted) setPageError(toUserError(error)); }
@@ -279,9 +300,7 @@ export default function YouTubeMusicResults({ query }) {
       if (requestId !== extrasRequestId.current) return;
 
       if (channelResult.status === "fulfilled") {
-        setArtists(
-          uniqueSearchResults(channelResult.value?.results),
-        );
+        setArtists(withoutDuplicateArtistChannels(uniqueSearchResults(channelResult.value?.results)));
       } else {
         setArtists([]);
       }
@@ -336,11 +355,27 @@ export default function YouTubeMusicResults({ query }) {
     if (isAll && !loading && !extrasLoaded) void loadExtras();
   }, [isAll, loading, extrasLoaded, loadExtras]);
 
-  const topArtist = isAll ? preferredArtistChannel(artists, query) : null;
+  useEffect(() => {
+    if (!isAll || !extrasLoaded || loadingExtras) return;
+    setTopChoice((current) => current?.query === query
+      ? current
+      : { query, artist: preferredArtistChannel(artists, query) });
+  }, [isAll, extrasLoaded, loadingExtras, artists, query]);
+
+  // Settled: songs loaded and, on All, artists and playlists too, so the empty panel and request row don't swap.
+  const settled = !loading && !songError && (!isAll || (extrasLoaded && !loadingExtras));
+  const noResults = settled && (isAll ? !visibleResults.length && !artists.length && !albums.length
+    : (resultType === "video" ? visibleResults : resultType === "channel" ? artists : albums).length === 0);
+  const catalogSongs = resultType === "video" && searchSource === "catalog";
+  const topDecided = topChoice?.query === query;
+  const topArtist = isAll && topDecided ? topChoice.artist : null;
   const songsToShow = isAll ? visibleResults.slice(0, 4) : visibleResults;
 
   const playPlaylist = async (playlist) => {
-    if (loadingPlaylistId) return;
+    if (playlistPending.current) return;
+    const current = begin();
+    if (!current) return;
+    playlistPending.current = current;
     setLoadingPlaylistId(playlist.id);
     try {
       const data = await requestJson(
@@ -351,9 +386,10 @@ export default function YouTubeMusicResults({ query }) {
           fallbackMessage: "We couldn’t load this playlist. Please try again.",
         },
       );
+      if (!current()) return;
       const tracks = Array.isArray(data?.tracks) ? data.tracks : [];
       if (tracks.length === 0) {
-        toast.error("This playlist has no playable videos.");
+        toast.error("This playlist has no songs that can play right now.");
         return;
       }
       const seeded = tracks.map((track) => ({
@@ -364,13 +400,17 @@ export default function YouTubeMusicResults({ query }) {
       dispatch(startYoutubePlayback({ queue: seeded, track: seeded[0], autoExtend: false }));
       dispatch(playPause(true));
     } catch (error) {
+      if (!current()) return;
       const userError = toUserError(error, {
         title: "Playlist unavailable",
         message: "We couldn’t load this playlist. Please try again.",
       });
       toast.error(userError.message);
     } finally {
-      setLoadingPlaylistId(null);
+      if (playlistPending.current === current) {
+        playlistPending.current = null;
+        if (scope.isCurrentView()) setLoadingPlaylistId(null);
+      }
     }
   };
 
@@ -381,17 +421,20 @@ export default function YouTubeMusicResults({ query }) {
           {[["all", "All"], ["video", "Songs"], ["channel", "Artists"], ["playlist", "Playlists"]].map(([value, label]) =>
             <button type="button" key={value} aria-pressed={view === value} onClick={() => changeSearch("type", value)}>{label}</button>)}
         </div>
-        <details className={styles.refine}>
+        {resultType === "video" && <details className={styles.refine}>
           <summary>Refine search</summary>
           <div>
-            <label>Sort<select aria-label="Sort search results" value={order} onChange={(event) => changeSearch("order", event.target.value)}>
+            {view === "video" && <label>Sort<select aria-label="Sort search results" value={order} onChange={(event) => changeSearch("order", event.target.value)}>
               <option value="relevance">Relevance</option><option value="date">Newest</option>
-            </select></label>
-            {resultType === "video" && <label>Duration<select aria-label="Filter song duration" value={length} onChange={(event) => changeSearch("duration", event.target.value)}>
-              <option value="any">Any length</option><option value="short">Under 4 min</option><option value="medium">4 to 20 min</option><option value="long">Over 20 min</option>
             </select></label>}
+            <label>Duration<select aria-label="Filter song duration" value={length} onChange={(event) => changeSearch("duration", event.target.value)}>
+              {/* The catalog has two lengths; YouTube search has its own three. */}
+              <option value="any">Any length</option><option value="short">Under 4 min</option>
+              {searchSource === "catalog" ? <option value="medium">4 min or longer</option>
+                : <><option value="medium">4 to 20 min</option><option value="long">Over 20 min</option></>}
+            </select></label>
           </div>
-        </details>
+        </details>}
       </div>
 
       {loading && <CardGridSkeleton count={6} aspect="aspect-video" />}
@@ -408,7 +451,7 @@ export default function YouTubeMusicResults({ query }) {
           busy={loading}
         />
       )}
-      {!loading && !songError && (isAll ? extrasLoaded && !loadingExtras && !visibleResults.length && !artists.length && !albums.length : (resultType === "video" ? visibleResults : resultType === "channel" ? artists : albums).length === 0) && (
+      {noResults && (catalogSongs ? <SongRequestButton query={query} empty /> : (
         <EmptyState
           eyebrow="Search"
           title="No music found"
@@ -416,12 +459,16 @@ export default function YouTubeMusicResults({ query }) {
           href="/search"
           actionLabel="Browse music"
         />
-      )}
+      ))}
 
       {!loading && resultType === "video" && visibleResults.length > 0 && <div className={isAll ? styles.overview : styles.songResults}>
         {isAll && <section aria-label="Top result">
           <h2 className="mb-4 text-2xl font-bold">Top result</h2>
-          {topArtist ? <article className={styles.topCard}>
+          {!topDecided ? <div className={`${styles.topCard} animate-pulse`} aria-busy="true" aria-label="Loading top result" data-top-result-pending="">
+            <div className="mb-5 h-24 w-24 rounded-md bg-white/10" />
+            <div className="h-7 w-3/4 rounded bg-white/10" />
+            <div className="mt-3 h-5 w-1/3 rounded bg-white/10" />
+          </div> : topArtist ? <article className={styles.topCard}>
             <Link href={artistPageHref(topArtist.id, topArtist.title)} className={styles.topArtist}>
               <MediaImage src={topArtist.thumbnail} alt="" className={styles.topPortrait} />
               <strong>{cleanTitle(topArtist.title)}</strong><span>Artist</span>
@@ -535,7 +582,7 @@ export default function YouTubeMusicResults({ query }) {
                   <button
                     type="button"
                     onClick={() => playPlaylist(album)}
-                    disabled={loadingPlaylistId === album.id}
+                    disabled={Boolean(loadingPlaylistId)}
                     aria-label={`Play playlist ${cleanTitle(album.title)}`}
                     className="play-fab absolute bottom-12 right-3 z-10 h-12 w-12 min-h-12 min-w-12 disabled:opacity-60"
                   >
@@ -547,6 +594,7 @@ export default function YouTubeMusicResults({ query }) {
           </div>
         </div>
       )}
+      {settled && catalogSongs && !noResults && <SongRequestButton query={query} />}
       {pageError && <div className="mt-4"><UserMessage title={pageError.title} message={pageError.message} onRetry={loadMore} /></div>}
       {!loading && !isAll && nextPageToken && <button type="button" className="btn-ghost mt-6 min-h-12 px-5" disabled={loadingMore} onClick={loadMore}>{loadingMore ? "Loading..." : "Load more results"}</button>}
     </section>

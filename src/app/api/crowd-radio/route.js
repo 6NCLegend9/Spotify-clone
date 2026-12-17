@@ -11,7 +11,13 @@ import {
   readRequestJson,
 } from "@/utils/apiResponse";
 import { getAuthenticatedAccount } from "@/utils/userAccount";
+import { verifyCrowdProfiles } from "@/utils/crowdProfiles.mjs";
+import { jamPublicKey } from "@/utils/jamSigning";
+import { blendProfiles } from "@/utils/radioEngine.mjs";
+import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
 import JamRoom from "@/models/JamRoom";
+import { catalogEnabled } from "@/utils/catalog.mjs";
+import { crowdSeedTracks } from "@/utils/catalogLists.mjs";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -20,17 +26,16 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 30;
 // A YouTube search costs 100 quota units, so the room shares one pool per seed set.
 const MAX_SEEDS_PER_REQUEST = 4;
-const MAX_OWNERS_PER_SEED = 12;
+const MAX_OWNERS_PER_SEED = 50;
 const RESULTS_PER_SEED = 8;
 
 const poolCache = new Map();
 
-function cacheKey(code, seeds) {
-  const signature = seeds
-    .map((seed) => `${seed.kind}:${seed.term.toLowerCase()}`)
-    .sort()
-    .join("|");
-  return `${code}::${signature}`;
+function cacheKey(roomId, seeds, owners) {
+  // Cached tracks include listener attribution and preserve seed priority.
+  // A room code may be reused, and matching search terms do not imply that
+  // the listener IDs, display names or their order are still the same.
+  return JSON.stringify([String(roomId), seeds, owners]);
 }
 
 function readCache(key) {
@@ -85,6 +90,17 @@ function seedReason({ term, ownerNames }) {
   return `${first}, ${second} and ${ownerNames.length - 2} others like ${term}`;
 }
 
+function attribution(seed) {
+  return {
+    seedQuery: seed.term,
+    genre: seed.kind === "genre" ? seed.term : "",
+    owner: seed.owners[0],
+    owners: seed.owners,
+    ownerNames: seed.ownerNames,
+    reason: seedReason(seed),
+  };
+}
+
 function normalizeVideo(item, seed) {
   return {
     id: item?.id?.videoId,
@@ -95,13 +111,13 @@ function normalizeVideo(item, seed) {
       || item?.snippet?.thumbnails?.medium?.url
       || item?.snippet?.thumbnails?.default?.url
       || "",
-    seedQuery: seed.term,
-    genre: seed.kind === "genre" ? seed.term : "",
-    owner: seed.owners[0],
-    owners: seed.owners,
-    ownerNames: seed.ownerNames,
-    reason: seedReason(seed),
+    ...attribution(seed),
   };
+}
+
+// Catalog mode: the seed artist and similar artists, or the seed genre, from our own database.
+async function catalogSeed(seed) {
+  return (await crowdSeedTracks(seed, RESULTS_PER_SEED)).map((track) => ({ ...track, ...attribution(seed) }));
 }
 
 async function searchSeed(seed) {
@@ -132,6 +148,7 @@ async function searchSeed(seed) {
 
 export async function POST(request) {
   try {
+    if (!isTrustedRequestOrigin(request)) return apiError("FORBIDDEN");
     const { user, email } = await getAuthenticatedAccount(request);
     const rateLimit = await isRateLimited(`crowd-radio:${email}`, {
       windowMs: 5 * 60_000,
@@ -140,7 +157,7 @@ export async function POST(request) {
     if (rateLimit.limited) {
       return apiError("RATE_LIMITED", {
         retryAfter: rateLimit.retryAfter,
-        message: "HayKasa Crowd is refreshing too often. Please wait a moment.",
+        message: "HeyKasa Crowd is refreshing too often. Please wait a moment.",
       });
     }
 
@@ -149,35 +166,41 @@ export async function POST(request) {
     if (!isJamCode(code)) {
       throw new ApiRouteError("VALIDATION_ERROR", { message: "A valid room code is required." });
     }
-    const seeds = validatedSeeds(body?.seeds);
+    if (!Array.isArray(body?.profiles) || body.profiles.length > 100) return apiError("VALIDATION_ERROR");
     const room = await JamRoom.findOne({
       code,
       closed: false,
       expiresAt: { $gt: new Date() },
       members: String(user._id),
-    }).select("_id").lean();
+    }).select("_id members").lean();
     if (!room) {
       throw new ApiRouteError("NOT_FOUND", { message: "This Jam is no longer available." });
     }
 
-    const key = cacheKey(code, seeds);
+    const profiles = await verifyCrowdProfiles(body.profiles, jamPublicKey(), String(room._id), { memberIds: room.members });
+    const blended = blendProfiles(profiles, { maxSeeds: MAX_SEEDS_PER_REQUEST });
+    const seeds = validatedSeeds(blended.seeds);
+    const key = cacheKey(room._id, seeds, blended.owners);
     const cached = readCache(key);
     if (cached) {
-      return NextResponse.json({ ...cached, cached: true });
+      return NextResponse.json({ ...cached, cached: true }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
     // One failing seed (quota, network) must not empty the room's station.
-    const settled = await Promise.allSettled(seeds.map((seed) => searchSeed(seed)));
+    const settled = await Promise.allSettled(seeds.map((seed) => (catalogEnabled() ? catalogSeed(seed) : searchSeed(seed))));
     const tracks = settled.flatMap((entry) => (entry.status === "fulfilled" ? entry.value : []));
     if (tracks.length === 0) {
       const rateLimited = settled.some((entry) => entry.status === "rejected" && entry.reason?.status === 429);
       throw new ApiRouteError(rateLimited ? "RATE_LIMITED" : "BAD_GATEWAY", {
-        message: "HayKasa Crowd could not reach YouTube right now. Please try again shortly.",
+        message: catalogEnabled()
+          ? "HeyKasa Crowd found no songs for the room's taste right now. Please try again shortly."
+          : "HeyKasa Crowd could not reach YouTube right now. Please try again shortly.",
       });
     }
 
     const value = {
       tracks,
+      owners: blended.owners,
       seeds: seeds.map(({ term, kind, owners, ownerNames }) => ({
         term,
         kind,
@@ -187,8 +210,8 @@ export async function POST(request) {
       })),
     };
     writeCache(key, value);
-    return NextResponse.json({ ...value, cached: false });
+    return NextResponse.json({ ...value, cached: false }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
-    return handleApiError(error, "HayKasa Crowd radio");
+    return handleApiError(error, "HeyKasa Crowd radio");
   }
 }

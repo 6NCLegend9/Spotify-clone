@@ -51,7 +51,7 @@ export async function POST(request) {
                     verificationTokenExpires: null,
                 },
             },
-            { new: true },
+            { returnDocument: "after" },
         ).select("_id");
 
         if (!user) {

@@ -37,7 +37,9 @@ async function deckCase({play, resumeContext, graph, resolveAsset, metadata = tr
   await tick(); if (metadata) listeners.get('loadedmetadata')();
   return {deck, media, events, failures, listeners, requests, cancelled, timers};
 }
-function recoveryCase() {
+// catalogAlternate: what the same song's catalog lookup returns for errors 100/101/150.
+// mode ('youtube' | 'catalog'): run the real resolveAlternateUpload against the routes' replies instead of the stub.
+function recoveryCase({catalogAlternate = null, mode = null} = {}) {
   const queue = load('src/utils/playerQueue.mjs');
   const policy = load('src/utils/youtubePlaybackError.mjs', {'./playerQueue.mjs':queue});
   const source = fs.readFileSync(path.join(root, 'src/components/MusicPlayer/YouTubePlayer.jsx'), 'utf8');
@@ -47,10 +49,10 @@ function recoveryCase() {
     return source.slice(first, last);
   };
   const intervals = new Map(), timeouts = new Map(); let timerId = 0, now = 0, playerState = 1, outputRatio = 1;
-  const calls = {reloads:0, searches:0, advances:0, manualSkips:0, stops:0, pauses:0};
+  const calls = {reloads:0, searches:0, catalogLookups:0, brokenReports:0, advances:0, manualSkips:0, stops:0, pauses:0, toasts:0};
   const player = {provider:'youtube', getCurrentTime:()=>0, getPlayerState:()=>playerState, getVideoData:()=>({video_id:context.videoRef.current.id}), playVideo(){}, unMute(){},
     loadVideoById(){ calls.reloads++; }, pauseVideo(){ calls.pauses++; }};
-  const toast = ()=>{}; toast.error = ()=>{};
+  const toast = ()=>{ calls.toasts++; }; toast.error = ()=>{};
   const context = {
     ...queue, ...policy, Set, console, toast,
     window:{
@@ -63,17 +65,41 @@ function recoveryCase() {
     endFadeOccurrenceRef:{current:null}, MEDIA_PLAYER_STATES:{PLAYING:1}, playerVideoId:value=>value.getVideoData().video_id,
     userPausedRef:{current:false}, trackChangeUntilRef:{current:0}, isJamGuestRef:{current:false},
     failureResolveRef:{current:null}, sameIdRetryRef:{current:null}, alternateAttemptRef:{current:{identity:null}},
-    abortCrossfade(){}, clearActiveBufferTimers(){}, markExpectPlaying(){},
+    playbackOwner:'guest', queueMode:'radio', queueManualEnd:false, playbackContext:null,
+    asyncPlaybackLifetimeRef:{current:{}}, jamRef:{current:null}, accountStorageGeneration:()=>0,
+    abortCrossfade(){}, clearActiveBufferTimers(){}, markExpectPlaying(){}, crossfadeArrivalRef:{current:null},
     setPlayerError(value){ if (value) calls.stops++; },
     playPause:value=>({type:'playPause', value}), replaceCurrentYoutubeTrack:value=>({type:'replace', value}),
     dispatch(action){
       // Replacements preserve the queue occurrence, as the production reducer does.
       if (action.type === 'replace') context.videoRef.current = {...context.videoRef.current, ...action.value};
     },
-    resolveAlternateUpload:async()=>{ calls.searches++; return {id:`alternate0${calls.searches}`, title:'Synthetic alternate'}; },
-    store:{getState:()=>({settings:{explicitContent:true}})}, isTrackAllowed:()=>true,
+    // Catalog-only lookups (errors 100/101/150) find nothing unless a case sets catalogAlternate.
+    resolveAlternateUpload:async(_track, _rejected, options={})=>{
+      if (options.catalogOnly) { calls.catalogLookups++; return context.catalogAlternate || null; }
+      calls.searches++; return {id:`alternate0${calls.searches}`, title:'Synthetic alternate'};
+    },
+    requestJson:async(url)=>{ if (url === '/api/catalog/broken') calls.brokenReports++; else throw Error(`Unexpected request ${url}`); return {}; },
+    catalogAlternate:null,
+    store:{getState:()=>({settings:{explicitContent:true,privateSession:false},player:{
+      playbackOwner:'guest',youtubeVideo:context.videoRef.current,playbackIntentRevision:0,
+      queueMode:'radio',queueManualEnd:false,playbackContext:null,
+    }})}, isTrackAllowed:()=>true,
     playNextOrContinueRef:{current:async()=>{ calls.advances++; return true; }},
   };
+  if (mode) Object.assign(context, {
+    decodeTrackFields:load('src/utils/text.js').decodeTrackFields,
+    buildYoutubeSearchUrl:load('src/utils/youtubeSearchUrl.mjs', {'./youtubeSearchPurpose.mjs':load('src/utils/youtubeSearchPurpose.mjs')}, {URLSearchParams}).buildYoutubeSearchUrl,
+    // Alternates answers with its mode; every search finds a new video (in catalog mode, another song).
+    requestJson:async(url)=>{
+      const {pathname} = new URL(url, 'http://localhost');
+      if (pathname === '/api/catalog/broken') { calls.brokenReports++; return {}; }
+      if (pathname === '/api/catalog/alternates') { calls.catalogLookups++; return {tracks:[], source:mode === 'catalog' ? 'catalog' : 'off'}; }
+      if (pathname !== '/api/youtube-search') throw Error(`Unexpected request ${url}`);
+      calls.searches++;
+      return {results:[{id:`alternate0${calls.searches}`, title:'Synthetic alternate'}], ...(mode === 'catalog' ? {source:'catalog'} : {})};
+    },
+  });
   context.video = context.videoRef.current;
   context.useEffect = effect => { context.fadeInEffect = effect; };
   const advance = milliseconds => {
@@ -91,9 +117,10 @@ function recoveryCase() {
     now = until;
   };
   // Exercise production callbacks rather than reproducing their branching here.
-  vm.runInNewContext(part('const cancelFade = () =>', 'const emptyRecovery =')
+  vm.runInNewContext(part('const capturePlaybackScope =', 'const isPageHidden =')
+    + part('const cancelFade = () =>', 'const emptyRecovery =')
     + part('const fadeOutThenSkip = (run) =>', 'const handleNext =')
-    + part('const handlePlaybackFailure = async', 'handlePlaybackFailureRef.current = handlePlaybackFailure;')
+    + part(mode ? 'const resolveAlternateUpload = async' : 'const handlePlaybackFailure = async', 'handlePlaybackFailureRef.current = handlePlaybackFailure;')
     + part('// Fade a newly-started track in from silence', 'const seekOnCurrentTrack =')
     + '\nglobalThis.fail = handlePlaybackFailure; globalThis.skip = fadeOutThenSkip;', context);
   return {context, policy, calls, intervals,
@@ -126,7 +153,7 @@ function recoveryCase() {
       assert(query.isWellFormed(),'Truncation must not split a Unicode surrogate pair');
       assert.equal(query.normalize('NFC'),query,'Queries normalize before applying the API length budget');
       assert(/\b(?:similar songs|similar music|similar artists songs)$/.test(query),'Truncation preserves the server radio classifier suffix and its artist diversity behavior');
-      const url = new URL(buildYoutubeSearchUrl({q:query,type:'video'},'radio'),'https://haykasa.vercel.app');
+      const url = new URL(buildYoutubeSearchUrl({q:query,type:'video'},'radio'),'https://heykasa.vercel.app');
       assert.equal(readSearchOptions(url.searchParams).query,query,'The production URL and parser accept each generated query');
     }
   }
@@ -156,12 +183,20 @@ function recoveryCase() {
   assert.equal(bob.youtubeVideo,null,'Switching accounts cannot keep the previous account track');
   assert.equal(playerReducer(alice,restorePlayback({owner:'guest',snapshot:null})).youtubeVideo,null,'Signing out clears personal playback');
   assert.equal(playerReducer(adopted,restorePlayback({owner:null,snapshot:null})).youtubeVideo,null,'Explicit account-data clearing still clears the guest selection');
+  // What each provider error says, and the label of its YouTube link ('' hides it; undefined means "Open YouTube").
+  const copy = {
+    100:['This video was removed or made private.', 'Skip to the next song, or search for another version.', ''],
+    101:["This video can't play inside HeyKasa.", 'Its owner only allows it on YouTube. Play it there, or skip to the next song.', 'Play on YouTube'],
+    153:['YouTube could not verify this player.', 'Try opening HeyKasa in your browser, or open the video on YouTube.', undefined],
+  };
+  copy[150] = copy[101];
   for (const code of [100, '100', 101, '101', 150, '150', 153, '153']) {
     const recovery = recoveryCase();
     for (const attempts of [0, 2, 99]) {
       const result = recovery.policy.youtubePlaybackFailurePolicy({code, sameIdAttempts:attempts, alternateAttempts:attempts});
       assert.equal(result.action, 'fatalUI', `Provider error ${code} stops at every recovery budget`);
       assert.equal(result.error.canRetry, Number(code) === 153, `Provider error ${code} only offers a useful same-upload manual retry`);
+      assert.deepEqual([result.error.message, result.error.detail, result.error.youtubeLinkLabel], copy[code], `Provider error ${code} copy and YouTube link`);
     }
     const before = {...recovery.context.videoRef.current};
     await recovery.context.fail({code});
@@ -170,18 +205,38 @@ function recoveryCase() {
     assert.equal(recovery.context.userPausedRef.current, true);
     assert.deepEqual(recovery.context.videoRef.current, before, 'Terminal errors preserve the selected song and queue occurrence');
     assert.equal(recovery.calls.reloads + recovery.calls.searches + recovery.calls.advances, 0, `Provider error ${code} must not reload, search alternate uploads or consume the queue`);
+    const unplayable = Number(code) !== 153;
+    assert.equal(recovery.calls.catalogLookups, unplayable ? 1 : 0, `Provider error ${code} looks for the same song's other catalog videos only when the video itself is unplayable`);
+    assert.equal(recovery.calls.brokenReports, unplayable ? 1 : 0, `Provider error ${code} reports the video for a YouTube-confirmed dead check only when unplayable`);
   }
-  for (const code of [2, 5, 999, 'stall']) {
+  {
+    // Another catalog video of the same song replaces a removed one in place; no search, no queue advance.
     const recovery = recoveryCase();
-    const selectedOccurrence = recovery.context.videoRef.current.queueEntryId;
+    const occurrence = recovery.context.videoRef.current.queueEntryId;
+    recovery.context.catalogAlternate = {id:'catalog0002', title:'Synthetic track'};
+    await recovery.context.fail({code:100});
+    assert.equal(recovery.context.videoRef.current.id, 'catalog0002', 'The same song plays from its other catalog video');
+    assert.equal(recovery.context.videoRef.current.queueEntryId, occurrence, 'The swap keeps the queue occurrence');
+    assert.equal(recovery.calls.stops + recovery.calls.searches + recovery.calls.advances, 0, 'A catalog swap neither stops, searches nor advances');
+    assert.equal(recovery.calls.catalogLookups, 1);
+  }
+  // The real alternate lookup. YouTube mode keeps its bounded upload search; catalog mode never searches,
+  // because there a search finds other songs, so the stalled song stays selected.
+  for (const mode of ['youtube', 'catalog']) for (const code of [2, 5, 999, 'stall']) {
+    const recovery = recoveryCase({mode});
+    const before = {...recovery.context.videoRef.current};
     for (let attempt=0; attempt<24 && recovery.calls.stops === 0; attempt++) await recovery.context.fail({code});
-    assert.equal(recovery.calls.searches, 3, `Transient error ${code} retains its bounded alternate budget`);
-    assert.equal(recovery.calls.reloads, code === 'stall' ? 0 : 8, 'Each of the four attempted uploads has at most two same-ID retries');
+    const youtube = mode === 'youtube';
+    assert.equal(recovery.calls.searches, youtube ? 3 : 0, `Transient error ${code} in ${mode} mode: bounded alternate budget, no search loop`);
+    assert.equal(recovery.calls.catalogLookups, youtube ? 3 : 1, `Transient error ${code} in ${mode} mode asks the catalog once per alternate attempt`);
+    assert.equal(recovery.calls.toasts, recovery.calls.searches, 'Only a real swap announces "Trying another upload"');
+    assert.equal(recovery.calls.reloads, code === 'stall' ? 0 : youtube ? 8 : 2, 'Each attempted upload has at most two same-ID retries');
     assert.equal(recovery.calls.advances, 0, 'Exhausted recovery must not advance the queue and restart its budget');
     assert.equal(recovery.calls.stops, 1, 'Exhausted recovery must surface the failure');
     assert.equal(recovery.calls.pauses, 1);
     assert.equal(recovery.context.userPausedRef.current, true);
-    assert.equal(recovery.context.videoRef.current.queueEntryId, selectedOccurrence, 'Bounded alternate recovery preserves the selected queue occurrence');
+    assert.equal(recovery.context.videoRef.current.queueEntryId, before.queueEntryId, 'Bounded alternate recovery preserves the selected queue occurrence');
+    if (!youtube) assert.deepEqual(recovery.context.videoRef.current, before, 'Catalog mode keeps the stalled song rather than swapping in another one');
   }
   {
     const recovery = recoveryCase();
@@ -213,6 +268,12 @@ function recoveryCase() {
   startup.setPlayerState(3); startup.startFadeIn();
   startup.setPlayerState(1); startup.advance(1200);
   assert.equal(startup.outputRatio(), 1, 'An uninterrupted startup fade must still reach the selected output volume');
+  const crossfaded = recoveryCase();
+  const fullVolume = crossfaded.outputRatio();
+  crossfaded.context.crossfadeArrivalRef.current = crossfaded.context.queueEntryIdentity(crossfaded.context.video);
+  crossfaded.startFadeIn();
+  assert.equal(crossfaded.outputRatio(), fullVolume, 'A song that arrived by crossfade must not be faded in from silence again');
+  assert.equal(crossfaded.context.crossfadeArrivalRef.current, null, 'The crossfade arrival marker is used once');
   assert.equal(startup.calls.manualSkips, 0);
   const {shouldDeferYoutubeResume:defer,authenticatedPlaybackOwner:owns} = load('src/utils/youtubeResumePolicy.mjs');
   for(const provider of ['native','youtube',undefined]) for(const authenticated of [true,false]) {
@@ -231,6 +292,29 @@ function recoveryCase() {
     const {supportedMediaProfile} = load('src/components/MusicPlayer/media/mediaCapabilities.mjs',{}, {document:{createElement:()=>({canPlayType:type=>types.some(prefix=>type.startsWith(prefix))?'probably':''})}});
     assert.equal(supportedMediaProfile('audio'),expected);
   }
+  // Android reports unknown decoder duration as zero. The resolver's known
+  // duration must still bound initial resume and later seeks.
+  for (const [nativeDuration, assetDuration, expected] of [[0,180,180],[NaN,180,180],[90,180,90],[0,0,0],[0,Infinity,0]]) {
+    const durationCase=await deckCase({metadata:false,resolveAsset:async request=>({receipt:'duration',asset:{url:`https://example.invalid/${request.videoId}`,duration:assetDuration,expiresAt:Date.now()+300000}})});
+    durationCase.media.duration=nativeDuration;
+    durationCase.deck.seekTo(12);
+    durationCase.listeners.get('loadedmetadata')();
+    assert.equal(durationCase.deck.getDuration(),expected,'A positive decoder duration wins; otherwise use a finite positive resolver duration');
+    assert.equal(durationCase.media.currentTime,Math.min(12,Math.max(0,expected-.1)),'Unknown decoder duration must not erase a valid resume position');
+    durationCase.deck.seekTo(200);
+    assert.equal(durationCase.media.currentTime,Math.max(0,expected-.1),'Seeking remains bounded by known duration, or zero when all duration is unknown');
+    durationCase.deck.destroy();
+  }
+  const durationReload=await deckCase({metadata:false});
+  durationReload.media.duration=0;
+  durationReload.listeners.get('loadedmetadata')();
+  durationReload.deck.loadVideoById({videoId:'lmnopqrstuv',startSeconds:24});
+  await tick();
+  durationReload.listeners.get('loadedmetadata')();
+  assert.equal(durationReload.deck.getDuration(),180);
+  assert.equal(durationReload.media.currentTime,24,'Source reload preserves its requested resume when native duration remains unknown');
+  assert.equal(durationReload.media.paused,false);
+  durationReload.deck.destroy();
   const success=await deckCase();success.deck.playVideo();await tick();assert.equal(success.media.paused,false);success.deck.pauseVideo();assert.equal(success.media.paused,true);success.deck.destroy();
   const denied=Object.assign(new Error('gesture required'),{name:'NotAllowedError'});
   for(const options of [{play:()=>{throw denied}}, {play:()=>Promise.reject(denied)}, {graph:true,resumeContext:()=>{throw denied}}, {graph:true,resumeContext:()=>Promise.reject(denied),play:()=>{throw denied}}]) {

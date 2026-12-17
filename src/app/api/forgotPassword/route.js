@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { after } from "next/server";
 import bcrypt from "bcryptjs";
 import User from "@/models/User";
 import mailSender from "@/utils/mailSender";
@@ -67,27 +68,30 @@ export async function POST(request) {
     await user.save();
 
     const url = getAppLink(`/reset-password/${resetToken}`, request);
-    try {
-      await mailSender(
-        user.email,
-        "Reset Password - HayKasa",
-        getResetPasswordTemplate(url, {
-          logoUrl: getPublicAssetUrl("/icon-192x192.png", request),
-          lightPillarUrl: getPublicAssetUrl("/email-light-pillar.png", request),
-        }),
-      );
-    } catch {
-      await User.updateOne(
-        { _id: user._id, resetPasswordToken: resetTokenHash },
-        {
-          $set: {
-            resetPasswordToken: previousToken,
-            resetPasswordExpires: previousExpiry,
+    const template = getResetPasswordTemplate(url, {
+      logoUrl: getPublicAssetUrl("/icon-192x192.png", request),
+      lightPillarUrl: getPublicAssetUrl("/email-light-pillar.png", request),
+    });
+    // Mail goes out after the reply, so the response time does not reveal whether the email has an account.
+    after(async () => {
+      try {
+        await mailSender(
+          user.email,
+          "Reset Password - HeyKasa",
+          template,
+        );
+      } catch {
+        await User.updateOne(
+          { _id: user._id, resetPasswordToken: resetTokenHash },
+          {
+            $set: {
+              resetPasswordToken: previousToken,
+              resetPasswordExpires: previousExpiry,
+            },
           },
-        },
-      ).catch(() => {});
-      return apiSuccess(null, RESET_REQUEST_RESPONSE);
-    }
+        ).catch(() => {});
+      }
+    });
 
     return apiSuccess(null, RESET_REQUEST_RESPONSE);
   } catch (error) {
@@ -138,14 +142,19 @@ export async function PUT(request) {
         resetPasswordExpires: { $gt: Date.now() },
       },
       {
+        // The reset link reached this inbox, which proves it is the owner's: verify the
+        // email, so an unverified sign-up by someone else cannot keep the address.
         $set: {
           password: hashedPassword,
           resetPasswordToken: null,
           resetPasswordExpires: null,
+          isVerified: true,
+          verificationToken: null,
+          verificationTokenExpires: null,
         },
         $inc: { sessionVersion: 1 },
       },
-      { new: true },
+      { returnDocument: "after" },
     ).select("_id");
 
     if (!user) {

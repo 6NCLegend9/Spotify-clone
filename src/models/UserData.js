@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { BAR_CHOICES, TRANSITION_STYLES } from "../utils/transitions.mjs";
+import { MAX_SAVED_TRANSITIONS, VIDEO_ID } from "../utils/transitionStore.mjs";
 
 const fileSchema = new mongoose.Schema(
     {
@@ -26,6 +28,22 @@ const fileSchema = new mongoose.Schema(
             default: [],
             validate: (values) => values.length <= 1000,
         },
+        // Friends are mutual: both accounts list each other. The code is the private invite link.
+        friends: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "user" }], default: [], validate: (values) => values.length <= 200 },
+        friendCode: { type: String, index: { unique: true, sparse: true } },
+        // Opt-in yearly totals for "Your Year"; written only while listening insights are on.
+        yearStats: {
+            type: [{
+                _id: false,
+                year: Number,
+                seconds: { type: Number, min: 0 },
+                plays: { type: Number, min: 0 },
+                months: { type: [Number], validate: (values) => values.length <= 12 },
+                tracks: { type: [{ _id: false, id: String, plays: Number, seconds: Number }], validate: (values) => values.length <= 200 },
+            }],
+            default: [],
+            validate: (values) => values.length <= 2,
+        },
         searches: {
             type: [String],
             default: []
@@ -46,10 +64,6 @@ const fileSchema = new mongoose.Schema(
                 ref: "playlist"
             }
         ],
-        language: {
-            type: Array,
-            default: []
-        },
         genres: {
             type: [String],
             default: []
@@ -58,16 +72,6 @@ const fileSchema = new mongoose.Schema(
             {
                 type: mongoose.Schema.Types.ObjectId,
                 ref: "genre"
-            }
-        ],
-        tags: {
-            type: [String],
-            default: []
-        },
-        tagIds: [
-            {
-                type: mongoose.Schema.Types.ObjectId,
-                ref: "tag"
             }
         ],
         followedArtists: {
@@ -100,6 +104,19 @@ const fileSchema = new mongoose.Schema(
             default: []
         },
         snoozedUntil: { type: Map, of: Date, default: {} },
+        // Song-to-song transitions the user saved in the editor; oldest dropped past the cap.
+        transitions: {
+            type: [{
+                _id: false,
+                from: { type: String, required: true, match: VIDEO_ID },
+                to: { type: String, required: true, match: VIDEO_ID },
+                style: { type: String, required: true, enum: TRANSITION_STYLES },
+                bars: { type: Number, required: true, enum: BAR_CHOICES },
+                updatedAt: { type: Date, default: Date.now },
+            }],
+            default: [],
+            validate: (values) => values.length <= MAX_SAVED_TRANSITIONS,
+        },
         explicitContent: {
             type: Boolean,
             default: false
@@ -109,8 +126,8 @@ const fileSchema = new mongoose.Schema(
             eqBands: { type: [Number], default: [0, 0, 0, 0, 0, 0], validate: (bands) => bands.length === 6 },
             dataSaver: { type: Boolean, default: false },
             audioOnly: { type: Boolean, default: false },
-            wifiOnlyDownloads: { type: Boolean, default: false },
             normalization: { type: String, enum: ["quiet", "normal", "loud"], default: "normal" },
+            normalizeLoudness: { type: Boolean, default: false },
             monoAudio: { type: Boolean, default: false },
             explicitContent: { type: Boolean, default: false },
             privateSession: { type: Boolean, default: false },
@@ -122,9 +139,15 @@ const fileSchema = new mongoose.Schema(
             captions: { type: Boolean, default: false },
             fadeEnabled: { type: Boolean, default: true },
             fadeSeconds: { type: Number, min: 0, max: 12, default: 0.8 },
+            crossfadeSeconds: { type: Number, min: 0, max: 6, default: 0 },
+            transitionStyle: { type: String, enum: ["auto", "fade", "rise", "blend"], default: "auto" },
             discordPresence: { type: Boolean, default: false },
             discordPresenceConsent: { type: Boolean, default: false },
             browserNotifications: { type: Boolean, default: false },
+            shareListening: { type: Boolean, default: false },
+            kasaMixBlend: { type: String, enum: ["familiar", "balanced", "new"], default: "balanced" },
+            kasaMixLength: { type: Number, enum: [25, 50, 100], default: 50 },
+            kasaMixSkipArtists: { type: [String], default: [], validate: (values) => values.length <= 20 },
         },
     },
     { timestamps: true, toJSON: { flattenMaps: true } }
@@ -132,5 +155,6 @@ const fileSchema = new mongoose.Schema(
 
 fileSchema.index({ playlists: 1 });
 fileSchema.index({ likedPlaylists: 1 });
+fileSchema.index({ friends: 1 });
 
 export default mongoose.models.userData || mongoose.model("userData", fileSchema, "userData");

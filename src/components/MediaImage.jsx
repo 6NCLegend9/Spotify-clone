@@ -12,6 +12,7 @@ export default function MediaImage({
   size = "mq",
   className = "",
   onError,
+  onLoad,
   ...props
 }) {
   const optimizedSrc = youtubeThumb(src, size) || src;
@@ -33,6 +34,14 @@ export default function MediaImage({
       src={currentSrc}
       alt={alt}
       className={className}
+      onLoad={(event) => {
+        // Some unavailable videos return a tiny, decodable placeholder instead of an error.
+        if (currentSrc.includes("hqdefault.jpg") && event.currentTarget.naturalWidth <= 120) {
+          setCurrentSrc(FALLBACK_IMAGE);
+          return;
+        }
+        onLoad?.(event);
+      }}
       onError={(event) => {
         if (typeof currentSrc === "string" && currentSrc.includes("maxresdefault.jpg")) {
           setCurrentSrc(currentSrc.replace("maxresdefault.jpg", "hqdefault.jpg"));

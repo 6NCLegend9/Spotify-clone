@@ -1,54 +1,70 @@
-import { fetchManualDesktopDownload } from "../../../../utils/desktopManualDownload.mjs";
-import { fetchVerifiedDesktopGithubRelease } from "../../../../utils/desktopReleaseTrust.mjs";
+import { fetchLatestDesktopPreview } from "../../../../utils/desktopManualDownload.mjs";
+import { fetchVerifiedDesktopGithubRelease, githubFetch } from "../../../../utils/desktopReleaseTrust.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const RETRY_AFTER_SECONDS = "180";
+
+const verifiedRelease = (channel) => fetchVerifiedDesktopGithubRelease(channel, { fetchImpl: githubFetch });
+
+// { installer } when a build is available; { failed: true } when GitHub could not be asked
+// (rate limit, outage), so the visitor is told to retry instead of getting an old installer.
 async function availableInstaller() {
+  let failed = false;
   try {
-    const verified = await fetchVerifiedDesktopGithubRelease("stable");
-    if (verified?.bundle?.installerUrl) return verified.bundle.installerUrl;
+    const verified = await verifiedRelease("stable");
+    if (verified?.bundle?.installerUrl) return { installer: verified.bundle.installerUrl };
   } catch (error) {
     console.error(JSON.stringify({
       level: "error",
       msg: "desktop_download_release_lookup_failed",
       error: error instanceof Error ? error.message : String(error),
     }));
+    // Signed releases are configured: a failed or tampered stable lookup must not quietly
+    // hand out the unsigned preview instead. Without the key no stable release can verify.
+    if (process.env.HEYKASA_DESKTOP_MANIFEST_HMAC_SECRET) return { failed: true };
+    failed = true;
   }
+  // No signed stable release yet: serve the newest verified unsigned build.
   try {
-    const manual = await fetchManualDesktopDownload();
-    return manual?.installerUrl || "";
+    const preview = await fetchLatestDesktopPreview(verifiedRelease);
+    if (preview?.installerUrl) return { installer: preview.installerUrl };
   } catch (error) {
-    console.error(JSON.stringify({ level: "error", msg: "desktop_manual_download_lookup_failed",
+    console.error(JSON.stringify({ level: "error", msg: "desktop_preview_lookup_failed",
       error: error instanceof Error ? error.message : String(error) }));
-    return "";
+    failed = true;
   }
+  return { failed };
+}
+
+function unavailable(failed, body) {
+  return {
+    status: failed ? 503 : 404,
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...(failed ? { "Retry-After": RETRY_AFTER_SECONDS } : {}),
+    },
+    body: failed
+      ? { title: "Download busy", message: "The download is busy right now. Try again in a few minutes." }
+      : body,
+  };
 }
 
 export async function GET() {
-  const installer = await availableInstaller();
+  const { installer, failed } = await availableInstaller();
   if (installer) return new Response(null, { status: 302, headers: { Location: installer, "Cache-Control": "no-store" } });
-
-  return Response.json({
+  const { status, headers, body } = unavailable(failed, {
     title: "Installer unavailable",
-    message: "No HayKasa Windows installer is available. Please try again later.",
-  }, {
-    status: 404,
-    headers: {
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+    message: "No HeyKasa Windows installer is available. Please try again later.",
   });
+  return Response.json(body, { status, headers });
 }
 
 export async function HEAD() {
-  const installer = await availableInstaller();
+  const { installer, failed } = await availableInstaller();
   if (installer) return new Response(null, { status: 302, headers: { Location: installer, "Cache-Control": "no-store" } });
-  return new Response(null, {
-    status: 404,
-    headers: {
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  const { status, headers } = unavailable(failed);
+  return new Response(null, { status, headers });
 }

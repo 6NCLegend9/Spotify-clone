@@ -12,6 +12,8 @@ const disablePwa =
 const scriptSources = [
   "'self'",
   "'unsafe-inline'",
+  // taglib-wasm reads tags from the user's own files (Your files); WebAssembly needs this.
+  "'wasm-unsafe-eval'",
   "https://www.youtube.com",
 ];
 const discordBridgeSources = isProduction
@@ -30,7 +32,7 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src ${scriptSources.join(" ")}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: heykasa-media: https://i.ytimg.com https://yt3.ggpht.com https://lh3.googleusercontent.com https://api.dicebear.com https://avatars.githubusercontent.com https://images.unsplash.com",
+  "img-src 'self' data: blob: heykasa-media: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://api.dicebear.com https://avatars.githubusercontent.com",
   "font-src 'self' data:",
   `media-src 'self' blob: https://*.googlevideo.com ${mediaSources.join(" ")}`,
   `connect-src 'self' https://www.googleapis.com https://*.youtube.com https://*.googlevideo.com https://*.supabase.co wss://*.supabase.co ${discordBridgeSources.join(" ")} ${mediaSources.join(" ")}`,
@@ -48,7 +50,11 @@ function securityHeaders({ allowFraming = false } = {}) {
     : `${contentSecurityPolicy}; frame-ancestors 'self'`;
   return [
     { key: "X-Content-Type-Options", value: "nosniff" },
-    ...(allowFraming ? [] : [{ key: "X-Frame-Options", value: "SAMEORIGIN" }]),
+    ...(allowFraming ? [] : [
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      // Pages we open (Google sign-in, links) can't reach back into this window.
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+    ]),
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     {
       key: "Permissions-Policy",
@@ -68,6 +74,7 @@ function securityHeaders({ allowFraming = false } = {}) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  devIndicators: false, // Keep the development badge off the mobile tabs and player.
   distDir: process.env.NEXT_BUILD_DIR || ".next",
   poweredByHeader: false,
   turbopack: {
@@ -94,9 +101,9 @@ const nextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "i.ytimg.com" },
       { protocol: "https", hostname: "yt3.ggpht.com" },
+      { protocol: "https", hostname: "yt3.googleusercontent.com" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
       { protocol: "https", hostname: "api.dicebear.com" },
-      { protocol: "https", hostname: "images.unsplash.com" },
     ],
   },
   async headers() {

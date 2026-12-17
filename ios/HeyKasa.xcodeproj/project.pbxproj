@@ -1,0 +1,300 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D00000000000000000000002 /* StreamResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000001 /* StreamResolver.swift */; };
+		D00000000000000000000012 /* AudioSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000011 /* AudioSearch.swift */; };
+		D00000000000000000000022 /* YouTubeAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000021 /* YouTubeAudio.swift */; };
+		D00000000000000000000032 /* OpusCAF.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000000000031 /* OpusCAF.swift */; };
+		B00000000000000000000002 /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* Catalog.swift */; };
+		B00000000000000000000004 /* Catalog in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003 /* Catalog */; };
+		AAAAAAAAAAAAAAAAAAAAAAAC /* HeyKasaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAAAB /* HeyKasaApp.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAAAF /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAAAE /* Models.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA11 /* MusicStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA10 /* MusicStore.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA13 /* Queue.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA12 /* Queue.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA15 /* Imports.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA14 /* Imports.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA17 /* Service.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA16 /* Service.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA1A /* Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA19 /* Playback.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA1C /* VideoSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA1B /* VideoSurface.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA1F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA1E /* Theme.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA21 /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA20 /* Home.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA23 /* Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA22 /* Search.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA25 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA24 /* Library.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA27 /* NowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA26 /* NowPlaying.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA29 /* Panels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA28 /* Panels.swift */; };
+		AAAAAAAAAAAAAAAAAAAAAA2C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA2B /* Assets.xcassets */; };
+		AAAAAAAAAAAAAAAAAAAAAA2E /* ShipporiMinchoB1-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA2D /* ShipporiMinchoB1-Bold.ttf */; };
+		AAAAAAAAAAAAAAAAAAAAAA30 /* ShipporiMinchoB1-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA2F /* ShipporiMinchoB1-OFL.txt */; };
+		AAAAAAAAAAAAAAAAAAAAAA32 /* ZenKakuGothicNew-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA31 /* ZenKakuGothicNew-Regular.ttf */; };
+		AAAAAAAAAAAAAAAAAAAAAA34 /* ZenKakuGothicNew-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA33 /* ZenKakuGothicNew-Medium.ttf */; };
+		AAAAAAAAAAAAAAAAAAAAAA36 /* ZenKakuGothicNew-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA35 /* ZenKakuGothicNew-Bold.ttf */; };
+		AAAAAAAAAAAAAAAAAAAAAA38 /* ZenKakuGothicNew-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA37 /* ZenKakuGothicNew-OFL.txt */; };
+		AAAAAAAAAAAAAAAAAAAAAA41 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA40 /* PrivacyInfo.xcprivacy */; };
+		AAAAAAAAAAAAAAAAAAAAAA72 /* YouTubePlayer.html in Resources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA71 /* YouTubePlayer.html */; };
+		C00000000000000000000002 /* TapChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000001; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		D00000000000000000000001 /* StreamResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamResolver.swift; sourceTree = "<group>"; };
+		D00000000000000000000011 /* AudioSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSearch.swift; sourceTree = "<group>"; };
+		D00000000000000000000021 /* YouTubeAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeAudio.swift; sourceTree = "<group>"; };
+		D00000000000000000000031 /* OpusCAF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpusCAF.swift; sourceTree = "<group>"; };
+		B00000000000000000000001 /* Catalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
+		B00000000000000000000003 /* Catalog */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Catalog; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAAAB /* HeyKasaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HeyKasaApp.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAAAE /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Models.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA10 /* MusicStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MusicStore.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA12 /* Queue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Queue.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA14 /* Imports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Imports.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA16 /* Service.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Service.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA19 /* Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Playback.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA1B /* VideoSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VideoSurface.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA1E /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Theme.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA20 /* Home.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Home.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA22 /* Search.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Search.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA24 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Library.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA26 /* NowPlaying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NowPlaying.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA28 /* Panels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Panels.swift"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA2B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA2D /* ShipporiMinchoB1-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ShipporiMinchoB1-Bold.ttf"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA2F /* ShipporiMinchoB1-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ShipporiMinchoB1-OFL.txt"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA31 /* ZenKakuGothicNew-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZenKakuGothicNew-Regular.ttf"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA33 /* ZenKakuGothicNew-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZenKakuGothicNew-Medium.ttf"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA35 /* ZenKakuGothicNew-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ZenKakuGothicNew-Bold.ttf"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA37 /* ZenKakuGothicNew-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ZenKakuGothicNew-OFL.txt"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA3F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA40 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA71 /* YouTubePlayer.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "YouTubePlayer.html"; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAAA3 /* HeyKasa.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HeyKasa.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C00000000000000000000001 /* TapChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/TapChecks.swift; sourceTree = "<group>"; };
+		C00000000000000000000003 /* HeyKasaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HeyKasaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AAAAAAAAAAAAAAAAAAAAAAA6 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C00000000000000000000006 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AAAAAAAAAAAAAAAAAAAAAAAD /* Core */ = {isa = PBXGroup; children = (
+				AAAAAAAAAAAAAAAAAAAAAAAE /* Models.swift */,
+				B00000000000000000000001 /* Catalog.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA10 /* MusicStore.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA12 /* Queue.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA14 /* Imports.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA16 /* Service.swift */,
+			); path = Core; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA18 /* Player */ = {isa = PBXGroup; children = (
+				AAAAAAAAAAAAAAAAAAAAAA19 /* Playback.swift */,
+				D00000000000000000000001 /* StreamResolver.swift */,
+				D00000000000000000000011 /* AudioSearch.swift */,
+				D00000000000000000000021 /* YouTubeAudio.swift */,
+				D00000000000000000000031 /* OpusCAF.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA1B /* VideoSurface.swift */,
+			); path = Player; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA1D /* UI */ = {isa = PBXGroup; children = (
+				AAAAAAAAAAAAAAAAAAAAAA1E /* Theme.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA20 /* Home.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA22 /* Search.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA24 /* Library.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA26 /* NowPlaying.swift */,
+				AAAAAAAAAAAAAAAAAAAAAA28 /* Panels.swift */,
+			); path = UI; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA2A /* Resources */ = {isa = PBXGroup; children = (
+				AAAAAAAAAAAAAAAAAAAAAA2B /* Assets.xcassets */,
+				AAAAAAAAAAAAAAAAAAAAAA71 /* YouTubePlayer.html */,
+				B00000000000000000000003 /* Catalog */,
+				AAAAAAAAAAAAAAAAAAAAAA2D /* ShipporiMinchoB1-Bold.ttf */,
+				AAAAAAAAAAAAAAAAAAAAAA2F /* ShipporiMinchoB1-OFL.txt */,
+				AAAAAAAAAAAAAAAAAAAAAA31 /* ZenKakuGothicNew-Regular.ttf */,
+				AAAAAAAAAAAAAAAAAAAAAA33 /* ZenKakuGothicNew-Medium.ttf */,
+				AAAAAAAAAAAAAAAAAAAAAA35 /* ZenKakuGothicNew-Bold.ttf */,
+				AAAAAAAAAAAAAAAAAAAAAA37 /* ZenKakuGothicNew-OFL.txt */,
+			); path = Resources; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAA42 /* HeyKasa */ = {isa = PBXGroup; children = (
+				AAAAAAAAAAAAAAAAAAAAAAAB /* HeyKasaApp.swift */,
+				AAAAAAAAAAAAAAAAAAAAAAAD /* Core */,
+				AAAAAAAAAAAAAAAAAAAAAA18 /* Player */,
+				AAAAAAAAAAAAAAAAAAAAAA1D /* UI */,
+				AAAAAAAAAAAAAAAAAAAAAA2A /* Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA3F /* Info.plist */,
+				AAAAAAAAAAAAAAAAAAAAAA40 /* PrivacyInfo.xcprivacy */,
+			); path = HeyKasa; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAAA8 /* Products */ = {isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAAA3 /* HeyKasa.app */, C00000000000000000000003 /* HeyKasaUITests.xctest */, ); name = Products; sourceTree = "<group>"; };
+		AAAAAAAAAAAAAAAAAAAAAAA7 /* Project */ = {isa = PBXGroup; children = (
+				AAAAAAAAAAAAAAAAAAAAAA42 /* HeyKasa */,
+				C00000000000000000000001 /* TapChecks.swift */,
+				AAAAAAAAAAAAAAAAAAAAAAA8 /* Products */,
+			); sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AAAAAAAAAAAAAAAAAAAAAAA2 /* HeyKasa */ = {isa = PBXNativeTarget; buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAAA; buildPhases = (
+				AAAAAAAAAAAAAAAAAAAAAAA4 /* Sources */,
+				AAAAAAAAAAAAAAAAAAAAAAA6 /* Frameworks */,
+				AAAAAAAAAAAAAAAAAAAAAAA5 /* Resources */,
+			); buildRules = (); dependencies = (); name = HeyKasa; productName = HeyKasa; productReference = AAAAAAAAAAAAAAAAAAAAAAA3 /* HeyKasa.app */; productType = "com.apple.product-type.application"; };
+		C00000000000000000000004 /* HeyKasaUITests */ = {isa = PBXNativeTarget; buildConfigurationList = C00000000000000000000009; buildPhases = (
+				C00000000000000000000005 /* Sources */,
+				C00000000000000000000006 /* Frameworks */,
+			); buildRules = (); dependencies = (C00000000000000000000007, ); name = HeyKasaUITests; productName = HeyKasaUITests; productReference = C00000000000000000000003; productType = "com.apple.product-type.bundle.ui-testing"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AAAAAAAAAAAAAAAAAAAAAAA1 /* Project object */ = {isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 1600; TargetAttributes = { C00000000000000000000004 = { CreatedOnToolsVersion = 16.0; TestTargetID = AAAAAAAAAAAAAAAAAAAAAAA2; }; AAAAAAAAAAAAAAAAAAAAAAA2 = { CreatedOnToolsVersion = 16.0; }; }; }; buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA9; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = AAAAAAAAAAAAAAAAAAAAAAA7; productRefGroup = AAAAAAAAAAAAAAAAAAAAAAA8; projectDirPath = ""; projectRoot = ""; targets = (AAAAAAAAAAAAAAAAAAAAAAA2 /* HeyKasa */, C00000000000000000000004 /* HeyKasaUITests */, ); };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		AAAAAAAAAAAAAAAAAAAAAAA5 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				AAAAAAAAAAAAAAAAAAAAAA2C /* Assets.xcassets in Resources */,
+				B00000000000000000000004 /* Catalog in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA2E /* ShipporiMinchoB1-Bold.ttf in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA30 /* ShipporiMinchoB1-OFL.txt in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA32 /* ZenKakuGothicNew-Regular.ttf in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA34 /* ZenKakuGothicNew-Medium.ttf in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA36 /* ZenKakuGothicNew-Bold.ttf in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA38 /* ZenKakuGothicNew-OFL.txt in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA41 /* PrivacyInfo.xcprivacy in Resources */,
+				AAAAAAAAAAAAAAAAAAAAAA72 /* YouTubePlayer.html in Resources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		AAAAAAAAAAAAAAAAAAAAAAA4 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				AAAAAAAAAAAAAAAAAAAAAAAC /* HeyKasaApp.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAAAF /* Models.swift in Sources */,
+				B00000000000000000000002 /* Catalog.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA11 /* MusicStore.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA13 /* Queue.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA15 /* Imports.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA17 /* Service.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA1A /* Playback.swift in Sources */,
+				D00000000000000000000002 /* StreamResolver.swift in Sources */,
+				D00000000000000000000012 /* AudioSearch.swift in Sources */,
+				D00000000000000000000022 /* YouTubeAudio.swift in Sources */,
+				D00000000000000000000032 /* OpusCAF.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA1C /* VideoSurface.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA1F /* Theme.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA21 /* Home.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA23 /* Search.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA25 /* Library.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA27 /* NowPlaying.swift in Sources */,
+				AAAAAAAAAAAAAAAAAAAAAA29 /* Panels.swift in Sources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
+		C00000000000000000000005 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (C00000000000000000000002, ); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		C00000000000000000000008 = {isa = PBXContainerItemProxy; containerPortal = AAAAAAAAAAAAAAAAAAAAAAA1; proxyType = 1; remoteGlobalIDString = AAAAAAAAAAAAAAAAAAAAAAA2; remoteInfo = HeyKasa; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		C00000000000000000000007 = {isa = PBXTargetDependency; target = AAAAAAAAAAAAAAAAAAAAAAA2; targetProxy = C00000000000000000000008; };
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		AAAAAAAAAAAAAAAAAAAAAA43 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+			}; name = Debug; };
+		AAAAAAAAAAAAAAAAAAAAAA44 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			}; name = Release; };
+		AAAAAAAAAAAAAAAAAAAAAA45 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HeyKasa/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.heykasa.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			}; name = Debug; };
+		AAAAAAAAAAAAAAAAAAAAAA46 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = HeyKasa/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.heykasa.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			}; name = Release; };
+		C0000000000000000000000A /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.heykasa.ios.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = HeyKasa;
+			}; name = Debug; };
+		C0000000000000000000000B /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.heykasa.ios.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = HeyKasa;
+			}; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AAAAAAAAAAAAAAAAAAAAAAA9 /* Build configuration list for project HeyKasa */ = {isa = XCConfigurationList; buildConfigurations = (
+				AAAAAAAAAAAAAAAAAAAAAA43 /* Debug */,
+				AAAAAAAAAAAAAAAAAAAAAA44 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AAAAAAAAAAAAAAAAAAAAAAAA /* Build configuration list for target HeyKasa */ = {isa = XCConfigurationList; buildConfigurations = (
+				AAAAAAAAAAAAAAAAAAAAAA45 /* Debug */,
+				AAAAAAAAAAAAAAAAAAAAAA46 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		C00000000000000000000009 /* HeyKasaUITests */ = {isa = XCConfigurationList; buildConfigurations = (
+				C0000000000000000000000A /* Debug */,
+				C0000000000000000000000B /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = AAAAAAAAAAAAAAAAAAAAAAA1 /* Project object */;
+}

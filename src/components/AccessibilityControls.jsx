@@ -7,7 +7,7 @@ const preferencesList = [
   {
     key: "largeText",
     title: "Larger text",
-    description: "Increase the base text size throughout HayKasa.",
+    description: "Increase the base text size throughout HeyKasa.",
   },
   {
     key: "highContrast",
@@ -43,7 +43,7 @@ export default function AccessibilityControls() {
             Display preferences
           </h2>
           <p className="mt-1 text-sm leading-6 text-[#c9d4de]">
-            These preferences apply across HayKasa and are saved in this browser when storage is
+            These preferences apply across HeyKasa and are saved in this browser when storage is
             available.
           </p>
         </div>
@@ -72,7 +72,7 @@ export default function AccessibilityControls() {
                 updatePreference(key, enabled);
                 setAnnouncement(`${title} ${enabled ? "enabled" : "disabled"}.`);
               }}
-              className="mt-0.5 h-5 w-5 shrink-0 accent-[#096192]"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-[#0E7385]"
             />
             <span>
               <span className="block text-sm font-semibold text-white">{title}</span>

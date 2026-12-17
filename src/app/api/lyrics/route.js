@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientKey, isRateLimited } from "@/utils/rateLimit";
+import { getClientKey, isRateLimited, rateLimitUserId } from "@/utils/rateLimit";
 import { parseArtistAndTitle, parseLrc, pickBestLyrics, plainToLines } from "@/utils/lyricsLookup";
 import {
   ApiRouteError,
@@ -10,7 +10,7 @@ import {
 const LRCLIB = "https://lrclib.net/api";
 const HEADERS = {
   Accept: "application/json",
-  "User-Agent": "HayKasa/1.0 (https://github.com/6NCLegend9/Spotify-clone)",
+  "User-Agent": "HeyKasa/1.0 (https://github.com/6NCLegend9/Spotify-clone)",
 };
 
 export const runtime = "nodejs";
@@ -109,7 +109,8 @@ export async function GET(request) {
       return apiError("VALIDATION_ERROR", { message: "A title or artist is required." });
     }
 
-    const rateLimit = await isRateLimited(getClientKey(request), { windowMs: 60_000, max: 24 });
+    const userId = await rateLimitUserId(request);
+    const rateLimit = await isRateLimited(getClientKey(request, "", userId), { windowMs: 60_000, max: 24 });
     if (rateLimit.limited) {
       return apiError("RATE_LIMITED", {
         retryAfter: rateLimit.retryAfter,

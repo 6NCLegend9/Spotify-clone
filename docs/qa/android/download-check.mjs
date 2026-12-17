@@ -4,9 +4,9 @@ const repo='6NCLegend9/Spotify-clone',sha='a'.repeat(40),hash='b'.repeat(64);
 const make=(source=sha,sourceDate='2026-10-20T10:00:00.000Z',buildDate=sourceDate)=>{
  const tag=`android-preview-${source}`;
  const metadata={schemaVersion:1,sourceSha:source,workflowRunId:123,artifactId:456,artifactSha256:'c'.repeat(64),apkSha256:hash,apkSizeBytes:12345,sourceCommittedAt:sourceDate,buildCreatedAt:buildDate,androidApis:[33,36]};
- return {draft:false,prerelease:true,tag_name:tag,target_commitish:source,author:{login:'github-actions[bot]'},body:`<!-- haykasa-android-preview:v1 ${JSON.stringify(metadata)} -->`,assets:[{name:'HayKasa-Android.apk',state:'uploaded',size:12345,digest:`sha256:${hash}`,browser_download_url:`https://github.com/${repo}/releases/download/${tag}/HayKasa-Android.apk`}]};
+ return {draft:false,prerelease:true,tag_name:tag,target_commitish:source,author:{login:'github-actions[bot]'},body:`<!-- haykasa-android-preview:v1 ${JSON.stringify(metadata)} -->`,assets:[{name:'HeyKasa-Android.apk',state:'uploaded',size:12345,digest:`sha256:${hash}`,browser_download_url:`https://github.com/${repo}/releases/download/${tag}/HeyKasa-Android.apk`}]};
 };
-const legacy=make();legacy.tag_name='android-preview';legacy.body='Legacy notes';legacy.assets[0].browser_download_url=`https://github.com/${repo}/releases/download/android-preview/HayKasa-Android.apk`;
+const legacy=make();legacy.tag_name='android-preview';legacy.body='Legacy notes';legacy.assets[0].browser_download_url=`https://github.com/${repo}/releases/download/android-preview/HeyKasa-Android.apk`;
 assert.equal(androidDownloadFromRelease(make()).buildCommit,sha);assert.equal(androidDownloadFromRelease(legacy).legacy,true);
 const metadata=(release,mutate)=>{const value=JSON.parse(release.body.match(/(\{.*\})/)[1]);mutate(value);release.body=`<!-- haykasa-android-preview:v1 ${JSON.stringify(value)} -->`};
 const invalid=[

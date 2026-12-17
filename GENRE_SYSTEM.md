@@ -39,7 +39,7 @@ Indexes:
 
 ### Tags collection
 
-`src/models/Tag.js` is intentionally separate from genres. Tags express information that can cross genre boundaries: mood, era, scene, production, instrumentation, language, region, or theme.
+Tags are a planned collection, kept separate from genres (the earlier `Tag` model and `/api/tags` route were removed unused). Tags express information that can cross genre boundaries: mood, era, scene, production, instrumentation, language, region, or theme.
 
 ```js
 {
@@ -92,7 +92,7 @@ db.artists.createIndex({ genreIds: 1 });
 db.artists.createIndex({ tagIds: 1 });
 ```
 
-`UserData` keeps readable `genres` and `tags` arrays for current recommendation/search behavior and `genreIds` and `tagIds` for canonical joins.
+`UserData` keeps a readable `genres` array for current recommendation/search behavior and `genreIds` for canonical joins; `tags`/`tagIds` return with the tags collection.
 
 ## Major Genre Taxonomy
 
