@@ -27,6 +27,8 @@ jobs:
       - run: npm run audit:production
       - name: Verify service-worker precache traversal and revisions
         run: node --test scripts/check-precache-build.mjs
+      - name: Verify public APK downloads and private iOS access
+        run: node --test scripts/check-phone-downloads.mjs
       - name: Verify ODM security and application schema validation
         run: node --test scripts/check-mongoose-security.mjs
       - name: Verify authentication email serialization with the installed SDK

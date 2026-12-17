@@ -9,7 +9,7 @@ import { requestJson } from "@/services/http";
 const PHONE_APK_URL = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/[\w./-]+\.apk$/i.test(process.env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL || "")
   ? process.env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL : "";
 
-export default function AndroidAppCard() {
+export default function AndroidAppCard({ nativeUpdate }) {
   const [release, setRelease] = useState(null);
   const [status, setStatus] = useState("loading");
   const [retry, setRetry] = useState(0);
@@ -34,22 +34,23 @@ export default function AndroidAppCard() {
   return (
     <section aria-labelledby="android-app-heading" data-testid="android-download-card" className="mb-8 glass-panel rounded-xl p-5 sm:p-7">
       <h2 id="android-app-heading" className="flex items-center gap-3 text-xl font-semibold"><FiSmartphone className="settings-app-icon" aria-hidden="true" />HeyKasa for Android</h2>
-      <p className="mt-2 text-sm text-[#9aa8b5]">Keep HeyKasa on your phone with the Android app.</p>
+      <p className="mt-2 text-sm text-[#9aa8b5]">{nativeUpdate ? "Keep the native app installed to preserve your on-device library." : "Keep HeyKasa on your phone with the Android app."}</p>
+      {nativeUpdate && <div className="mt-5">{nativeUpdate}</div>}
       <div className="mt-6 rounded-lg border border-white/10 bg-black/10 p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-gray-100">Android 6.0+ · Preview{available && size ? ` · ${size}` : ""}</p>
             {available && <p className="mt-1 text-xs text-[#9aa8b5]" data-testid="android-preview-build">{build ? `Build ${build}${buildDate ? ` · ${buildDate} UTC` : ""}` : "Legacy preview · Build information unavailable"}</p>}
-            <p id="android-install-note" className="mt-2 text-xs leading-5 text-[#9aa8b5]">This preview APK is installed outside an app store. Samsung Auto Blocker can prevent installation with “Unknown app blocked”. You can use the web app without installing an APK. If you installed an earlier HayKasa or HeyKasa APK, uninstall it first: it was signed with a different key, so Android will not install this one over it. Your library stays in your account.</p>
+            <p id="android-install-note" className="mt-2 text-xs leading-5 text-[#9aa8b5]">This preview APK is installed outside an app store. Samsung Auto Blocker can prevent installation with “Unknown app blocked”. You can use the web app without installing an APK. {nativeUpdate ? "This separate preview opens the web player. Use the native Android download above to update the phone app." : "If you installed an earlier HayKasa or HeyKasa APK, uninstall it first: it was signed with a different key, so Android will not install this one over it. Your library stays in your account."}</p>
             <p role="status" className="mt-2 text-xs text-[#9aa8b5]">{status === "loading" ? "Checking download…" : !available ? "The Android download is temporarily unavailable. Please try again." : ""}</p>
           </div>
           {available ? (
-            <a href="/api/android/download" download="HeyKasa-Android.apk" aria-describedby="android-install-note" onClick={() => setInstallationHelpOpen(true)} className="btn-primary min-h-11 shrink-0 gap-2 px-4"><FiDownload size="1em" aria-hidden="true" />Download for Android</a>
+            <a href="/api/android/download" download="HeyKasa-Android.apk" aria-describedby="android-install-note" onClick={() => setInstallationHelpOpen(true)} className={`${nativeUpdate ? "btn-ghost" : "btn-primary"} min-h-11 shrink-0 gap-2 px-4`}><FiDownload size="1em" aria-hidden="true" />{nativeUpdate ? "Download web preview" : "Download for Android"}</a>
           ) : (
             <button type="button" disabled className="btn-primary min-h-11 shrink-0 gap-2 px-4 opacity-50"><FiDownload size="1em" aria-hidden="true" />{status === "loading" ? "Checking download…" : "Android download unavailable"}</button>
           )}
         </div>
-        {PHONE_APK_URL ? (
+        {!nativeUpdate && PHONE_APK_URL ? (
           <div data-testid="android-phone-download" className="mt-4 flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-gray-100">HeyKasa Phone · Android 8.0+ · Preview</p>

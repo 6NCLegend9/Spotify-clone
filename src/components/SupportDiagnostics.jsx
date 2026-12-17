@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Download, RefreshCw } from "lucide-react";
 import DesktopAppCard from "@/components/DesktopAppCard";
-import AndroidAppCard from "@/components/AndroidAppCard";
+import PhoneDownloads from "@/components/PhoneDownloads";
+import useAccountScope from "@/hooks/useAccountScope";
 import { getHeyKasaDesktopApi, getHeyKasaDesktopInfo } from "@/utils/desktopEnvironment";
 import { clearDiagnostics, diagnosticSnapshot } from "@/utils/diagnostics.mjs";
 
@@ -34,6 +35,7 @@ async function desktopDiagnosticSnapshot() {
 }
 
 export default function SupportDiagnostics() {
+  const account = useAccountScope();
   const [report, setReport] = useState(null);
   const refresh = async () => {
     const base = diagnosticSnapshot();
@@ -48,7 +50,7 @@ export default function SupportDiagnostics() {
   };
   return <>
     <DesktopAppCard />
-    <AndroidAppCard />
+    <PhoneDownloads key={account.key} />
     <details className="border-y border-[var(--hairline)] py-5" onToggle={(event) => { if (event.currentTarget.open) void refresh(); }}>
       <summary className="disclosure min-h-12 cursor-pointer py-3 text-base font-semibold">Support diagnostics</summary>
       {report && <>

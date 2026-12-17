@@ -65,3 +65,6 @@ next-env.d.ts
 *.keystore
 *.p12
 *.pfx
+*.ipa
+*.mobileprovision
+*.p8

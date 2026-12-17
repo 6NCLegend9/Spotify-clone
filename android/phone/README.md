@@ -13,7 +13,7 @@ Use PowerShell from the repository root with Java, Python and Android SDK 36 ins
 
 The script creates an Android FTS4 search index in the ignored build folder. It checks record counts against the iOS export and includes the Android index in the APK. Music streams separately. The script signs the APK with a local key stored in the current Windows profile. Preserve the key and access to the Windows profile for future updates.
 
-The APK and signing material live under `%LOCALAPPDATA%\HeyKasa\Android-Development`. Treat the private APK as personal. It includes the saved catalog metadata. It contains no account credentials.
+The APK and signing material live under `%LOCALAPPDATA%\HeyKasa\Android-Development`. Keep the key and signing material private. The [published Android build](../../docs/phone-downloads.md) includes a snapshot of public song metadata. Check the contents of every future build before publishing.
 
 ## Playback
 
