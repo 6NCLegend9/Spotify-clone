@@ -5,6 +5,10 @@ import Link from "next/link";
 import { Download as FiDownload, Smartphone as FiSmartphone } from "lucide-react";
 import { requestJson } from "@/services/http";
 
+// Ravxnyt's native phone app (android/phone), uploaded by hand to the public "heykasa-downloads" Blob store.
+const PHONE_APK_URL = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/[\w./-]+\.apk$/i.test(process.env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL || "")
+  ? process.env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL : "";
+
 export default function AndroidAppCard() {
   const [release, setRelease] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -45,6 +49,15 @@ export default function AndroidAppCard() {
             <button type="button" disabled className="btn-primary min-h-11 shrink-0 gap-2 px-4 opacity-50"><FiDownload size="1em" aria-hidden="true" />{status === "loading" ? "Checking download…" : "Android download unavailable"}</button>
           )}
         </div>
+        {PHONE_APK_URL ? (
+          <div data-testid="android-phone-download" className="mt-4 flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-gray-100">HeyKasa Phone · Android 8.0+ · Preview</p>
+              <p className="mt-1 text-xs leading-5 text-[#9aa8b5]">The new native phone app. It installs next to the app above, so you can keep both. The same installation steps apply.</p>
+            </div>
+            <a href={PHONE_APK_URL} download="HeyKasa-Phone.apk" rel="noopener" className="btn-ghost min-h-11 shrink-0 gap-2 px-4"><FiDownload size="1em" aria-hidden="true" />Download HeyKasa Phone</a>
+          </div>
+        ) : null}
         {status !== "loading" && !available ? <button type="button" onClick={() => setRetry(value => value + 1)} className="btn-ghost mt-3 min-h-11 px-4">Try again</button> : null}
         <Link href="/" className="btn-ghost mt-3 min-h-11 px-4">Use web app</Link>
         <details open={installationHelpOpen} onToggle={event => setInstallationHelpOpen(event.currentTarget.open)} className="mt-3 border-t border-white/10 pt-3 text-sm">
