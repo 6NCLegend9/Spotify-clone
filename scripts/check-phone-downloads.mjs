@@ -86,3 +86,23 @@ test("local files survive link expiry but are never served on the network or in 
   local.headers.set("sec-fetch-site", "cross-site");
   assert.equal(await phoneRelease("ios", local, env), null);
 });
+
+test("phone app links: assetlinks names the phone app's signing key; the iPhone file needs a Team ID and keeps the API in Safari", async () => {
+  const android = await import("../src/app/.well-known/assetlinks.json/route.js");
+  const [entry] = await android.GET().json();
+  assert.equal(entry.target.package_name, "app.heykasa.phone");
+  assert.deepEqual(entry.target.sha256_cert_fingerprints, ["CB:98:77:1D:58:A1:C3:BE:07:6D:03:D9:FE:A5:B1:21:7E:F7:B2:08:20:EB:3E:A5:85:35:54:1E:F8:7D:63:F8"]);
+  const ios = await import("../src/app/.well-known/apple-app-site-association/route.js");
+  const saved = process.env.HEYKASA_IOS_APP_ID;
+  try {
+    delete process.env.HEYKASA_IOS_APP_ID;
+    assert.equal(ios.GET().status, 404);
+    process.env.HEYKASA_IOS_APP_ID = "not an id";
+    assert.equal(ios.GET().status, 404);
+    process.env.HEYKASA_IOS_APP_ID = "ABCDE12345.app.heykasa.ios";
+    const { applinks } = await ios.GET().json();
+    assert.deepEqual(applinks.details[0].appIDs, ["ABCDE12345.app.heykasa.ios"]);
+    assert.deepEqual(applinks.details[0].components[0], { "/": "/api/*", exclude: true });
+    assert.deepEqual(applinks.details[0].components.at(-1), { "/": "/*" });
+  } finally { if (saved === undefined) delete process.env.HEYKASA_IOS_APP_ID; else process.env.HEYKASA_IOS_APP_ID = saved; }
+});
