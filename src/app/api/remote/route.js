@@ -22,7 +22,11 @@ export async function GET(request) {
   try {
     const user = await getSessionUser(request);
     if (!user) return apiError("UNAUTHORIZED");
-    return NextResponse.json({ success: true, channel: channelFor(String(user._id)), publicKey: jamPublicKey() }, { headers: NO_STORE });
+    // The phone apps join the same realtime channel; the URL and anon key are the public values the website ships.
+    const url = String(process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim().replace(/\/+$/, "");
+    const key = String(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+    return NextResponse.json({ success: true, channel: channelFor(String(user._id)), publicKey: jamPublicKey(),
+      ...(url && key ? { realtime: { url, key } } : {}) }, { headers: NO_STORE });
   } catch (error) { return handleApiError(error, "open remote"); }
 }
 

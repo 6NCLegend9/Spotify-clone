@@ -2,7 +2,9 @@
 // Every message is checked here on the server and signed, like Jam events.
 import { allowlistedMediaUrl } from "./mediaUrl.mjs";
 
-export const REMOTE_ACTIONS = ["play", "pause", "next", "previous", "transfer", "pull"];
+export const REMOTE_ACTIONS = ["play", "pause", "next", "previous", "transfer", "pull", "seek", "volume", "queue"];
+export const REMOTE_MAX_UPCOMING = 20;
+export const REMOTE_MAX_ADD = 50;
 export const REMOTE_STALE_MS = 70_000;
 export const REMOTE_MAX_QUEUE = 100;
 const MAX_SECONDS = 86_400;
@@ -19,8 +21,11 @@ export function remotePresence(value) {
     channel: text(value.track.channel, 120),
     thumbnail: allowlistedMediaUrl(value.track.thumbnail),
   } : null;
+  const volume = Number.isInteger(value.volume) && value.volume >= 0 && value.volume <= 100 ? value.volume : null;
+  const upcoming = Array.isArray(value.upcoming) ? value.upcoming.filter((id) => typeof id === "string" && VIDEO.test(id)).slice(0, REMOTE_MAX_UPCOMING) : [];
   return { deviceId: value.deviceId, name: text(value.name, 40) || "Device", playing: value.playing === true, track: track?.title ? track : null,
-    position: seconds(value.position), duration: seconds(value.duration), ...(value.jam === true ? { jam: true } : {}) };
+    position: seconds(value.position), duration: seconds(value.duration), ...(value.jam === true ? { jam: true } : {}),
+    ...(volume === null ? {} : { volume }), ...(upcoming.length ? { upcoming } : {}) };
 }
 
 // A device in a Jam ignores transfer and pull (the Jam owns its queue), so music can't move to or from it.
@@ -32,13 +37,26 @@ function transferState(state) {
     || !state.queue.every((id) => typeof id === "string" && VIDEO.test(id))
     || !Number.isInteger(state.index) || state.index < 0 || state.index >= state.queue.length
     || typeof state.position !== "number" || !(state.position >= 0 && state.position <= MAX_SECONDS) || typeof state.playing !== "boolean") return null;
-  return { queue: [...state.queue], index: state.index, position: state.position, playing: state.playing };
+  if (state.radio !== undefined && typeof state.radio !== "boolean") return null;
+  return { queue: [...state.queue], index: state.index, position: state.position, playing: state.playing, ...(state.radio === true ? { radio: true } : {}) };
 }
 
 export function remoteCommand(value) {
   if (!value || typeof value !== "object" || !DEVICE.test(value.deviceId || "") || !DEVICE.test(value.target || "")
     || value.deviceId === value.target || !REMOTE_ACTIONS.includes(value.action)) return null;
   const command = { deviceId: value.deviceId, target: value.target, action: value.action };
+  if (value.action === "seek") {
+    return typeof value.position === "number" && value.position >= 0 && value.position <= MAX_SECONDS ? { ...command, position: value.position } : null;
+  }
+  if (value.action === "volume") {
+    return Number.isInteger(value.volume) && value.volume >= 0 && value.volume <= 100 ? { ...command, volume: value.volume } : null;
+  }
+  if (value.action === "queue") {
+    const ids = Array.isArray(value.ids) ? value.ids : [];
+    if (ids.length < 1 || ids.length > REMOTE_MAX_ADD || !ids.every((id) => typeof id === "string" && VIDEO.test(id))) return null;
+    if (!["next", "queue", "end"].includes(value.mode)) return null;
+    return { ...command, ids: [...ids], mode: value.mode };
+  }
   if (value.action !== "transfer") return command;
   const state = transferState(value.state);
   return state ? { ...command, state } : null;

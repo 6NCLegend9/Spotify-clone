@@ -91,14 +91,16 @@ export async function connectRemote(onCommand) {
 
 export function whenRemoteReady(callback) { if (connection) connection.onReady = callback; }
 
-export function publishPresence({ playing, track, position = 0, duration = 0, jam = false }) {
+export function publishPresence({ playing, track, position = 0, duration = 0, jam = false, volume = null, upcoming = [] }) {
   return send("presence", { deviceId: selfDeviceId(), name: deviceName(navigator.userAgent), playing: Boolean(playing), position, duration, ...(jam ? { jam: true } : {}),
+    ...(Number.isInteger(volume) ? { volume } : {}), ...(upcoming.length ? { upcoming } : {}),
     track: track ? { id: track.id, title: track.title, channel: track.channel || track.artist || "", thumbnail: track.thumbnail || "" } : null }).catch(() => false);
 }
 
-// `state` only for "transfer": { queue, index, position, playing }.
-export function sendRemoteCommand(target, action, state) {
-  return send("command", { deviceId: selfDeviceId(), target, action, ...(state ? { state } : {}) }).catch(() => false);
+// `extra` carries the action's fields: { state } for "transfer", { position } for "seek", { volume } (0-100) for "volume",
+// { ids, mode: "next" | "end" } for "queue".
+export function sendRemoteCommand(target, action, extra = {}) {
+  return send("command", { ...extra, deviceId: selfDeviceId(), target, action }).catch(() => false);
 }
 
 // The player dock's live clock, so a handover starts where this device is now.
