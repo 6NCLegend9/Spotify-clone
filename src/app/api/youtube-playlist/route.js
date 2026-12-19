@@ -103,7 +103,8 @@ export async function GET(request) {
     }
 
     const playlistId = request.nextUrl.searchParams.get("id");
-    if (catalogEnabled()) return await catalogPlaylist(playlistId);
+    // Top charts, New releases, genres and decades are catalog lists in either mode; YouTube has no playlist "top".
+    if (catalogEnabled() || catalogListId(playlistId)) return await catalogPlaylist(playlistId);
 
     if (!hasYouTubeApiKey()) {
       return apiError("SERVICE_UNAVAILABLE", {

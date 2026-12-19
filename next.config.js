@@ -35,7 +35,8 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: heykasa-media: https://i.ytimg.com https://yt3.ggpht.com https://yt3.googleusercontent.com https://lh3.googleusercontent.com https://api.dicebear.com https://avatars.githubusercontent.com",
   "font-src 'self' data:",
   `media-src 'self' blob: https://*.googlevideo.com ${mediaSources.join(" ")}`,
-  `connect-src 'self' https://www.googleapis.com https://*.youtube.com https://*.googlevideo.com https://*.supabase.co wss://*.supabase.co ${discordBridgeSources.join(" ")} ${mediaSources.join(" ")}`,
+  // i.ytimg.com: the service worker fetches thumbnails for the offline cache, and its fetches follow connect-src.
+  `connect-src 'self' https://i.ytimg.com https://www.googleapis.com https://*.youtube.com https://*.googlevideo.com https://*.supabase.co wss://*.supabase.co ${discordBridgeSources.join(" ")} ${mediaSources.join(" ")}`,
   "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
