@@ -304,13 +304,20 @@ test("catalog mode: an auto-filled playlist gets songs of its theme's genres", a
   assert.deepEqual(youtube.calls, []);
 });
 
-test("flag off: the same routes still take the YouTube path and never read the catalog", async () => {
+test("flag off: YouTube playlist IDs and playlist auto-fill take the YouTube path and never read the catalog", async () => {
   catalogMode(false);
-  const playlist = await src("app/api/youtube-playlist/route.js").GET(get("/api/youtube-playlist?id=genre%3Arock"));
+  const playlist = await src("app/api/youtube-playlist/route.js").GET(get("/api/youtube-playlist?id=PLabcdefghijklmnop"));
   assert.equal(playlist.status, 503);
   state.account = { user: { _id: "alice" }, userData: { _id: "data", playlists: [], genres: [] } };
   await src("app/api/userPlaylists/route.js").POST(post("/api/userPlaylists", { name: "Loud", category: "Rock", autoFill: true }));
   assert.deepEqual(state.created[0].songs, []);
   assert.deepEqual(youtube.calls, ["key", "search", "search", "search"]);
   assert.equal(state.reads, 0);
+});
+
+test("flag off: Top charts, New releases, genre and decade lists still open from the catalog", async () => {
+  catalogMode(false);
+  const playlist = await src("app/api/youtube-playlist/route.js").GET(get("/api/youtube-playlist?id=genre%3Arock"));
+  assert.equal(playlist.status, 200);
+  assert.ok(state.reads > 0);
 });
