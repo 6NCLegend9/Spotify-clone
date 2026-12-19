@@ -81,3 +81,10 @@ test("sign-out deletes every cache the worker fills", async () => {
     delete globalThis.window;
   }
 });
+
+test("the service worker may fetch the thumbnails it caches (its fetches follow connect-src)", async () => {
+  const { THUMBNAIL_HOST } = await import("../src/utils/offlineLibrary.mjs");
+  const config = (await import("node:fs")).readFileSync(new URL("../next.config.js", import.meta.url), "utf8");
+  const connect = config.match(/`connect-src ([^`]*)`/)?.[1] || "";
+  assert.ok(connect.split(/\s+/).includes(`https://${THUMBNAIL_HOST}`), `connect-src must allow https://${THUMBNAIL_HOST}`);
+});
