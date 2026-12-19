@@ -1,12 +1,14 @@
 # HeyKasa phone downloads
 
-Open `/settings#ios-app-heading` for phone updates. The existing Android web preview remains separate from the native app.
+Open Settings and choose **HeyKasa for Android** or **HeyKasa for iOS**.
 
 ## Public Android
 
-The website offers the native Android app only from the public Vercel Blob store `heykasa-downloads`, through `NEXT_PUBLIC_ANDROID_PHONE_APK_URL`; `/api/mobile/android/download` redirects there. Without that variable the Android row is hidden. Publish only a build with Song mode turned off: build 9 (`downloads/HeyKasa-Phone-9.apk`) still contains it and is not offered. No phone package is included in the web service worker.
+**Download for Android** uses `/api/mobile/android/download`. The redirect and QR code both point to the same signed `HeyKasa-Phone-9.apk` at a fixed Git commit. No Blob configuration or sign-in is required. This is native version 1.0.0, build 9 for Android 8.0+, including Song mode.
 
-Increment the version code, build with the existing phone key, and check the contents and signature before publishing a new APK. Update the file link, size, build and checksum together. Keep keys outside Git.
+The native app (`app.heykasa.phone`) can coexist with the old WebView preview. They have separate local data and signing identities. Keep `/api/android/manifest` and `/api/android/download` for the preview’s existing updater. The web service worker does not cache either package.
+
+Increment the version code, build with the existing phone key, and check the contents and signature before publishing a new APK. Update the pinned commit, filename, version, build, size and checksum in `src/utils/phoneDownloads.mjs` together. Run `node --test scripts/check-phone-downloads.mjs` to verify the file against the manifest. Keep keys outside Git.
 
 ## Private iPhone
 
@@ -27,4 +29,4 @@ Use **Install on iPhone** in Safari on a registered device. The Apple installer 
 
 Run `node --test scripts/check-phone-downloads.mjs`. On a production build with the same database, verify signed-out access returns `ios: null` and HTTP 404 for the IPA. Open the private invitation, check the downloaded file hash and try the installer on the registered iPhone. A team-protected Vercel preview cannot serve the Apple installer.
 
-During local development only, absolute paths in `HEYKASA_ANDROID_APK_FILE` and `HEYKASA_IOS_IPA_FILE` allow previews on a loopback-bound server without signing in. Production ignores these paths.
+During local development only, an absolute path in `HEYKASA_IOS_IPA_FILE` allows iPhone previews on a loopback-bound server without signing in. Production ignores this path.

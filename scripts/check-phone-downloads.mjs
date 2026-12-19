@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,14 +21,26 @@ const record = {
   expiresAt: "2099-01-01T00:00:00Z",
 };
 
-test("Android download is offered only from the public Blob store, without an account or database lookup", async () => {
-  assert.equal(await phoneRelease("android", request, production), null);
-  assert.equal(await phoneRelease("android", request, { ...production, NEXT_PUBLIC_ANDROID_PHONE_APK_URL: "https://evil.example/phone.apk" }), null);
-  const blob = "https://demo.public.blob.vercel-storage.com/phone.apk";
-  const release = await phoneRelease("android", request, { ...production, NEXT_PUBLIC_ANDROID_PHONE_APK_URL: blob });
-  assert.equal(release.remote, blob);
-  assert.equal(release.manifest.download, "/api/mobile/android/download");
-  assert.equal(release.manifest.qr, blob);
+test("the public Android download and QR code target the signed native build 9", async () => {
+  const { manifest, remote } = await phoneRelease("android", request, production);
+  assert.equal(manifest.filename, "HeyKasa-Phone-9.apk");
+  assert.equal(manifest.version, "1.0.0");
+  assert.equal(manifest.build, "9");
+  assert.equal(manifest.download, "/api/mobile/android/download");
+  assert.equal(remote, "https://raw.githubusercontent.com/6NCLegend9/Spotify-clone/7c11e1e0d0a6a488f2ff1f09b1707c4649a237f5/downloads/" + manifest.filename);
+  assert.equal(manifest.qr, remote);
+  const apk = await readFile(new URL("../downloads/" + manifest.filename, import.meta.url));
+  assert.equal(manifest.sizeBytes, apk.length);
+  assert.equal(manifest.sha256, createHash("sha256").update(apk).digest("hex"));
+});
+
+test("old Blob and local preview settings cannot substitute a different Android APK", async () => {
+  const expected = await phoneRelease("android", request, production);
+  const local = new Request("http://localhost/", { headers: { host: "localhost:3000" } });
+  for (const NODE_ENV of ["production", "development"]) {
+    const env = { ...production, NODE_ENV, NEXT_PUBLIC_ANDROID_PHONE_APK_URL: "https://demo.public.blob.vercel-storage.com/phone.apk" };
+    assert.deepEqual(await phoneRelease("android", local, env), expected);
+  }
 });
 
 test("guests and unapproved accounts get no IPA, even with a configured development URL", async () => {

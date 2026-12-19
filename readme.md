@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://heykasa.vercel.app"><img src="https://img.shields.io/badge/Open_in_browser-heykasa.vercel.app-3CC8D8?style=for-the-badge&labelColor=071328" alt="Open HeyKasa in your browser"></a>
   <a href="https://heykasa.vercel.app/api/desktop/download"><img src="https://img.shields.io/badge/Download-Windows-3CC8D8?style=for-the-badge&logo=windows&logoColor=white&labelColor=071328" alt="Download for Windows"></a>
-  <a href="https://heykasa.vercel.app/api/android/download"><img src="https://img.shields.io/badge/Download-Android-3CC8D8?style=for-the-badge&logo=android&logoColor=white&labelColor=071328" alt="Download for Android"></a>
+  <a href="https://heykasa.vercel.app/api/mobile/android/download"><img src="https://img.shields.io/badge/Download-Android-3CC8D8?style=for-the-badge&logo=android&logoColor=white&labelColor=071328" alt="Download for Android"></a>
 </p>
 
 <p align="center">
@@ -44,9 +44,9 @@ On top of that, the **Windows app** adds media keys (they also control Your file
 | --- | --- | --- |
 | **Web** | [heykasa.vercel.app](https://heykasa.vercel.app) | Works in any modern browser and can be installed as an app. |
 | **Windows 10/11** | [Download the installer](https://heykasa.vercel.app/api/desktop/download) | Updates itself. The installer isn't code-signed yet, so Windows may show a SmartScreen warning: choose **More info → Run anyway**. |
-| **Android 6.0+** | [Download the APK](https://heykasa.vercel.app/api/android/download) | Open the file to install it. On Samsung phones, turn off Auto Blocker first. |
+| **Android 8.0+** | [Download the APK](https://heykasa.vercel.app/api/mobile/android/download) | Open the APK to install native v1.0.0 (build 9). The older web preview can stay installed. |
 
-You can also get both apps from **Settings** inside HeyKasa, or from [Releases](https://github.com/6NCLegend9/Spotify-clone/releases).
+You can also get both apps from **Settings** inside HeyKasa. The Android preview on GitHub Releases is a separate WebView app.
 
 ## Run it locally
 
@@ -109,6 +109,8 @@ More detail is in [desktop/README.md](./desktop/README.md).
 
 ### Android app
 
+The website offers the [native phone app](./android/phone/README.md). The following commands build the separate WebView preview.
+
 You need JDK 21 and Android SDK 36.
 
 ```bash
@@ -124,7 +126,8 @@ More detail is in [android/README.md](./android/README.md).
 flowchart LR
     Web["Browser"] --> Site["HeyKasa website<br/>(Next.js)"]
     Win["Windows app<br/>(Electron)"] --> Site
-    And["Android app<br/>(WebView + Media3)"] --> Site
+    And["Android preview<br/>(WebView + Media3)"] --> Site
+    Phone["Native Android app<br/>(Jetpack Compose)"] --> API
     Site --> API["API routes"]
     API --> DB[("MongoDB")]
     API --> Cat[("Song catalog<br/>(MongoDB)")]
@@ -133,7 +136,7 @@ flowchart LR
 
 Songs play in YouTube's embedded player. Song details (search, artists, lists, radio) come from HeyKasa's own catalog when `CATALOG_SOURCE=database`, and from YouTube otherwise.
 
-There is one website, and the Windows and Android apps load it. Because of that, website changes reach every platform as soon as they're deployed. The apps add native features such as media keys, the tray, background audio and lock-screen controls. Those features only change when a new version of the app is released.
+The Windows app and Android web preview load the website. The native Android app has its own interface and connects to the API. Changes to that interface require an APK update.
 
 | Part | Built with |
 | --- | --- |
@@ -141,7 +144,7 @@ There is one website, and the Windows and Android apps load it. Because of that,
 | Accounts and data | NextAuth, MongoDB with Mongoose, SMTP email |
 | Listening together | Supabase Realtime |
 | Windows | Electron, electron-builder, electron-updater |
-| Android | Java, WebView, AndroidX Media3 |
+| Android | Kotlin, Jetpack Compose, AndroidX Media3 (native app) and Java, WebView, AndroidX Media3 (preview) |
 
 ## Project layout
 
