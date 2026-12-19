@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
 
-const blobApk = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/[\w./-]+\.apk$/i;
+// Pin the signed phone package independently of the WebView preview updater.
+const androidApk = "https://raw.githubusercontent.com/6NCLegend9/Spotify-clone/7c11e1e0d0a6a488f2ff1f09b1707c4649a237f5/downloads/HeyKasa-Phone-9.apk";
 
 // File downloads and the Safari installation page serve different purposes.
 // Only fixed, operator-configured packages can be served. Never accept a path
@@ -21,52 +22,46 @@ function localPreview(request, env) {
 }
 
 export async function phoneRelease(platform, request, env = process.env, now = Date.now()) {
-  if (platform !== "ios" && platform !== "android") return null;
-  const preview = localPreview(request, env);
-  if (env.NODE_ENV === "development" && !preview) return null;
-  const ios = platform === "ios";
-  if (!preview) {
-    // Hosted iOS is resolved only by the authenticated GridFS handler.
-    if (ios) return null;
-    // Public Android only from the Blob store: build 9 on GitHub still contains Song mode.
-    const remote = blobApk.test(env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL || "") ? env.NEXT_PUBLIC_ANDROID_PHONE_APK_URL : null;
-    if (!remote) return null;
+  if (platform === "android") {
     return {
-      remote,
+      remote: androidApk,
       manifest: {
-        build: null,
-        filename: "HeyKasa-Phone.apk",
-        sizeBytes: null,
+        version: "1.0.0",
+        build: "9",
+        filename: "HeyKasa-Phone-9.apk",
+        sizeBytes: 44352554,
+        sha256: "ba56045dcfd5df97a9ff0e26b1cffd6d8de7e6f21d6bddd95f1a9f2d9fb3c1dc",
         download: "/api/mobile/android/download",
-        qr: remote,
+        qr: androidApk,
       },
     };
   }
-  const ext = ios ? ".ipa" : ".apk";
-  const version = ios ? env.HEYKASA_IOS_BUILD : env.HEYKASA_ANDROID_PHONE_BUILD;
+  // Hosted iOS is resolved only by the authenticated GridFS handler.
+  if (platform !== "ios" || !localPreview(request, env)) return null;
+  const version = env.HEYKASA_IOS_BUILD;
   const build = /^\d{1,10}$/.test(version) ? version : null;
-  const file = ios ? env.HEYKASA_IOS_IPA_FILE : env.HEYKASA_ANDROID_APK_FILE;
-  const expiry = ios ? env.HEYKASA_IOS_EXPIRES : env.HEYKASA_ANDROID_PHONE_EXPIRES;
+  const file = env.HEYKASA_IOS_IPA_FILE;
+  const expiry = env.HEYKASA_IOS_EXPIRES;
   const expiresAt = expiry ? Date.parse(expiry) : null;
   const active = !expiry || expiresAt > now;
-  const remote = active ? httpsUrl(ios ? env.HEYKASA_IOS_IPA_URL : env.HEYKASA_ANDROID_APK_URL, ext) : null;
-  const install = active ? httpsUrl(ios ? env.HEYKASA_IOS_INSTALL_URL : env.HEYKASA_ANDROID_PHONE_URL) : null;
+  const remote = active ? httpsUrl(env.HEYKASA_IOS_IPA_URL, ".ipa") : null;
+  const install = active ? httpsUrl(env.HEYKASA_IOS_INSTALL_URL) : null;
   // A local preview can keep offering the saved file after the wireless
   // installer expires. Never read a development machine's files in production.
-  const local = preview && file?.toLowerCase().endsWith(ext)
+  const local = file?.toLowerCase().endsWith(".ipa")
     ? await stat(file).catch(() => null) : null;
   const localPath = local?.isFile() && local.size > 0 ? file : null;
   if (!localPath && !remote && !install) return null;
-  const filename = "HeyKasa-" + (ios ? "iOS" : "Android") + (build ? "-" + build : "") + ext;
+  const filename = "HeyKasa-iOS" + (build ? "-" + build : "") + ".ipa";
   return {
     localPath,
     remote,
     manifest: {
       build, filename,
       sizeBytes: localPath ? local.size : null,
-      download: localPath || remote ? "/api/mobile/" + platform + "/download" : null,
-      install: ios || (!remote && !localPath) ? install : null,
-      qr: ios ? install || remote : remote || install,
+      download: localPath || remote ? "/api/mobile/ios/download" : null,
+      install,
+      qr: install || remote,
       privateNetwork: [remote, install].some(url => url && new URL(url).hostname.endsWith(".ts.net")),
       expiresAt: active && (remote || install) ? expiresAt : null,
     },

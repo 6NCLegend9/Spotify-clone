@@ -144,27 +144,29 @@ Each native audio load retires the previous subscription and releases its ExoPla
 
 Submitting search text records the normalized query for authenticated, nonprivate sessions while retaining the results-page navigation. Guest and private-session submissions do not write history. These repairs do not change the source-playback activation requirements or establish live extraction, physical-device behavior, process restoration or suspended next-track continuation.
 
-## Public preview download
+## Website download and WebView preview updates
 
-Settings places **Download for Android** beside the Windows desktop download. `/api/android/download` serves a canonical GitHub Release redirect to the standalone `HeyKasa-Android.apk`; no GitHub account or ZIP extraction is needed. Samsung Auto Blocker can prevent sideloading, so the card includes installation guidance and a **Use web app** alternative.
+Settings offers the [native Android app](phone/README.md) through `/api/mobile/android/download`. See [phone downloads](../docs/phone-downloads.md) for the signed build and release process. Samsung Auto Blocker can prevent sideloading, so the card includes installation guidance and a **Use web app** alternative.
+
+The WebView preview uses a different package. Its updater still uses `/api/android/manifest` and `/api/android/download` for `HeyKasa-Android.apk`.
 
 After this workflow reaches `main`, each successful main Android build with passing APK/unit/lint and both Android 13/16 emulator jobs can publish an immutable `android-preview-<full-source-SHA>` prerelease. The publisher runs trusted main code, validates repository/run/source ancestry, exact jobs and SHA-bound artifact, archive/APK digests, APK signature and tag target. Existing APKs and tags are never overwritten. Manual dispatch requires an explicit successful main run ID. No signing keys belong in release assets or the repository.
 
-The manifest/download endpoints inspect at most 100 recent releases and accept only validated, bot-published versioned previews with canonical repository URLs and source/build/digest metadata. Selection uses source/build age so publishing an older run later does not replace a newer valid source build. Lookups revalidate after 300 seconds. The card displays the short source SHA and UTC build date. The legacy `android-preview` release remains a fallback until a valid versioned preview is available; it contains the older PR35 APK and does not acquire later fixes merely because code merged.
+The manifest/download endpoints inspect at most 100 recent releases and accept only validated, bot-published versioned previews with canonical repository URLs and source/build/digest metadata. Selection uses source/build age so publishing an older run later does not replace a newer valid source build. Lookups revalidate after 300 seconds. The legacy `android-preview` release remains a fallback until a valid versioned preview is available; it contains the older PR35 APK and does not acquire later fixes merely because code merged.
 
 Preview distribution is separate from installed-app updates. These APKs are debug-signed and CI debug keys are disposable; Android can require uninstalling an earlier preview before installing a separately signed build. Automatic native updates require the maintained production identity and Play distribution described above. The private/no-store manifest and GET/HEAD redirects contain no credentials and do not proxy APK bytes through Vercel.
 
 ### Samsung: “Unknown app blocked”
 
-This dialog comes from Samsung Auto Blocker before HeyKasa is installed. The downloadable preview is an APK from outside the Play Store or Galaxy Store. Auto Blocker can reject such installations even when an APK is correctly signed; changing the app's name or signature cannot override this phone policy. HeyKasa has no published store listing in this repository's distribution configuration.
+This dialog comes from Samsung Auto Blocker before HeyKasa is installed. Both the native phone app and WebView preview are distributed outside the Play Store and Galaxy Store. Auto Blocker can reject such installations even when an APK is correctly signed.
 
 Choose **Use web app** in Settings to continue in the browser without installing an APK or changing installation controls. This uses existing browser playback support and does not enable embedded YouTube background playback.
 
-If you choose to install the preview manually:
+#### Manual APK installation
 
 1. Review **Settings → Security and privacy → Auto Blocker** on the phone. Samsung requires this setting to be off to install APKs outside approved stores.
 2. Under **Install unknown apps**, allow the browser or file manager used to open the downloaded APK. Menu names vary across Android versions.
-3. Open `HeyKasa-Android.apk` in Downloads and follow Android's installation prompt.
+3. Open `HeyKasa-Phone-9.apk` for the native app or `HeyKasa-Android.apk` for the WebView preview in Downloads and follow Android's installation prompt.
 4. Restore your previous installation permissions and Auto Blocker setting after installation.
 
 HeyKasa cannot detect this dialog from the website, alter the phone's security settings, or guarantee installation on a restricted device. Store distribution requires a maintained release/upload key, a store developer account, and an approved listing. A Play Store or Galaxy Store download button must only be added after a real listing exists. The public preview can be older than the current source branch; these instructions do not replace its APK or add newer native fixes to it.

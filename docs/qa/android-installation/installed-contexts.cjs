@@ -84,7 +84,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
       await context.route("**/*", async route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin) return route.abort();
-        if (!url.pathname.startsWith("/api/") || url.pathname === "/api/android/download") return route.continue();
+        if (!url.pathname.startsWith("/api/") || url.pathname === "/api/mobile/android/download") return route.continue();
         const fixtures = {
           "/api/auth/session": { user: { id: "507f1f77bcf86cd799439013", name: "Installation QA", email: "qa@example.invalid" }, expires: "2099-01-01T00:00:00Z" },
           "/api/settings": { success: true, authenticated: true, settings: { privateSession: false, explicitContent: true }, genres: [] },
@@ -94,7 +94,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
           "/api/favourite": { success: true, data: { favourites: [] } },
           "/api/media/resolve": { enabled: false },
           "/api/desktop/manifest": { published: true, latest: "1.0.3", minimum: "1.0.0", desktopApiVersion: 1, downloadUrl: "/fixtures/HeyKasa-Setup-x64.exe", sizeBytes: 20971520, signed: true },
-          "/api/android/manifest": { available: true, downloadUrl: "/api/android/download", sizeBytes: 5026587, sha256: "a".repeat(64), preview: true, minimumAndroid: "6.0" },
+          "/api/mobile/manifest": { ios: null, android: { build: "9", version: "1.0.0", sizeBytes: 44352554, download: "/api/mobile/android/download", filename: "HeyKasa-Phone-9.apk", qr: "https://example.invalid/HeyKasa-Phone-9.apk" } },
         };
         return route.fulfill({ contentType: "application/json", body: JSON.stringify(fixtures[url.pathname] || { success: true, data: [] }) });
       });
@@ -107,7 +107,7 @@ module.exports = async function installedContexts({ browser, origin, output }) {
       const windowsDownload = page.getByRole("link", { name: "Download for Windows", exact: true });
       const androidDownload = page.locator("[data-testid='android-download-card']").getByRole("link", { name: "Download for Android", exact: true });
       await androidDownload.waitFor();
-      assert.equal(await androidDownload.getAttribute("href"), "/api/android/download", `${testCase.name}: explicit Settings APK download remains available`);
+      assert.equal(await androidDownload.getAttribute("href"), "/api/mobile/android/download", `${testCase.name}: explicit Settings APK download remains available`);
       const coverage = ["Settings APK download preserved", "no unhandled UI exceptions"];
 
       if (testCase.name === "windows-browser") {

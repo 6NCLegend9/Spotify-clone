@@ -25,11 +25,11 @@ server.stdout.pipe(log); server.stderr.pipe(log);
 // Serve APK bytes at the real same-origin HTTP boundary, before Next receives it.
 let downloadRequests = 0;
 const downloadBoundary = http.createServer((request, response) => {
-  if (new URL(request.url, origin).pathname === "/api/android/download") {
+  if (new URL(request.url, origin).pathname === "/api/mobile/android/download") {
     downloadRequests++;
     response.writeHead(200, {
       "content-type": "application/vnd.android.package-archive",
-      "content-disposition": 'attachment; filename="HeyKasa-Android.apk"',
+      "content-disposition": 'attachment; filename="HeyKasa-Phone-9.apk"',
       "content-length": syntheticApk.length,
       "cache-control": "no-store",
     });
@@ -87,14 +87,15 @@ const results = [];
       if (url.pathname === "/api/favourite") body = { success: true, data: { favourites: [] } };
       if (url.pathname === "/api/media/resolve") body = { enabled: false };
       if (url.pathname === "/api/desktop/manifest") body = { published: false };
-      if (url.pathname === "/api/android/manifest") {
+      if (url.pathname === "/api/mobile/ios/invite") return route.fulfill({ status: 403, json: { ok: false } });
+      if (url.pathname === "/api/mobile/manifest") {
         manifestRequests++;
         const mode = manifestMode;
         if (manifestGate) await manifestGate;
         if (mode === "error") return route.fulfill({ status: 503, headers: { "retry-after": "0" }, contentType: "application/json", body: JSON.stringify({ available: false, message: "Synthetic release lookup outage" }) });
-        body = mode === "unavailable" ? { available: false } : { available: true, downloadUrl: "/api/android/download", sizeBytes: 5026587, sha256: "a".repeat(64), preview: true, minimumAndroid: "6.0", buildCommit: "b".repeat(40), buildDate: "2026-10-20T10:00:00.000Z" };
+        body = mode === "unavailable" ? { android: null, ios: null } : { ios: null, android: { build: "9", version: "1.0.0", sizeBytes: 44352554, download: "/api/mobile/android/download", filename: "HeyKasa-Phone-9.apk", qr: "https://example.invalid/HeyKasa-Phone-9.apk" } };
       }
-      if (url.pathname === "/api/android/download") {
+      if (url.pathname === "/api/mobile/android/download") {
         // Some engines route downloads; all engines use the same local byte boundary.
         return route.continue();
       }
@@ -123,11 +124,17 @@ const results = [];
     releaseManifest(); manifestGate = null;
     const download = card.getByRole("link", { name: "Download for Android", exact: true });
     await download.waitFor();
-    assert.equal(await download.getAttribute("href"), "/api/android/download");
-    assert.equal(await download.getAttribute("aria-describedby"), "android-install-note", "Download is described by the Samsung installation note");
-    await card.getByText("Android 6.0+ · Preview · 4.8 MB", { exact: true }).waitFor();
-    await card.getByText(/Build bbbbbbb/).waitFor();
-    assert.match(await card.locator("[data-testid='android-preview-build']").innerText(), /2026.*UTC/);
+    assert.equal(await download.getAttribute("href"), "/api/mobile/android/download");
+    assert.equal(await download.getAttribute("aria-describedby"), "android-install-note android-samsung-note");
+    assert.equal(await page.locator('a[href="/api/android/download"]').count(), 0, "No WebView preview download");
+    assert.equal(await card.locator("a[download]").count(), 1, "One Android download");
+    for (const label of ["Native app · Android 8.0+", "v1.0.0", "Build 9", "44.4 MB"]) {
+      await card.getByText(label, { exact: true }).waitFor();
+    }
+    await card.getByRole("button", { name: "Show Android QR code" }).click();
+    await card.getByRole("img", { name: "Scan to install HeyKasa for Android" }).waitFor();
+    await assertFits("QR code");
+    await card.getByRole("button", { name: "Hide Android QR code" }).click();
     assert.equal(await details.evaluate(node => node.open), false, "Installation help starts collapsed");
     await summary.focus();
     await page.keyboard.press("Enter");
@@ -140,7 +147,7 @@ const results = [];
     await waitHelp(false);
 
     const [apk] = await Promise.all([page.waitForEvent("download"), download.click()]);
-    assert.equal(apk.suggestedFilename(), "HeyKasa-Android.apk", "Download preserves the APK filename");
+    assert.equal(apk.suggestedFilename(), "HeyKasa-Phone-9.apk", "Download preserves the APK filename");
     assert.equal(await apk.failure(), null, "Synthetic APK download completes");
     assert.equal(downloadRequests - previousDownloadRequests, 1, "A single click starts one APK download");
     const downloadedBytes = fs.readFileSync(await apk.path());
@@ -180,9 +187,15 @@ const results = [];
     assert.equal(manifestRequests, failedRequestCount + 1, "Retry makes exactly one fresh manifest request");
     assert.equal(await card.getByRole("button", { name: "Try again", exact: true }).count(), 0, "Successful retry clears the error action");
     await assertFits("successful retry");
+    if (device === "mobile") {
+      await page.goto(origin + "/settings?test=expired#ios-invite=" + "a".repeat(43), { waitUntil: "domcontentloaded" });
+      await page.getByTestId("ios-download-card").getByText("Couldn’t check iPhone access.").waitFor();
+      await download.waitFor();
+      assert.equal(await download.getAttribute("href"), "/api/mobile/android/download", "A bad iPhone invite cannot block Android");
+    }
     assert.equal(await page.getByText("Some account preferences couldn't sync.", { exact: false }).count(), 0, "Isolated account preferences sync successfully");
     assert.deepEqual(errors, [], "Production Settings UI has no unhandled exceptions");
-    results.push({ device, viewport, passed: true, coverage: ["loading", "pre-download Samsung explanation", "accessible download description", "keyboard help toggle", "download expands help", "APK filename and synthetic bytes", "browser fallback", "unavailable release", "lookup failure", "retry loading and recovery", "responsive layout", "no unhandled UI exceptions"] });
+    results.push({ device, viewport, passed: true, coverage: ["loading", "native build details and QR code", "pre-download Samsung explanation", "accessible download description", "keyboard help toggle", "download expands help", "APK filename and synthetic bytes", "browser fallback", "unavailable release", "lookup failure", "retry loading and recovery", "responsive layout", "no unhandled UI exceptions"] });
     await context.close();
   }
   results.push(...await installedContexts({ browser, origin, output }));
