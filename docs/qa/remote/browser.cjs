@@ -24,7 +24,8 @@ const stubs = {
   "@/components/Jam/JamProvider": "exports.useJam = () => null;",
   "@/hooks/useAccountScope": "exports.__esModule = true; exports.default = () => ({ status: 'authenticated', key: 'account:qa', owner: 'account:qa' });",
   "@/hooks/usePlaybackRequest": "exports.__esModule = true; exports.default = () => ({ begin: () => () => true });",
-  "@/redux/features/playerSlice": "exports.startYoutubePlayback = (payload) => ({ type: 'qa/start', payload });",
+  "@/redux/features/playerSlice": "exports.startYoutubePlayback = (payload) => ({ type: 'qa/start', payload }); exports.appendToQueue = (payload) => ({ type: 'qa/append', payload }); exports.playNextToQueue = (payload) => ({ type: 'qa/next', payload });",
+  "@/redux/features/settingsSlice": "exports.updateSetting = (payload) => ({ type: 'qa/setting', payload });",
   "@/services/libraryApi": "exports.hydrateYouTubeTracks = async (ids) => ids.map((id) => window.qaCatalog[id]).filter(Boolean);",
   // The realtime channel: whatever one page broadcasts, Node hands to the other page.
   "@/utils/supabaseClient": `
@@ -56,7 +57,9 @@ const player = (state = window.qaInitialPlayer, action) => {
   if (action.type === "qa/tick") return { ...state, position: state.position + action.payload };
   return state;
 };
-window.qaStore = createStore((state = {}, action) => ({ player: player(state.player, action) }));
+const settings = (state = { masterVolume: 1 }, action) => (action.type === "qa/setting" ? { ...state, [action.payload.key]: action.payload.value } : state);
+window.qaStore = createStore((state = {}, action) => ({ player: player(state.player, action), settings: settings(state.settings, action) }));
+window.addEventListener("heykasa:jam-seek", (event) => window.qaControls.push("seek:" + Math.round(event.detail.currentTime)));
 // The real player answers these events (media keys, Remote); this one only records them.
 window.addEventListener(DESKTOP_PLAY_PAUSE_EVENT, (event) => { window.qaControls.push(event.detail.playing ? "play" : "pause"); window.qaStore.dispatch({ type: "qa/playing", payload: event.detail.playing }); });
 window.addEventListener(DESKTOP_SKIP_EVENT, () => window.qaControls.push("next"));
@@ -95,7 +98,7 @@ createRoot(document.getElementById("root")).render(React.createElement("div", { 
           const body = request.postDataJSON();
           const payload = body.event === "presence" ? remotePresence(body.payload) : body.event === "command" ? remoteCommand(body.payload) : null;
           if (!payload) { refused.push(body); await route.fulfill({ status: 400, json: { success: false } }); return true; }
-          if (body.event === "command") commands.push({ from: name, action: payload.action, state: payload.state });
+          if (body.event === "command") commands.push({ from: name, action: payload.action, state: payload.state, position: payload.position, volume: payload.volume });
           await route.fulfill({ json: { success: true, data: sign(body.event, payload) } });
         }
         return true;
@@ -154,14 +157,36 @@ createRoot(document.getElementById("root")).render(React.createElement("div", { 
     await desktop.waitForFunction((name) => window.qaToasts.includes(`Playing on ${name}`), phoneName);
     results.push("Move to phone: queue, position and play state arrive; desktop pauses after the phone starts");
 
-    // Pull: the desktop takes the phone's music back with the band's Play here.
-    const desktopBand = desktop.getByRole("region", { name: "Playing on another device", exact: true });
-    await desktopBand.getByRole("button", { name: `Play here: Remote song 2, now on ${phoneName}`, exact: true }).click();
-    await desktop.waitForFunction(() => window.qaStore.getState().player.isPlaying && window.qaStore.getState().player.youtubeVideo?.id === "qaRemote002", null, { timeout: 15000 });
+    // Control: after Move to, the desktop steers the phone like Spotify Connect; the sound stays on the phone.
+    const dock = desktop.getByTestId("remote-controller");
+    await dock.waitFor();
+    await desktop.getByRole("region", { name: `Controlling ${phoneName}`, exact: true }).getByText(`Playing on ${phoneName}`, { exact: true }).waitFor();
+    await dock.getByText("Remote song 2", { exact: true }).waitFor();
+    await dock.getByRole("button", { name: `Pause on ${phoneName}`, exact: true }).click();
+    await phone.waitForFunction(() => window.qaControls.at(-1) === "pause" && !window.qaStore.getState().player.isPlaying);
+    await dock.getByRole("button", { name: `Play on ${phoneName}`, exact: true }).waitFor({ timeout: 15000 });
+    const setRange = (label, value) => dock.getByRole("slider", { name: label, exact: true }).evaluate((input, value) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, String(value));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    }, value);
+    await setRange(`Seek on ${phoneName}`, 120);
+    await phone.waitForFunction(() => window.qaControls.includes("seek:120"));
+    await setRange(`Volume on ${phoneName}`, 35);
+    await phone.waitForFunction(() => window.qaStore.getState().settings.masterVolume === 0.35);
+    assert(!(await desktop.evaluate(() => window.qaStore.getState().player.isPlaying)), "The desktop stays silent while it steers the phone");
+    results.push("desktop steers the phone: pause, seek and volume reach it, sound stays on the phone");
+
+    // Play here from the controller pulls the music back; the phone pauses and the desktop stops steering.
+    await desktop.getByRole("region", { name: `Controlling ${phoneName}`, exact: true }).getByRole("button", { name: "Play here", exact: true }).click();
+    await desktop.waitForFunction(() => window.qaStore.getState().player.youtubeVideo?.id === "qaRemote002" && !document.querySelector("[data-testid=remote-controller]"), null, { timeout: 15000 });
     await phone.waitForFunction(() => !window.qaStore.getState().player.isPlaying, null, { timeout: 15000 });
     assert(commands.some((command) => command.action === "pull" && command.from === "desktop"), "Play here sends a pull");
+    for (let waited = 0; !commands.some((command) => command.action === "transfer" && command.from === "phone") && waited < 15000; waited += 100) await new Promise((resolve) => setTimeout(resolve, 100));
     assert(commands.some((command) => command.action === "transfer" && command.from === "phone"), "The phone answers a pull with a transfer");
-    results.push("Play here pulls the music back; the phone pauses");
+    await desktop.evaluate(() => window.dispatchEvent(new CustomEvent("heykasa:desktop-play-pause", { detail: { playing: true } })));
+    await desktop.waitForFunction(() => window.qaStore.getState().player.isPlaying);
+    results.push("Play here pulls the music back; the phone pauses and the controller closes");
 
     // Control: the phone pauses and skips the desktop from its device list.
     await phoneRemote.click();

@@ -287,3 +287,63 @@ test("Remote is visible on phones and announces itself before anything plays", (
   assert.match(remote, /That usually takes a few seconds\./);
   assert.match(read("src/components/MusicPlayer/remote.module.css"), /^\.quiet \{/m);
 });
+
+test("Remote v2: seek, volume and queue are checked; presence carries volume and what plays next", async () => {
+  const { remoteCommand, remotePresence } = await import("../src/utils/remote.mjs");
+  const me = "abcdefgh-1", other = "abcdefgh-2", id = "dQw4w9WgXcQ";
+  const command = (extra) => remoteCommand({ deviceId: me, target: other, ...extra });
+  assert.deepEqual(command({ action: "seek", position: 61.5 }), { deviceId: me, target: other, action: "seek", position: 61.5 });
+  for (const position of [-1, 86_401, "10", NaN, undefined]) assert.equal(command({ action: "seek", position }), null, String(position));
+  assert.deepEqual(command({ action: "volume", volume: 35 }), { deviceId: me, target: other, action: "volume", volume: 35 });
+  for (const volume of [-1, 101, 0.5, "50", undefined]) assert.equal(command({ action: "volume", volume }), null, String(volume));
+  assert.deepEqual(command({ action: "queue", ids: [id], mode: "next", extra: 1 }), { deviceId: me, target: other, action: "queue", ids: [id], mode: "next" });
+  assert.equal(command({ action: "queue", ids: [], mode: "end" }), null);
+  assert.equal(command({ action: "queue", ids: Array(51).fill(id), mode: "end" }), null);
+  assert.equal(command({ action: "queue", ids: ["<script>xx"], mode: "end" }), null);
+  assert.equal(command({ action: "queue", ids: [id], mode: "first" }), null);
+  assert.equal(command({ action: "queue", ids: [id], mode: "queue" }).mode, "queue");
+  const presence = remotePresence({ deviceId: me, volume: 40, upcoming: [id, "bad", ...Array(30).fill(id)] });
+  assert.equal(presence.volume, 40);
+  assert.equal(presence.upcoming.length, 20);
+  assert.ok(presence.upcoming.every((entry) => entry === id));
+  assert.equal("volume" in remotePresence({ deviceId: me, volume: 101 }), false);
+});
+
+test("Remote control: songs started or queued here go to the steered device; nothing else is rerouted", async () => {
+  const { remoteControlMiddleware, routeAction, setControlSender, setControlTarget } = await import("../src/utils/remoteControl.mjs");
+  const { remoteCommand } = await import("../src/utils/remote.mjs");
+  const a = { id: "aaaaaaaaaaa", queueEntryId: "e1" }, b = { id: "bbbbbbbbbbb", queueEntryId: "e2" };
+  assert.deepEqual(routeAction({ type: "player/startYoutubePlayback", payload: { queue: [a, b], index: 1, track: b, queueMode: "collection" } }),
+    { action: "transfer", extra: { state: { queue: [a.id, b.id], index: 1, position: 0, playing: true } } });
+  const radio = routeAction({ type: "player/startYoutubePlayback", payload: { track: a } });
+  assert.deepEqual(radio.extra.state, { queue: [a.id], index: 0, position: 0, playing: true, radio: true }, "a single search song keeps going as radio there");
+  assert.ok(remoteCommand({ deviceId: "abcdefgh-1", target: "abcdefgh-2", action: "transfer", ...radio.extra }), "the radio flag passes the server check");
+  assert.equal(remoteCommand({ deviceId: "abcdefgh-1", target: "abcdefgh-2", action: "transfer", state: { ...radio.extra.state, radio: "yes" } }), null);
+  assert.deepEqual(routeAction({ type: "player/addToQueue", payload: a }), { action: "queue", extra: { ids: [a.id], mode: "queue" } });
+  assert.deepEqual(routeAction({ type: "player/playNextToQueue", payload: b }), { action: "queue", extra: { ids: [b.id], mode: "next" } });
+  assert.deepEqual(routeAction({ type: "player/playPause", payload: true }), { action: "play", extra: {} }, "a Play press plays there, not here");
+  assert.equal(routeAction({ type: "player/playPause", payload: true, meta: { intent: false } }), null, "the player's own state reports stay here");
+  assert.equal(routeAction({ type: "player/playPause", payload: false }), null);
+  // Radio and Jam top-ups, and what a device does on another device's orders, never bounce back.
+  assert.equal(routeAction({ type: "player/appendToQueue", payload: [a, b] }), null);
+  assert.equal(routeAction({ type: "player/addToQueue", payload: a, meta: { remote: true } }), null);
+  assert.equal(routeAction({ type: "player/startYoutubePlayback", payload: { track: a }, meta: { remote: true } }), null);
+  for (const type of ["player/setYoutubeVideo", "settings/updateSetting"]) assert.equal(routeAction({ type, payload: a }), null, type);
+
+  const sent = [], passed = [];
+  const run = remoteControlMiddleware()((action) => passed.push(action.type));
+  const start = { type: "player/startYoutubePlayback", payload: { track: a } };
+  run(start);
+  assert.deepEqual(passed, [start.type], "with no steered device the song plays here");
+  setControlTarget("abcdefgh-9");
+  run(start);
+  assert.deepEqual(passed, [start.type, start.type], "with no connection the song still plays here");
+  setControlSender((target, action, extra) => sent.push({ target, action, extra }));
+  run(start);
+  run({ type: "player/playPause", payload: true });
+  run({ type: "player/addToQueue", payload: b, meta: { remote: true } });
+  assert.deepEqual(sent.map(({ target, action }) => `${target}:${action}`), ["abcdefgh-9:transfer", "abcdefgh-9:play"]);
+  assert.deepEqual(passed, [start.type, start.type, "player/addToQueue"], "while steering, nothing starts here and remote-ordered actions pass");
+  setControlTarget("");
+  setControlSender(null);
+});

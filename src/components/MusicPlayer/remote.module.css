@@ -15,3 +15,24 @@
 .bar .meter { position: absolute; inset: auto 0 0; height: 2px; border-radius: 0; }
 .meter { display: block; height: 4px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, currentColor 25%, transparent); }
 .meter span { display: block; height: 100%; background: currentColor; }
+.close { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 99px; color: inherit; background: transparent; cursor: pointer; }
+.close:focus-visible { outline: 2px solid var(--play-ink, #062326); outline-offset: -4px; }
+/* Controlling another device: covers this device's player with that device's song and controls. */
+.dock { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: center; gap: 16px; padding: 8px 24px; color: var(--text, #fff); background: var(--navy-panel, #0f1f3a); }
+.now { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.art { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 6px; object-fit: cover; background: var(--navy-raised, #16294a); }
+.title { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
+.artist { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted, #9aa8b5); }
+.transport { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.buttons { display: flex; align-items: center; gap: 8px; }
+.play { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 99px; color: var(--play-ink, #062326); background: var(--accent); cursor: pointer; }
+.play:disabled, .buttons button:disabled { opacity: .5; cursor: default; }
+.seek { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; font-size: 12px; color: var(--muted, #9aa8b5); font-variant-numeric: tabular-nums; }
+.seek input, .volume input { flex: 1 1 auto; min-width: 0; height: 24px; accent-color: var(--accent); }
+.volume { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--muted, #9aa8b5); }
+.volume input { max-width: 140px; }
+@media (max-width: 767px) {
+  .dock { left: 8px; right: 8px; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 6px 8px; border-radius: 0 0 8px 8px; }
+  .art { width: 44px; height: 44px; }
+  .seek, .volume { display: none; }
+}

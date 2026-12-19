@@ -2,6 +2,7 @@ import { configureStore, combineReducers } from "@reduxjs/toolkit";
 import { persistReducer, persistStore } from "redux-persist";
 import createWebStorage from "redux-persist/lib/storage/createWebStorage";
 import thunk from "redux-thunk";
+import { remoteControlMiddleware } from "@/utils/remoteControl.mjs";
 
 import playerReducer from "./features/playerSlice";
 import loadingBarReducer from "./features/loadingBarSlice";
@@ -73,7 +74,7 @@ const rootReducer = (state, action) => {
 
 export const store = configureStore({
   reducer: rootReducer,
-  middleware: [thunk],
+  middleware: [thunk, remoteControlMiddleware],
 });
 
 export const persistor = persistStore(store);
