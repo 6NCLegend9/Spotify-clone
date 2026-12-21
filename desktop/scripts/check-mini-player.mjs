@@ -33,7 +33,7 @@ function harness(hasTrack = true) {
     show() { assert(!this.destroyed); this.visible = true; }
     destroy() { this.destroyed = true; this.hide(); this.emit("closed"); }
     loadURL() { return this.loading; }
-    getBounds() { return { width: 360, height: 78 }; }
+    getBounds() { return { x: 0, y: 0, width: 380, height: 104 }; }
     setPosition() {}
     setMenu() {}
     setAlwaysOnTop() {}
@@ -52,7 +52,7 @@ function harness(hasTrack = true) {
     setTimeout: callback => { timers.set(++timerId, callback); return timerId; },
     clearTimeout: id => timers.delete(id),
   });
-  vm.runInContext(`let miniWindow = null, miniReady = false, miniRendered = false, miniReadyTimer = null, miniUserHidden = true;
+  vm.runInContext(`let miniWindow = null, miniReady = false, miniRendered = false, miniReadyTimer = null, miniUserHidden = true, miniUserPlaced = false;
     let mainWindow = null, tray = null, quitting = false, playbackState = { hasTrack: ${hasTrack} };
     ${between("hideMiniPlayer", "showMainWindow")}
     ${between("broadcastPlayback", "positionMiniPlayer")}
@@ -131,6 +131,24 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
   h.call("toggleMiniPlayer()"); assert.equal(w.visible, false);
   h.call("toggleMiniPlayer()"); assert.equal(w.visible, true);
   assert.equal(h.windows.length, 1, "Reuse the ready controller");
+}
+{
+  // Dragging by hand marks the window as placed, hiding and showing keeps that, a new window starts by the tray.
+  const h = harness(); h.call("toggleMiniPlayer()");
+  const w = h.windows[0]; w.emit("ready-to-show"); h.rendered(w);
+  assert.equal(h.call("miniUserPlaced"), false, "a fresh mini player opens by the tray icon");
+  w.emit("will-move");
+  assert.equal(h.call("miniUserPlaced"), true, "a move by hand is remembered");
+  h.call("toggleMiniPlayer()"); h.call("toggleMiniPlayer()");
+  assert.equal(w.visible, true);
+  assert.equal(h.call("miniUserPlaced"), true, "hiding and showing keeps the place");
+  let menuPrevented = false;
+  w.emit("system-context-menu", { preventDefault() { menuPrevented = true; } });
+  assert.equal(menuPrevented, true, "right-click on the drag area opens no Windows title-bar menu");
+  w.destroy();
+  assert.equal(h.call("miniUserPlaced"), false, "a new mini window opens by the tray icon again");
+  h.call("toggleMiniPlayer()"); w.emit("will-move");
+  assert.equal(h.call("miniUserPlaced"), false, "a retired window cannot mark the new one as placed");
 }
 for (const cancel of ["toggleMiniPlayer()", "hideMiniPlayer()", "playbackState.hasTrack = false"]) {
   const h = harness(); h.call("toggleMiniPlayer()"); h.call(cancel);
@@ -343,71 +361,204 @@ for (const crash of [false, true]) {
   assert.equal(current().hasTrack, false, "a malformed report is an empty state");
 }
 {
-  // The mini player's own script, run against a minimal page: what it draws and when it redraws.
+  // The mini player's own script, run against a minimal page built from the file's own ids:
+  // what it shows, which keys and buttons send which command, and that text is never markup.
   const html = fs.readFileSync(new URL("../src/miniPlayer.html", import.meta.url), "utf8");
-  assert.match(html, /\.progress \{ position: absolute; left: 11px; right: 11px; bottom: 0; height: 2px;/);
+  assert.match(html, /body \{[^}]*-webkit-app-region: drag;/, "the frameless window can be dragged by its body");
+  assert.match(html, /\n\s*button \{[^}]*-webkit-app-region: no-drag;/, "buttons stay clickable inside the drag area");
+  for (const id of ["title", "artist"]) assert.match(html, new RegExp(`<p [^>]*id="${id}" dir="auto">`), `a long Hebrew or Arabic ${id} is cut at its end, not its beginning`);
+  assert(html.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data: heykasa-media:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'" />`),
+    "the page keeps its strict content security policy: no network except cover images, no plugins, no forms");
   const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));
-  function miniPage() {
-    let listener, renders = 0, line = null, markup = "";
-    const root = { contains: () => false, get innerHTML() { return markup; },
-      set innerHTML(value) {
-        renders += 1; markup = value;
-        const width = /<span id="progress" style="width:([^"]*)">/.exec(value);
-        line = width ? { style: { width: width[1] } } : null;
-      } };
-    const document = { activeElement: null, documentElement: { style: { setProperty() {} } },
-      getElementById: id => id === "root" ? root : id === "progress" ? line
-        : id === "hide" || markup.includes(`id="${id}"`) ? { addEventListener() {}, focus() {}, disabled: false } : null };
-    let progressListener;
-    const api = { getState: () => new Promise(() => {}), onState: fn => { listener = fn; }, onProgress: fn => { progressListener = fn; }, ready: () => Promise.resolve(true) };
-    vm.runInNewContext(script, { window: { heykasaMini: api }, document, requestAnimationFrame() {} });
-    return { show: state => { listener(state); return line?.style.width; },
-      progress: value => { progressListener(value); return line?.style.width; },
-      get renders() { return renders; }, get markup() { return markup; } };
+  assert.doesNotMatch(script, /innerHTML|insertAdjacentHTML|document\.write/, "song text is set as text, never as markup");
+  function miniPage(apiOverrides = {}, frames = null) {
+    const calls = [], listeners = {};
+    const document = { activeElement: null, documentElement: { style: { setProperty() {} }, setAttribute() {}, removeAttribute() {} },
+      addEventListener: (type, run) => { listeners[`document:${type}`] = run; } };
+    const elements = new Map();
+    for (const [tag, id] of html.matchAll(/<[a-z]+\b[^>]*?\bid="([a-z-]+)"[^>]*>/g)) {
+      const attrs = new Map();
+      elements.set(id, { id, tagName: /^<button/.test(tag) ? "BUTTON" : "DIV", hidden: /\shidden[\s>]/.test(tag), disabled: false,
+        textContent: "", title: "", className: "", style: {},
+        setAttribute: (name, value) => attrs.set(name, String(value)), getAttribute: name => attrs.get(name) ?? null,
+        removeAttribute: name => attrs.delete(name), hasAttribute: name => attrs.has(name),
+        addEventListener: (type, run) => { listeners[`${id}:${type}`] = run; },
+        dispatch: type => listeners[`${id}:${type}`]?.(),
+        focus() { document.activeElement = this; },
+        blur() { if (document.activeElement === this) document.activeElement = null; } });
+    }
+    document.getElementById = id => elements.get(id) || null;
+    let onState, onProgress;
+    const command = name => () => { calls.push(name); return Promise.resolve(true); };
+    const api = { getState: () => new Promise(() => {}), onState: run => { onState = run; }, onProgress: run => { onProgress = run; },
+      ready: command("ready"), playPause: command("playPause"), prev: command("prev"), skip: command("skip"),
+      openMain: command("openMain"), hide: command("hide"), ...apiOverrides };
+    vm.runInNewContext(script, { window: { heykasaMini: api }, document, requestAnimationFrame: run => { if (frames) frames.push(run); else run(); } });
+    const get = id => elements.get(id);
+    return { calls, get, document, show: state => onState(state), progress: value => onProgress(value),
+      click: (id, event) => listeners[`${id}:click`](event),
+      key: (key, extra = {}) => { let prevented = false; listeners["document:keydown"]({ key, target: document.activeElement, preventDefault() { prevented = true; }, ...extra }); return prevented; },
+      get width() { return get("progress").style.width; }, get time() { return get("time").textContent; } };
   }
   const song = { hasTrack: true, playing: true, canPlay: true, canSkip: true, canPrev: true, title: "A", artist: "Artist", position: 30, duration: 120 };
-  const page = miniPage();
-  assert.equal(page.show(song), "25%");
-  assert.equal(page.renders, 1);
-  for (const id of ["prev", "play", "skip", "open"]) assert.match(page.markup, new RegExp(`id="${id}"`), `draws #${id}`);
-  assert.match(html, /id="hide"/);
-  assert.equal(page.show({ ...song, position: 60 }), "50%");
-  assert.equal(page.show({ ...song, position: 500 }), "100%", "never past the end");
-  assert.equal(page.show({ ...song, position: -5 }), "0%", "never before the start");
-  assert.equal(page.show({ ...song, duration: 0 }), "0%", "no line until the duration is known");
-  assert.equal(page.show({ ...song, position: undefined, duration: undefined }), "0%");
-  assert.equal(page.progress({ position: 90, duration: 120 }), "75%", "the small progress message moves the line");
-  assert.equal(page.progress({ position: 500, duration: 120 }), "100%");
-  assert.equal(page.progress({}), "0%");
-  assert.equal(page.renders, 1, "progress alone never redraws the controls under the pointer");
-  assert.match(page.markup, /id="play" aria-label="Pause"/);
-  assert.equal(page.show({ ...song, playing: false }), "25%");
-  assert.equal(page.renders, 2, "pausing redraws the play button");
-  assert.match(page.markup, /id="play" aria-label="Play"/);
-  page.show({ ...song, playing: false, title: "B" });
-  page.show({ ...song, playing: false, title: "B", artist: "Other" });
-  page.show({ ...song, playing: false, title: "B", artist: "Other", canSkip: false });
-  assert.equal(page.renders, 5, "title, artist and a disabled button each redraw");
-  assert.match(page.markup, /id="skip" aria-label="Next track" disabled/);
-  page.show({ hasTrack: false });
-  assert.match(page.markup, /Play a song in HeyKasa\./);
-  assert.equal(page.progress({ position: 1, duration: 2 }), undefined, "progress with no song drawn is ignored");
-  page.show({ ...song, playing: false, title: "B", artist: "Other", canSkip: false });
-  assert.equal(page.renders, 7, "the same song after an empty queue is drawn again");
-  // A first draw clamps the same way as an update.
-  assert.equal(miniPage().show({ ...song, duration: 0 }), "0%");
-  assert.equal(miniPage().show({ ...song, position: 500 }), "100%");
-  // Covers: https or a base64 image only; anything else draws the placeholder. Text is escaped.
-  const cover = artwork => { const fresh = miniPage(); fresh.show({ ...song, artwork }); return fresh.markup; };
-  for (const ok of ["https://i.ytimg.com/vi/x/hqdefault.jpg", "data:image/jpeg;base64,/9j/4AAQ", "data:image/png;base64,iVBORw0KGgo="]) {
-    assert(cover(ok).includes(`<img src="${ok}" alt="">`), ok);
+  for (const id of ["root", "pane", "open", "cover", "glow", "art", "title", "artist", "prev", "play", "play-icon", "skip", "time", "progress", "empty", "hide"]) {
+    assert(miniPage().get(id), `the page has #${id}`);
   }
-  for (const bad of ["data:image/svg+xml;base64,PHN2Zy8+", "data:text/html;base64,PGI+", "data:image/png;base64,AAAA\" onerror=\"x", "javascript:alert(1)", "http://i.ytimg.com/a.jpg", ""]) {
-    assert.doesNotMatch(cover(bad), /<img/, bad);
-    assert.match(cover(bad), /<div class="art" aria-hidden="true"><\/div>/);
+  {
+    // Before a song: only the hint and Hide; main is not told the player is drawn.
+    const page = miniPage();
+    assert.deepEqual([page.get("pane").hidden, page.get("open").hidden, page.get("empty").hidden], [true, true, false]);
+    assert.deepEqual(page.calls, [], "an empty page never acknowledges rendering");
+    page.show(song);
+    assert.deepEqual([page.get("pane").hidden, page.get("open").hidden, page.get("empty").hidden], [false, false, true]);
+    assert.deepEqual(page.calls, ["ready"], "the first drawn song acknowledges rendering once");
+    page.show({ ...song, title: "B" });
+    assert.deepEqual(page.calls, ["ready"]);
+    assert.deepEqual([page.get("title").textContent, page.get("artist").textContent], ["B", "Artist"]);
+    page.show({ hasTrack: false });
+    assert.deepEqual([page.get("pane").hidden, page.get("open").hidden, page.get("empty").hidden], [true, true, false], "an ended queue shows the hint again");
   }
-  const hostile = miniPage(); hostile.show({ ...song, title: '<img src=x onerror="1">', artist: "<b>" });
-  assert.doesNotMatch(hostile.markup, /<img src=x|<b>/);
+  {
+    // A refused acknowledgement is retried with the next state.
+    let asked = 0; const retry = miniPage({ ready: () => { asked += 1; return Promise.resolve(asked > 1); } });
+    retry.show(song); await tick(); retry.show(song); await tick(); retry.show(song); await tick();
+    assert.equal(asked, 2, "asks again after a refusal, and stops once accepted");
+    // The queue ended before the song was painted: nothing drawn, so nothing to acknowledge.
+    const frames = [], late = miniPage({}, frames);
+    late.show(song); late.show({ hasTrack: false });
+    while (frames.length) frames.shift()();
+    assert.deepEqual(late.calls, []);
+    late.show(song); while (frames.length) frames.shift()();
+    assert.deepEqual(late.calls, ["ready"], "the next song still acknowledges");
+  }
+  {
+    // Progress line and time: clamped, whole song lengths, hours when needed.
+    const page = miniPage();
+    page.show(song);
+    assert.deepEqual([page.width, page.time], ["25%", "0:30 / 2:00"]);
+    page.show({ ...song, position: 60 }); assert.equal(page.width, "50%");
+    page.show({ ...song, position: 500 }); assert.deepEqual([page.width, page.time], ["100%", "2:00 / 2:00"], "never past the end");
+    page.show({ ...song, position: -5 }); assert.equal(page.width, "0%", "never before the start");
+    page.show({ ...song, duration: 0 }); assert.deepEqual([page.width, page.time], ["0%", "0:30"], "no line until the duration is known");
+    page.show({ ...song, position: undefined, duration: undefined }); assert.deepEqual([page.width, page.time], ["0%", ""]);
+    assert.equal(page.progress({ position: 90, duration: 120 }), undefined);
+    assert.deepEqual([page.width, page.time], ["75%", "1:30 / 2:00"], "the small progress message moves the line and the time");
+    page.progress({ position: 3725, duration: 7325 }); assert.equal(page.time, "1:02:05 / 2:02:05");
+    page.progress({}); assert.deepEqual([page.width, page.time], ["0%", ""]);
+    page.show(song);
+    page.show({ hasTrack: false }); page.progress({ position: 1, duration: 2 });
+    assert.deepEqual([page.width, page.time], ["25%", "0:30 / 2:00"], "progress with no song drawn is ignored");
+  }
+  {
+    // Play/Pause label and icon, disabled buttons, and focus that never sticks on a disabled button.
+    const page = miniPage();
+    page.show(song);
+    assert.deepEqual([page.get("play").getAttribute("aria-label"), page.get("play").title], ["Pause", "Pause (Space)"]);
+    const pauseIcon = page.get("play-icon").getAttribute("d");
+    page.show({ ...song, playing: false });
+    assert.deepEqual([page.get("play").getAttribute("aria-label"), page.get("play").title], ["Play", "Play (Space)"]);
+    assert.notEqual(page.get("play-icon").getAttribute("d"), pauseIcon, "the icon changes with the label");
+    for (const id of ["open", "prev", "play", "skip", "hide"]) {
+      page.get(id).focus(); page.show({ ...song, playing: id !== "play" });
+      assert.equal(page.document.activeElement.id, id, `${id} keeps focus across a playback update`);
+    }
+    page.get("skip").focus(); page.show({ ...song, canSkip: false });
+    assert.deepEqual([page.get("skip").disabled, page.document.activeElement.id], [true, "play"], "focus leaves a button that got disabled");
+    page.show({ ...song, canSkip: false, canPrev: false, canPlay: false });
+    assert.deepEqual([page.get("prev").disabled, page.get("play").disabled, page.get("skip").disabled], [true, true, true]);
+    page.show(song);
+    assert.deepEqual([page.get("prev").disabled, page.get("play").disabled, page.get("skip").disabled], [false, false, false]);
+  }
+  {
+    // Buttons and keys send exactly the commands the main process accepts.
+    const page = miniPage();
+    page.show(song); page.calls.length = 0;
+    for (const id of ["prev", "play", "skip", "open", "hide"]) page.click(id);
+    assert.deepEqual(page.calls, ["prev", "playPause", "skip", "openMain", "hide"]);
+    page.calls.length = 0;
+    for (const key of [" ", "k", "K", "ArrowLeft", "ArrowRight", "Escape"]) assert.equal(page.key(key), true, `${JSON.stringify(key)} is handled`);
+    assert.deepEqual(page.calls, ["playPause", "playPause", "playPause", "prev", "skip", "hide"]);
+    page.calls.length = 0;
+    // A mouse click (detail 1) hands focus back to the page, so the next Space is play/pause, not Next again.
+    page.get("skip").focus(); page.click("skip", { detail: 1 });
+    assert.equal(page.document.activeElement, null, "a mouse click does not keep focus on the button");
+    assert.equal(page.key(" "), true);
+    assert.deepEqual(page.calls, ["skip", "playPause"]);
+    // A keyboard press of the button (detail 0) keeps focus where the keyboard user is.
+    page.get("skip").focus(); page.click("skip", { detail: 0 });
+    assert.equal(page.document.activeElement.id, "skip");
+    page.calls.length = 0;
+    assert.equal(page.key(" "), false, "Space on a focused button is that button's own click");
+    assert.equal(page.key("Enter"), false, "the first Enter is the focused button's own click");
+    assert.equal(page.key("Enter", { repeat: true }), true, "a held Enter does not press it again and again");
+    assert.equal(page.key("ArrowRight", { repeat: true }), false, "a held key does not skip through the queue");
+    for (const modifier of ["ctrlKey", "altKey", "metaKey"]) assert.equal(page.key("ArrowLeft", { [modifier]: true }), false);
+    for (const other of ["a", "Enter", "Tab", "ArrowUp"]) assert.equal(page.key(other), false);
+    assert.deepEqual(page.calls, []);
+    page.show({ ...song, canSkip: false, canPrev: false, canPlay: false });
+    page.document.activeElement = null;
+    for (const key of [" ", "ArrowLeft", "ArrowRight"]) page.key(key);
+    for (const id of ["prev", "play", "skip"]) page.click(id);
+    assert.deepEqual(page.calls, [], "a disabled control sends nothing, by key or by click");
+    page.show({ hasTrack: false });
+    for (const key of [" ", "ArrowLeft", "ArrowRight"]) assert.equal(page.key(key), false);
+    assert.equal(page.key("Escape"), true);
+    assert.deepEqual(page.calls, ["hide"], "with no song only Esc does anything");
+    // Hide and Open make the window go away. Whichever way they were triggered, no button keeps
+    // focus, so the next time the mini player shows Space is play/pause and not "hide again".
+    page.show(song);
+    for (const [id, leave] of [["hide", () => page.click("hide", { detail: 0 })], ["open", () => page.click("open", { detail: 0 })], ["skip", () => page.key("Escape")]]) {
+      page.get(id).focus(); leave();
+      assert.equal(page.document.activeElement, null, `no focused button is left behind (${id})`);
+    }
+    page.calls.length = 0;
+    assert.equal(page.key(" "), true);
+    assert.deepEqual(page.calls, ["playPause"]);
+  }
+  {
+    // Covers: https or a base64 image only; anything else shows the placeholder tile. Text stays text.
+    const cover = artwork => { const page = miniPage(); page.show({ ...song, artwork }); return page; };
+    for (const ok of ["https://i.ytimg.com/vi/x/hqdefault.jpg", "https://lh3.googleusercontent.com/a", "data:image/jpeg;base64,/9j/4AAQ", "data:image/png;base64,iVBORw0KGgo="]) {
+      const page = cover(ok);
+      assert.deepEqual([page.get("cover").getAttribute("src"), page.get("cover").hidden, page.get("glow").getAttribute("src"), page.get("glow").hidden, page.get("art").hidden], [ok, false, ok, false, true], ok);
+    }
+    // Only YouTube's 4:3 frames (bars above and below a 16:9 picture) are zoomed; 16:9 files and other hosts are not.
+    for (const [url, zoomed] of [
+      ["https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", true],
+      ["https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg", true],
+      ["https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg", true],
+      ["https://i.ytimg.com/vi_webp/dQw4w9WgXcQ/hqdefault.webp", true],
+      ["https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg", false],
+      ["https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg", false],
+      ["https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg", false],
+      ["https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLA", false],
+      ["https://lh3.googleusercontent.com/hqdefault.jpg", false],
+      ["https://example.com/vi/x/hqdefault.jpg", false],
+      ["data:image/jpeg;base64,/9j/4AAQ", false],
+    ]) assert.equal(cover(url).get("cover").className, zoomed ? "letterboxed" : "", url);
+    for (const bad of ["data:image/svg+xml;base64,PHN2Zy8+", "data:text/html;base64,PGI+", "data:image/png;base64,AAAA\" onerror=\"x", "javascript:alert(1)", "http://i.ytimg.com/a.jpg", ""]) {
+      const page = cover(bad);
+      assert.deepEqual([page.get("cover").getAttribute("src"), page.get("cover").hidden, page.get("glow").getAttribute("src"), page.get("glow").hidden, page.get("art").hidden], [null, true, null, true, false], bad);
+    }
+    const page = cover("https://i.ytimg.com/vi/x/hqdefault.jpg");
+    page.show({ ...song, artwork: "" });
+    assert.deepEqual([page.get("cover").getAttribute("src"), page.get("cover").hidden, page.get("art").hidden], [null, true, false], "a song without a cover drops the last one");
+    // A cover link that fails to load: the placeholder, also after a pause, until another cover comes.
+    const broken = cover("https://i.ytimg.com/vi/gone/hqdefault.jpg");
+    broken.get("cover").dispatch("error");
+    const shown = () => [broken.get("cover").hidden, broken.get("glow").hidden, broken.get("art").hidden];
+    assert.deepEqual(shown(), [true, true, false]);
+    broken.show({ ...song, playing: false, artwork: "https://i.ytimg.com/vi/gone/hqdefault.jpg" });
+    assert.deepEqual(shown(), [true, true, false], "a pause does not bring the torn image back");
+    broken.show({ ...song, title: "B", artwork: "https://i.ytimg.com/vi/next/hqdefault.jpg" });
+    assert.deepEqual(shown(), [false, false, true], "the next song's cover shows");
+    broken.show({ ...song, artwork: "https://i.ytimg.com/vi/gone/hqdefault.jpg" });
+    assert.deepEqual([...shown(), broken.get("cover").getAttribute("src")], [false, false, true, "https://i.ytimg.com/vi/gone/hqdefault.jpg"], "a cover that failed once is tried again later");
+    const hostile = cover(""); hostile.show({ ...song, title: '<img src=x onerror="1">', artist: "<b>" });
+    assert.deepEqual([hostile.get("title").textContent, hostile.get("artist").textContent], ['<img src=x onerror="1">', "<b>"]);
+    hostile.show({ ...song, title: "", artist: "" });
+    assert.deepEqual([hostile.get("title").textContent, hostile.get("artist").textContent], ["HeyKasa", ""]);
+  }
 }
 {
   // A "Your files" cover is a small base64 data: image; nothing else gets past https.
@@ -442,4 +593,4 @@ for (const crash of [false, true]) {
   assert.equal(artwork(" https://i.ytimg.com/vi/x/hqdefault.jpg "), "https://i.ytimg.com/vi/x/hqdefault.jpg");
   assert.equal(artwork(`https://i.ytimg.com/${"a".repeat(900)}`).length, 500, "https artwork stays capped at 500");
 }
-console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure, renderer crash, catalog song state, report routing, mini player drawing and local artwork");
+console.log("PASS: opt-in startup, rendered controls and first-frame readiness, cancellation, reuse, stale windows, stalled rendering, file failure, renderer crash, catalog song state, report routing, mini player drawing, keys, buttons and local artwork");

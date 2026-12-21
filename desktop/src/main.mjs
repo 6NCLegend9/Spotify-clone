@@ -111,6 +111,8 @@ let miniUserHidden = true;
 let miniReady = false;
 let miniRendered = false;
 let miniReadyTimer = null;
+// True once the user dragged the mini player: it then stays where they put it.
+let miniUserPlaced = false;
 let playbackState = sanitizePlaybackState(null);
 let lastNativeUpdateNotificationVersion = "";
 let resolvedAccent = "#3CC8D8";
@@ -818,9 +820,10 @@ function broadcastPlayback() {
 
 function positionMiniPlayer() {
   if (!miniWindow || miniWindow.isDestroyed()) return;
-  const { width, height } = miniWindow.getBounds();
+  const bounds = miniWindow.getBounds();
+  const { width, height } = bounds;
   const trayBounds = tray && !tray.isDestroyed() ? tray.getBounds() : null;
-  const anchor = trayBounds && trayBounds.width > 0 && trayBounds.height > 0
+  const anchor = miniUserPlaced ? bounds : trayBounds && trayBounds.width > 0 && trayBounds.height > 0
     ? trayBounds : { ...screen.getCursorScreenPoint(), width: 0, height: 0 };
   const { workArea } = screen.getDisplayNearestPoint({
     x: Math.round(anchor.x + anchor.width / 2),
@@ -828,14 +831,17 @@ function positionMiniPlayer() {
   });
   // Electron bounds are already device-independent coordinates. Keep negative
   // monitor origins and exclude taskbars instead of clamping to the primary.
-  const insetX = Math.min(8, Math.max(0, (workArea.width - width) / 2));
-  const insetY = Math.min(8, Math.max(0, (workArea.height - height) / 2));
+  // A window the user docked flush to an edge stays flush; by the tray it keeps 8px of air.
+  const inset = miniUserPlaced ? 0 : 8;
+  const insetX = Math.min(inset, Math.max(0, (workArea.width - width) / 2));
+  const insetY = Math.min(inset, Math.max(0, (workArea.height - height) / 2));
   const minX = workArea.x + insetX, minY = workArea.y + insetY;
   const maxX = Math.max(minX, workArea.x + workArea.width - width - insetX);
   const maxY = Math.max(minY, workArea.y + workArea.height - height - insetY);
-  const x = anchor.x + anchor.width - width;
+  // Next to the tray icon, or where the user left it; either way pulled back inside the screen.
+  const x = miniUserPlaced ? bounds.x : anchor.x + anchor.width - width;
   const above = anchor.y - height - 8;
-  const y = above >= minY ? above : anchor.y + anchor.height + 8;
+  const y = miniUserPlaced ? bounds.y : above >= minY ? above : anchor.y + anchor.height + 8;
   miniWindow.setPosition(Math.round(Math.min(maxX, Math.max(minX, x))), Math.round(Math.min(maxY, Math.max(minY, y))));
 }
 
@@ -867,9 +873,9 @@ function createMiniPlayer() {
   miniRendered = false;
   miniUserHidden = true;
   const window = new BrowserWindow({
-    width: 360,
-    // 58px card (44px buttons, 42px cover) + 10px margin above and below; taller left an empty card.
-    height: 78,
+    // miniPlayer.html: a square cover as tall as the window, then title, controls and time.
+    width: 380,
+    height: 104,
     icon: resourceIconPath(),
     show: false,
     frame: false,
@@ -906,7 +912,12 @@ function createMiniPlayer() {
     clearTimeout(miniReadyTimer);
     miniReadyTimer = null;
     miniUserHidden = true;
+    miniUserPlaced = false;
   });
+  // Emitted only for a move by hand (Windows, macOS), not for positionMiniPlayer's own.
+  window.on("will-move", () => { if (miniWindow === window) miniUserPlaced = true; });
+  // The page is one drag region, which Windows treats as a title bar: no Move/Close menu on right-click.
+  window.on("system-context-menu", (event) => event.preventDefault());
   window.once("ready-to-show", () => {
     if (miniWindow !== window || window.isDestroyed()) return;
     miniReady = true;

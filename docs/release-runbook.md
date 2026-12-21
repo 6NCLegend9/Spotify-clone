@@ -240,7 +240,7 @@ These need your logins or your own Windows PC. An agent cannot do them.
 | Check `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` for Production are both exactly `https://heykasa.vercel.app`. | Needs Vercel access. | `npm run check:deployment` (with Production values) reports no error; `src/utils/deploymentConfig.mjs` requires both to match. `SITE_URL` is **not** a setting: it is fixed in `src/utils/appOrigin.mjs`. |
 | Delete `DISCORD_CLIENT_SECRET` and `NEXT_PUBLIC_DISCORD_CLIENT_ID` from Vercel. | Needs Vercel access. Nothing reads them any more (`rg` finds no reader; the Discord status on Windows uses the desktop app's own ID). | The rows are gone. Redeploy is not needed for removal, but happens with the next deploy anyway. |
 | Create a YouTube Data API key and save it as the GitHub secret `YOUTUBE_API_KEY`. | Needs your Google Cloud account. Without it, requests that MusicBrainz cannot answer end as not-found, and YouTube-found songs are removed after 25 days. | **Catalog requests** log: the final line shows `added` or `refreshed` above 0 on some nights. |
-| Windows checks on a real PC (CI cannot do these): media keys on the keyboard play/pause/skip both a YouTube song and a song in **Your files**; tray icon clicks (open, play/pause, quit); installing the downloaded installer, including the SmartScreen "More info > Run anyway" screen; an installed build updating itself to a newer internal build; the mini player showing a local file's cover and the progress line. | Needs a real Windows desktop, keyboard and the real installer. | Each one works once. Write "Windows checks done" in PR #42 or the follow-up. |
+| Windows checks on a real PC (CI cannot do these): media keys on the keyboard play/pause/skip both a YouTube song and a song in **Your files**; tray icon clicks (open, play/pause, quit); installing the downloaded installer, including the SmartScreen "More info > Run anyway" screen; an installed build updating itself to a newer internal build; the mini player showing a local file's cover, the time and the progress line, being dragged to another place (also onto a second monitor with a different display scaling) and staying there at the same size, and answering Space, the arrow keys and Esc. | Needs a real Windows desktop, keyboard and the real installer. | Each one works once. Write "Windows checks done" in PR #42 or the follow-up. |
 | Phone checks (Android, iOS, "Song mode"). | Ravxnyt's area. | Ravxnyt confirms. |
 
 ## 8. Scoreboard
@@ -272,10 +272,10 @@ These need your logins or your own Windows PC. An agent cannot do them.
 
 | Item | State | Proof or who does it |
 |---|---|---|
-| Mini player progress line and local file cover | Built | `desktop/scripts/check-mini-player.mjs`, `check-artwork-download.mjs` (desktop-ci.yml) |
+| Mini player: cover, title, time, progress line, buttons and keys; stays where it is dragged | Built | `desktop/scripts/check-mini-player.mjs`, `check-mini-placement.mjs`, `check-artwork-download.mjs` (desktop-ci.yml) |
 | Media keys and desktop controls go to Your files while a file plays | Built; logic tested | `scripts/check-equalizer.mjs` (ci.yml); real keys: you, part 7 |
 | Thumbnail toolbar buttons | Built | `desktop/scripts/check-thumbar.mjs` (desktop-ci.yml, Windows) |
-| Mini player keyboard focus | Built | `desktop/scripts/check-mini-player-keyboard.mjs` (desktop-ci.yml, Windows) |
+| Mini player keyboard focus, 44px buttons and layout in its real window size | Built | `desktop/scripts/check-mini-player-keyboard.mjs` (desktop-ci.yml, Windows) |
 | Discord status | Built | `desktop/scripts/check-discord-ipc.mjs` (ci.yml) |
 | Installer builds, installs silently and upgrades | Built | `desktop/scripts/check-installed-upgrade.ps1`, `check-windows-icons.ps1` (desktop-package-ci.yml) |
 | Internal (unsigned) build on every push to `main` | Ready; first run at merge | `desktop-internal-auto.yml` starts `desktop-release.yml` with channel `internal` |
