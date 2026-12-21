@@ -49,7 +49,7 @@ export default function PhoneInstallRow({ release, ios = false, onDownload }) {
             className="btn-primary min-h-11 min-w-0 grow !px-3 text-center text-sm sm:!px-5">
             <Download aria-hidden="true" />{ios ? "Download IPA" : "Download for Android"}
           </a>}
-          {release.install && <a href={release.install} rel="noreferrer" aria-describedby={note}
+          {release.install && <a href={release.install} onClick={onDownload} rel="noreferrer" aria-describedby={note}
             className={`${release.download ? "btn-ghost order-last basis-full sm:order-none sm:basis-auto" : "btn-primary"} min-h-11 grow !px-3 text-center text-sm`}>
             {ios ? "Install on iPhone" : "Install on Android"}
           </a>}

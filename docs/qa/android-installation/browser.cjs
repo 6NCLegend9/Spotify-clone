@@ -146,6 +146,17 @@ const results = [];
     await page.keyboard.press("Space");
     await waitHelp(false);
 
+    const iosCard = page.getByTestId("ios-download-card");
+    assert.equal(await iosCard.getByRole("button", { name: "Download for iOS" }).isDisabled(), true, "The iPhone app stays private without an invitation");
+    const iosHelp = iosCard.locator("details").first();
+    assert.equal(await iosHelp.evaluate(node => node.open), false, "iPhone help starts collapsed");
+    await iosHelp.locator("summary").click();
+    await iosCard.getByRole("heading", { name: "Check that you can use it" }).waitFor();
+    assert.equal(await iosHelp.locator("ol li").count(), 4, "iPhone help lists the install steps");
+    assert.equal(await iosCard.evaluate(node => node.scrollWidth > node.clientWidth + 2), false, `${device}: iPhone help fits the card`);
+    await iosCard.screenshot({ path: path.join(output, `${device}-ios-help.png`) });
+    await iosHelp.locator("summary").click();
+
     const [apk] = await Promise.all([page.waitForEvent("download"), download.click()]);
     assert.equal(apk.suggestedFilename(), "HeyKasa-Phone-9.apk", "Download preserves the APK filename");
     assert.equal(await apk.failure(), null, "Synthetic APK download completes");
