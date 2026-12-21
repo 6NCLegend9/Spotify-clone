@@ -1,9 +1,8 @@
 name: Desktop Release
 
+# Started by desktop-internal-auto.yml (internal builds) or by hand. Signed releases need the Windows code-signing
+# secrets; once they exist, add a push trigger on main to release stable builds automatically.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       channel:
