@@ -47,6 +47,8 @@ app.whenReady().then(async () => {
     assert.equal(result.disabledFocus, "play", "Focus moves from a button that got disabled to Play");
     assert.deepEqual(result.layout, { inside: true, titleClearOfHide: true, controlsApart: true, smallestTarget: result.layout.smallestTarget });
     assert(result.layout.smallestTarget >= 44, `every button is a 44px target (${result.layout.smallestTarget})`);
+    // The window the page is drawn for (main.mjs createMiniPlayer), with 2px of slack for the platform.
+    assert(Math.abs(result.size[0] - 380) <= 2 && Math.abs(result.size[1] - 104) <= 2, `the layout was checked at about 380x104 (${result.size.join("x")})`);
     assert.deepEqual(result.empty, { hint: true, player: false, hide: true });
     passed = true;
     console.log(`PASS: actual mini-player DOM keeps keyboard focus across playback updates, never leaves it on a disabled control, and fits its window (${result.size.join("x")}) with a long title and 44px buttons`);

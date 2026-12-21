@@ -208,6 +208,13 @@ Use Windows for installer builds and packaged runtime verification. The root
 an installer or updates installed clients. Signed public updates use the
 protected Desktop Release workflow described below.
 
+`desktop/package.json` pins a few indirect build tools under `overrides`, each
+because `npm audit` (run by Desktop CI and by every release) flagged the version
+electron-builder would otherwise install. One of them, `plist`, is an ES-module-only
+release that electron-builder loads with `require()`, so `desktop:pack` and
+`desktop:build` need Node 22.12 or newer. `plist` only matters for macOS packaging,
+which HeyKasa does not ship; re-test it there before adding a macOS build.
+
 Desktop CI (`.github/workflows/desktop-ci.yml`) runs syntax, contract and audit checks, the mini player tests (`desktop/scripts/check-mini-player.mjs`: what the page shows, its keys and buttons, progress line, local file covers, playback reports), and on Windows the thumbnail toolbar and mini player keyboard checks in Electron. Real media keys, tray clicks, SmartScreen and auto-update of an installed build still need a manual check on a Windows PC.
 
 Advanced/manual fallback:

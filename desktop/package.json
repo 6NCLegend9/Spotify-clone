@@ -34,7 +34,8 @@
     "electron-winstaller": {
       "temp": "$temp"
     },
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "plist": "5.2.2"
   },
   "build": {
     "appId": "com.heykasa.desktop",
