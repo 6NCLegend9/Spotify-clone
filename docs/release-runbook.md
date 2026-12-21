@@ -45,13 +45,8 @@ What then happens on its own:
 | **Catalog import** now runs from `main`: Thursday and Sunday at 07:23 UTC, plus a **Run workflow** button. | `.github/workflows/catalog-import.yml` (`schedule` and `workflow_dispatch`). | GitHub > **Actions** > **Catalog import** shows a **Run workflow** button. |
 | **Catalog requests** now runs every day at 03:41 UTC and answers "Request this song" for Production users. | `.github/workflows/catalog-requests.yml`. | The next morning: **Actions** > **Catalog requests** has a green run. |
 | A new unsigned Windows test build is published. | `.github/workflows/desktop-internal-auto.yml` starts the **Desktop Release** workflow on the `internal` channel on every push to `main`. | **Actions**: a green **Desktop Release** run (internal). The website's Windows download button now gives that build (see part 8). |
-| A signed stable Windows release is attempted, and stops if the signing secrets are missing. | `.github/workflows/desktop-release.yml` also runs on every push to `main`. | Without a code-signing certificate this run is **red** with a "blocked release" message. That is expected and safe: nothing is published. |
 
-2. **Remove the temporary branch trigger** from the import job.
-   `catalog-import.yml` still has a `push:` block that starts a dry-run import (no database access) whenever a few catalog files change on `feat/pr42-ytdlp-migration`. After the merge that branch is finished, so the block should go.
-   - **Who:** your coding agent, in a small new PR, on the day of the merge.
-   - **What:** delete the whole `push:` block (the `push:`, `branches:` and `paths:` lines) in `.github/workflows/catalog-import.yml`. Keep `workflow_dispatch:` and `schedule:`.
-   - **How to tell:** in the merged file the `on:` section has only `workflow_dispatch:` and `schedule:`. This PR changes only a workflow, but Vercel still redeploys `main` (it always builds `main`). That deploy is harmless.
+2. **The temporary branch trigger** on the import job is removed: `catalog-import.yml` runs only on its schedule and by hand.
 
 ## 3. Flip Production to the catalog
 
@@ -271,7 +266,7 @@ These need your logins or your own Windows PC. An agent cannot do them.
 | One week of watching logs (task 10) | Not done | You, part 3.4 |
 | YouTube-mode code deleted (task 11) | Not done | Coding agent, part 6 |
 | Sensitive secrets, unused Discord settings | Not done (to confirm in Vercel) | You, part 7 |
-| `catalog-import.yml` branch trigger removed | Not done | Coding agent, part 2 |
+| `catalog-import.yml` branch trigger removed | Done | Coding agent |
 
 ### Desktop (Windows)
 
