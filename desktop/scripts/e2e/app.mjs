@@ -93,11 +93,12 @@ async function onlyAudio(window) {
 }
 
 const miniView = (mini) => js(mini, `(() => ({
-  title: document.getElementById("open")?.textContent.trim() || "",
-  artist: document.querySelector("#root .artist")?.textContent.trim() || "",
+  title: document.getElementById("title")?.textContent.trim() || "",
+  artist: document.getElementById("artist")?.textContent.trim() || "",
   width: parseFloat(document.getElementById("progress")?.style.width || "NaN"),
-  images: document.querySelectorAll("#root img").length,
-  placeholder: Boolean(document.querySelector("#root .art")),
+  time: document.getElementById("time")?.textContent || "",
+  images: [...document.querySelectorAll("#root img")].filter((image) => image.getBoundingClientRect().width > 0).length,
+  placeholder: document.getElementById("art")?.getBoundingClientRect().width > 0,
   play: document.getElementById("play")?.getAttribute("aria-label") || "",
   skipDisabled: document.getElementById("skip")?.disabled === true,
 }))()`);
@@ -224,18 +225,21 @@ async function run() {
   assert.equal(view.placeholder, true, "no cover: the placeholder tile");
   assert.equal(view.play, "Pause");
   assert.equal(view.skipDisabled, true);
-  // The Hide "x" sits in the window's right gutter, clear of the card and the Next button.
+  // Everything sits inside the 380x104 window and the title stops before the Hide "x".
   const layout = await js(mini, `(() => {
     const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
-    const card = document.getElementById("root").getBoundingClientRect();
-    return { hide: box("hide"), skip: box("skip"), cardRight: card.right, cardBottom: card.bottom, height: innerHeight };
+    return { hide: box("hide"), skip: box("skip"), title: box("title"), cover: box("open"), width: innerWidth, height: innerHeight };
   })()`);
-  assert(layout.hide.left >= layout.cardRight, `Hide is outside the card (${JSON.stringify(layout)})`);
-  assert(layout.skip.bottom <= layout.cardBottom && layout.cardBottom <= layout.height, `the card fits the window (${JSON.stringify(layout)})`);
+  // 380x104 is the size miniPlayer.html is drawn for (main.mjs createMiniPlayer); 2px of slack for the platform.
+  const [miniWidth, miniHeight] = mini.getContentSize();
+  assert(Math.abs(miniWidth - 380) <= 2 && Math.abs(miniHeight - 104) <= 2, `the mini window is about 380x104 (${miniWidth}x${miniHeight})`);
+  assert(layout.title.right <= layout.hide.left, `the title stops before Hide (${JSON.stringify(layout)})`);
+  assert(layout.cover.right <= layout.title.left && layout.skip.bottom <= layout.height && layout.hide.right <= layout.width, `cover, controls and Hide fit the window (${JSON.stringify(layout)})`);
   await sleep(3500);
   const later = await miniView(mini);
   assert(later.width > view.width, `progress line grows (${view.width}% -> ${later.width}%)`);
-  note("mini", { view, later });
+  assert.match(later.time, /^\d+:\d\d \/ \d+:\d\d$/, `shows position / length (${later.time})`);
+  note("mini", { view, later, layout });
 
   // 5. Routing: every native control reaches the page through sendPlaybackCommand.
   probe.shortcuts.get("MediaPlayPause")();
@@ -251,6 +255,12 @@ async function run() {
   }
   await js(mini, `document.getElementById("play").click(); undefined`);
   await expectPlaying(main, mini, true, "mini player button");
+  // The mini player's own keys travel the same way: page -> preload -> main -> website.
+  const press = (key) => js(mini, `document.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true })); undefined`);
+  await press(" ");
+  await expectPlaying(main, mini, false, "mini player Space key");
+  await press("k");
+  await expectPlaying(main, mini, true, "mini player K key");
 
   assert.equal(trayItem("Skip").enabled, false, "tray Skip disabled on the last file");
   const before = await onlyAudio(main);

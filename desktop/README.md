@@ -61,6 +61,15 @@ The current desktop capability contract includes:
 
 The web app capability-checks the installed shell instead of assuming every native version exposes every feature.
 
+## Mini player
+
+A small always-on-top window (380x104, `src/miniPlayer.html`), opened from the tray menu with **Show mini player** while a song is loaded. It shows the cover, title, artist, position and length, with Previous, Play/Pause and Next.
+
+- Drag it by any empty part. It opens next to the tray icon, and stays where you left it until HeyKasa restarts (if it hangs off the screen it is pulled back on).
+- Click the cover to open the main window. The **x** or `Esc` hides it.
+- Keys while it has focus: `Space` or `K` play/pause, `Left` previous, `Right` next. A button reached with `Tab` keeps its own `Space` and `Enter`.
+- It only sends the three playback commands the main process accepts (`playback.mjs`); the progress line shows the position and cannot be dragged.
+
 ## Desktop authentication
 
 Google authentication runs in the system browser rather than an embedded login window.
@@ -199,7 +208,7 @@ Use Windows for installer builds and packaged runtime verification. The root
 an installer or updates installed clients. Signed public updates use the
 protected Desktop Release workflow described below.
 
-Desktop CI (`.github/workflows/desktop-ci.yml`) runs syntax, contract and audit checks, the mini player tests (`desktop/scripts/check-mini-player.mjs`: progress line, local file covers, playback reports), and on Windows the thumbnail toolbar and mini player keyboard checks in Electron. Real media keys, tray clicks, SmartScreen and auto-update of an installed build still need a manual check on a Windows PC.
+Desktop CI (`.github/workflows/desktop-ci.yml`) runs syntax, contract and audit checks, the mini player tests (`desktop/scripts/check-mini-player.mjs`: what the page shows, its keys and buttons, progress line, local file covers, playback reports), and on Windows the thumbnail toolbar and mini player keyboard checks in Electron. Real media keys, tray clicks, SmartScreen and auto-update of an installed build still need a manual check on a Windows PC.
 
 Advanced/manual fallback:
 
