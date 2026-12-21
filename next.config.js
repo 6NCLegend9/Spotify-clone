@@ -124,6 +124,15 @@ const nextConfig = {
         headers: securityHeaders(),
       },
       {
+        // The phone app installer: Android browsers download it only when it is typed as an app and marked as a download.
+        source: "/downloads/:file*.apk",
+        headers: [
+          { key: "Content-Type", value: "application/vnd.android.package-archive" },
+          { key: "Content-Disposition", value: "attachment" },
+          { key: "Cache-Control", value: "public, max-age=3600" },
+        ],
+      },
+      {
         source: "/sw.js",
         headers: [
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
@@ -201,6 +210,8 @@ const nextConfig = {
 const withSerwist = require("@serwist/next").default({
   swSrc: "src/sw.js",
   swDest: "public/sw.js",
+  // Never precache the phone installer (public/downloads) or other large files for every visitor.
+  maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
   register: true,
   disable: disablePwa,
 });
