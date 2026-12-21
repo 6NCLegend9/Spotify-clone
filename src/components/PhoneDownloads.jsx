@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { Download, Smartphone } from "lucide-react";
 import { requestJson } from "@/services/http";
 import PhoneInstallRow from "@/components/PhoneInstallRow";
+import IosInstallHelp from "@/components/IosInstallHelp";
 import AndroidAppCard from "@/components/AndroidAppCard";
 
 export default function PhoneDownloads() {
   const [releases, setReleases] = useState(null);
   const [request, setRequest] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [iosHelpOpen, setIosHelpOpen] = useState(false);
   useEffect(() => {
     if (/^#ios-(app-heading|invite=)/.test(window.location.hash)) {
       document.getElementById("ios-app-heading")?.scrollIntoView({ block: "center" });
@@ -68,21 +70,18 @@ export default function PhoneDownloads() {
             <button type="button" onClick={() => setRequest(value => value + 1)} className="btn-ghost mt-2 min-h-11 px-4">Try again</button>
           </div>
         ) : !releases ? <p role="status" className="text-sm">Checking downloads…</p>
-          : releases.ios ? <PhoneInstallRow ios release={releases.ios} /> : (
+          : releases.ios ? <PhoneInstallRow ios release={releases.ios} onDownload={() => setIosHelpOpen(true)} /> : (
             <div className="text-sm leading-6">
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/10 bg-black/10 p-4 sm:p-5">
-                <p id="ios-unavailable" className="min-w-0 flex-1 basis-52">Open your private invitation in Safari on a registered iPhone to get the app.</p>
+                <p id="ios-unavailable" className="min-w-0 flex-1 basis-52">The iPhone app is by invitation only. Open your private invitation in Safari on a registered iPhone to get it.</p>
                 <button type="button" className="btn-primary min-h-11 opacity-50" disabled aria-describedby="ios-unavailable">
                   <Download aria-hidden="true" />Download for iOS
                 </button>
               </div>
-              <details className="mt-2">
-                <summary className="disclosure min-h-11 cursor-pointer py-3 font-semibold">Add the web app to your iPhone</summary>
-                <p className="text-[var(--muted)]">Open HeyKasa in Safari, tap Share, choose Add to Home Screen and tap Add.</p>
-              </details>
             </div>
           )}
       </div>
+      <IosInstallHelp open={iosHelpOpen} onOpenChange={setIosHelpOpen} />
     </section>
     <AndroidAppCard release={releases?.android} loading={!releases && !failed} onRetry={() => {
       setReleases(null);
