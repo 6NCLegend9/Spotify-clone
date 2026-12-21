@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,9 +28,11 @@ test("the public Android download and QR code target the signed native build 9",
   assert.equal(manifest.version, "1.0.0");
   assert.equal(manifest.build, "9");
   assert.equal(manifest.download, "/api/mobile/android/download");
-  assert.equal(remote, "https://raw.githubusercontent.com/6NCLegend9/Spotify-clone/7c11e1e0d0a6a488f2ff1f09b1707c4649a237f5/downloads/" + manifest.filename);
+  assert.equal(remote, "https://heykasa.vercel.app/downloads/" + manifest.filename);
+  const config = readFileSync(new URL("../next.config.js", import.meta.url), "utf8");
+  assert.match(config, /source: "\/downloads\/:file\*\.apk"[\s\S]*?application\/vnd\.android\.package-archive[\s\S]*?attachment/, "phones get it as an app download");
   assert.equal(manifest.qr, remote);
-  const apk = await readFile(new URL("../downloads/" + manifest.filename, import.meta.url));
+  const apk = await readFile(new URL("../public/downloads/" + manifest.filename, import.meta.url));
   assert.equal(manifest.sizeBytes, apk.length);
   assert.equal(manifest.sha256, createHash("sha256").update(apk).digest("hex"));
 });

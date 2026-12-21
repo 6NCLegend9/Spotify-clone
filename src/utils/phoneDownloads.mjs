@@ -1,7 +1,9 @@
 import { stat } from "node:fs/promises";
 
-// Pin the signed phone package independently of the WebView preview updater.
-const androidApk = "https://raw.githubusercontent.com/6NCLegend9/Spotify-clone/7c11e1e0d0a6a488f2ff1f09b1707c4649a237f5/downloads/HeyKasa-Phone-9.apk";
+// Pin the signed phone package independently of the WebView preview updater. Vercel serves it from public/downloads
+// as an Android app (next.config.js headers): a raw.githubusercontent.com link arrived as untyped data, and Chrome on
+// Android silently ignored it.
+const androidApk = "https://heykasa.vercel.app/downloads/HeyKasa-Phone-9.apk";
 
 // File downloads and the Safari installation page serve different purposes.
 // Only fixed, operator-configured packages can be served. Never accept a path

@@ -4,7 +4,7 @@ Open Settings and choose **HeyKasa for Android** or **HeyKasa for iOS**.
 
 ## Public Android
 
-**Download for Android** uses `/api/mobile/android/download`. The redirect and QR code both point to the same signed `HeyKasa-Phone-9.apk` at a fixed Git commit. No Blob configuration or sign-in is required. This is native version 1.0.0, build 9 for Android 8.0+, including Song mode.
+**Download for Android** uses `/api/mobile/android/download`. The redirect and QR code both point to the same signed `HeyKasa-Phone-9.apk`, served by Vercel from `public/downloads/` with `Content-Type: application/vnd.android.package-archive` and `Content-Disposition: attachment` (next.config.js), so phone browsers download it as an app. No sign-in is required. This is native version 1.0.0, build 9 for Android 8.0+, including Song mode.
 
 The native app (`app.heykasa.phone`) can coexist with the old WebView preview. They have separate local data and signing identities. Keep `/api/android/manifest` and `/api/android/download` for the preview’s existing updater. The web service worker does not cache either package.
 
