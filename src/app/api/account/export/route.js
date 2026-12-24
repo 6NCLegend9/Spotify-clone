@@ -5,7 +5,12 @@ import Playlist from "@/models/Playlist";
 import Genre from "@/models/Genre";
 import SongRequest from "@/models/SongRequest";
 import JamRoom from "@/models/JamRoom";
-import { apiError, handleApiError } from "@/utils/apiResponse";
+import { isTrustedRequestOrigin } from "@/utils/trustedOrigin";
+import { validateEmail } from "@/utils/authErrors";
+import { getAppLink } from "@/utils/appUrl";
+import mailSender from "@/utils/mailSender";
+import { exportEmail } from "@/emails/AccountEmail";
+import { apiError, apiSuccess, handleApiError } from "@/utils/apiResponse";
 import { isRateLimited } from "@/utils/rateLimit";
 import { retainedListeningEvents } from "@/utils/listeningInsights.mjs";
 import { invitedPlaylistFilter, invitesForUser } from "@/utils/playlistAccess.mjs";
@@ -13,15 +18,31 @@ import { invitedPlaylistFilter, invitesForUser } from "@/utils/playlistAccess.mj
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-export async function GET(request) {
+export function GET(request) {
+  return exportAccount(request, false);
+}
+
+export function POST(request) {
+  if (!isTrustedRequestOrigin(request)) return apiError("FORBIDDEN");
+  return exportAccount(request, true);
+}
+
+async function exportAccount(request, byEmail) {
   try {
     const user = await getSessionUser(request);
     if (!user) return apiError("UNAUTHORIZED");
+    if (request.headers.get("X-HeyKasa-Owner") !== `account:${user._id}`) {
+      return apiError("FORBIDDEN", { message: "Your account changed. Reload and try again." });
+    }
     const userEmail = user.email;
 
-    const rateLimit = await isRateLimited(`export-account:${userEmail}`, {
-      windowMs: 60_000,
-      max: 5,
+    if (byEmail && (user.isVerified !== true || validateEmail(userEmail))) {
+      return apiError("FORBIDDEN", { message: "Verify your email first or download your data instead." });
+    }
+
+    const rateLimit = await isRateLimited(byEmail ? `email-export:${user._id}` : `export-account:${userEmail}`, {
+      windowMs: byEmail ? 60 * 60_000 : 60_000,
+      max: byEmail ? 3 : 5,
     });
     if (rateLimit.limited) {
       return apiError("RATE_LIMITED", { retryAfter: rateLimit.retryAfter });
@@ -106,6 +127,20 @@ export async function GET(request) {
       playlistInvites: invitesForUser(invited, user._id),
       personalGenres: personalGenres.map(({ _id, displayName, parentId, createdAt, updatedAt }) => ({ id: _id, displayName, parentId, createdAt, updatedAt })),
     };
+
+    if (byEmail) {
+      // Keep the attachment within the restore endpoint's upload limit. Never truncate a backup.
+      const attachment = Buffer.from(JSON.stringify(exportPayload));
+      if (attachment.length > 4 * 1024 * 1024) {
+        return apiError("PAYLOAD_TOO_LARGE", { message: "This export is too large to email. Download it instead." });
+      }
+      try {
+        await mailSender(userEmail, "Your HeyKasa data export", exportEmail(getAppLink("/signup", request)), attachment);
+      } catch {
+        return apiError("BAD_GATEWAY", { message: "We couldn’t send your export. Try again or download it instead." });
+      }
+      return apiSuccess(null, { headers: { "Cache-Control": "private, no-store" } });
+    }
 
     return new NextResponse(JSON.stringify(exportPayload, null, 2), {
       status: 200,

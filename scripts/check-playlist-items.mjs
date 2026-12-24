@@ -217,7 +217,8 @@ test("account deletion removes only the owner's personal tags, Week on Kasa mark
   await Playlist.collection.updateOne({ _id: invitedTo._id }, { $set: { declinedInvites: [
     { user: owner._id, declinedAt: new Date() }, { user: outsider._id, declinedAt: new Date() },
   ] } });
-  const result = await route.POST(request("POST", "/api/deleteAccount", { confirm: "DELETE", acknowledged: true }));
+  const result = await route.POST(request("POST", "/api/deleteAccount", { confirm: "DELETE", acknowledged: true },
+    { "X-HeyKasa-Owner": "account:" + owner._id }));
   assert.equal(result.status, 200);
   assert.equal(await User.exists({ _id: owner._id }), null);
   assert.deepEqual((await tags.distinct("displayName")).sort(), ["Everyone", "Theirs"]);

@@ -28,8 +28,14 @@ test("a paused track never shows buffering", () => {
 
 test("the Arcade allow-list never reaches browser code", async () => {
   const { readFile } = await import("node:fs/promises");
-  const { execSync } = await import("node:child_process");
-  const importers = execSync("grep -rl 'arcadeAccess' src", { encoding: "utf8" }).trim().split("\n").sort();
+  const { readdir } = await import("node:fs/promises");
+  const importers = [];
+  for (const entry of await readdir("src", { recursive: true })) {
+    if (!/\.[cm]?[jt]sx?$/.test(entry)) continue;
+    const file = "src/" + entry.replaceAll("\\", "/");
+    if ((await readFile(file, "utf8")).includes("arcadeAccess")) importers.push(file);
+  }
+  importers.sort();
   assert.deepEqual(importers, ["src/app/arcade/layout.js", "src/utils/authOptions.js"],
     "Only server files may import the list; client code reads session.user.arcade");
   for (const file of importers) {
@@ -194,6 +200,8 @@ test("account export includes the friend code, saved song lengths, hosted Jam ro
   const query = (rows, seen) => ({ select: (fields) => { seen?.push(fields); return { lean: async () => rows }; }, lean: async () => rows });
   const jamQueries = [];
   const route = loadServer("../src/app/api/account/export/route.js", {
+    "@/utils/trustedOrigin": {}, "@/utils/authErrors": authErrors, "@/utils/appUrl": {},
+    "@/emails/AccountEmail": {}, "@/utils/mailSender": esm(undefined),
     "next/server": { NextResponse: Response },
     "@/utils/sessionAuth": { getSessionUser: async () => ({ _id: { toString: () => USER_ID }, userData: "data", email: "qa@example.invalid" }) },
     "@/models/UserData": esm({ findById: () => query({ friendCode: "KASA-1234", favouriteDurations: { dQw4w9WgXcQ: 213 } }) }),
@@ -214,7 +222,7 @@ test("account export includes the friend code, saved song lengths, hosted Jam ro
     "@/utils/listeningInsights.mjs": { retainedListeningEvents: () => [] },
     "@/utils/playlistAccess.mjs": await import("../src/utils/playlistAccess.mjs"),
   });
-  const body = await (await route.GET(new Request("https://heykasa.test/api/account/export"))).json();
+  const body = await (await route.GET(new Request("https://heykasa.test/api/account/export", { headers: { "X-HeyKasa-Owner": "account:" + USER_ID } }))).json();
   assert.deepEqual(body.playlistInvites.map(({ playlistId, playlistName, ownerName }) => [playlistId, playlistName, ownerName]),
     [["64b000000000000000000009", "Road trip", "Sam"]]);
   assert.deepEqual(jamQueries, [{ hostId: USER_ID }], "Jam rooms keep account ids as strings");
@@ -291,7 +299,8 @@ async function bellPage() {
   try { ({ chromium } = await import("playwright")); esbuild = await import("esbuild"); } catch { return null; }
   const { existsSync } = await import("node:fs");
   if (!existsSync(chromium.executablePath())) return null;
-  const src = new URL("../src/", import.meta.url).pathname;
+  const { fileURLToPath } = await import("node:url");
+  const src = fileURLToPath(new URL("../src/", import.meta.url));
   const stubs = {
     "next/link": "export default ({ href, ...props }) => require('react').createElement('a', { ...props, href });",
     "react-redux": "const store = { getState: () => ({ settings: {} }) }; const dispatch = () => {}; export const useDispatch = () => dispatch; export const useStore = () => store;",

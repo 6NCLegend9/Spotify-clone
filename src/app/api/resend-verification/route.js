@@ -3,7 +3,7 @@ import dbConnect from "@/utils/dbconnect";
 import User from "@/models/User";
 import mailSender from "@/utils/mailSender";
 import { getVerificationEmailTemplate } from "@/emails/VerificationEmail";
-import { getAppLink, getPublicAssetUrl } from "@/utils/appUrl";
+import { getAppLink } from "@/utils/appUrl";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import { hashToken } from "@/utils/tokenHash.mjs";
 import { normalizeEmail, validateEmail } from "@/utils/authErrors";
@@ -51,10 +51,7 @@ export async function POST(request) {
       await user.save();
 
       const url = getAppLink(`/verify-email/${token}`, request);
-      const body = getVerificationEmailTemplate(user.userName, url, {
-        logoUrl: getPublicAssetUrl("/icon-192x192.png", request),
-        lightPillarUrl: getPublicAssetUrl("/email-light-pillar.png", request),
-      });
+      const body = getVerificationEmailTemplate(user.userName, url);
       try {
         await mailSender(user.email, "Verify your HeyKasa email", body);
       } catch {

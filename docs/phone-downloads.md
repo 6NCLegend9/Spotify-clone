@@ -10,6 +10,10 @@ The native app (`app.heykasa.phone`) can coexist with the old WebView preview. T
 
 Increment the version code, build with the existing phone key, and check the contents and signature before publishing a new APK. Update the pinned commit, filename, version, build, size and checksum in `src/utils/phoneDownloads.mjs` together. Run `node --test scripts/check-phone-downloads.mjs` to verify the file against the manifest. Keep keys outside Git.
 
+## Public iPhone
+
+Set `HEYKASA_IOS_PUBLIC_URL` in Vercel to the public TestFlight invitation or App Store listing from Apple, then redeploy. Use the canonical URL without tracking parameters. Settings displays the Apple link independently of private device access. Leave it unset until the listing or public beta is live. The registered-device IPA includes device identifiers and must stay private.
+
 ## Private iPhone
 
 The website uses its configured MongoDB database and authentication secret. Publish from the signing machine using Node 22 and Python 3. Replace the arguments with a signed device IPA, its verified SHA-256 and a new private file path outside the repository.

@@ -31,6 +31,9 @@ export async function POST(request) {
   if (!isTrustedRequestOrigin(request)) return apiError("FORBIDDEN");
   try {
     const { user, userData } = await getAuthenticatedAccount(request);
+    if (request.headers.get("X-HeyKasa-Owner") !== `account:${user._id}`) {
+      return apiError("FORBIDDEN", { message: "Your account changed. Reload and try again." });
+    }
     const limit = await isRateLimited(`account:restore:${user._id}`, { windowMs: 60 * 60_000, max: 5 });
     if (limit.limited) {
       return apiError("RATE_LIMITED", { retryAfter: limit.retryAfter, message: "Too many restores. Please try again later." });

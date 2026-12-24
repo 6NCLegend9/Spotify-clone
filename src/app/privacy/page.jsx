@@ -243,6 +243,11 @@ export default function PrivacyPage() {
 
         <Section id="data-deletion-request-workflow" title="10. Delete your account">
           <p className={bodyClass}>
+            Before deleting, you can download your export or ask us to send a JSON attachment to your
+            verified email address. It contains personal data, including listening history and searches.
+            Deleting your account does not remove copies from your email or devices.
+          </p>
+          <p className={bodyClass}>
             While signed in, use the control below, confirm that you understand deletion is permanent and
             type <strong>DELETE</strong> to send a permanent deletion request. The request deletes your account profile and password record, account data,
             favorites, history, searches, song requests, preferences, saved Jams, and playlists you own. It also removes your account
@@ -250,7 +255,7 @@ export default function PrivacyPage() {
             playlists, and deletes personal genres you created.
             Account-related data cached in this browser is cleared, and you will be signed out after the
             request succeeds. Signing in later with the same Google account creates a new empty account; it
-            does not restore deleted data. If you downloaded your data first, you can add your playlists,
+            does not restore deleted data. If you saved your export first, you can add your playlists,
             liked songs, followed artists and settings to a new account with &quot;Restore from export&quot;
             in Settings. We do not keep a copy for you, so the file you downloaded is the only way back.
           </p>

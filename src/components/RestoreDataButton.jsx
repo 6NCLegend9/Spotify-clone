@@ -1,4 +1,5 @@
 "use client";
+import useAccountScope from "@/hooks/useAccountScope";
 
 import { useRef, useState } from "react";
 import { Upload as FiUpload } from "lucide-react";
@@ -23,6 +24,7 @@ function summary(data) {
 }
 
 export default function RestoreDataButton() {
+  const scope = useAccountScope();
   const inputRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
@@ -49,6 +51,7 @@ export default function RestoreDataButton() {
       if (new Blob([body]).size > MAX_UPLOAD_BYTES) throw new Error("too-large");
       const result = await requestJson("/api/account/import", {
         method: "POST",
+        headers: { "X-HeyKasa-Owner": scope.owner },
         body,
         timeout: 60_000,
         fallbackTitle: "Couldn't restore your data",

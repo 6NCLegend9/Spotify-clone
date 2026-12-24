@@ -1,4 +1,5 @@
 "use client";
+import useAccountScope from "@/hooks/useAccountScope";
 import React, { useState } from "react";
 import { signOutWithPrivacy as signOut } from "@/utils/signOut";
 import { store, persistor, RESET_STORE } from "@/redux/store";
@@ -33,6 +34,15 @@ async function clearLocalAccountData() {
 }
 
 export default function DeleteAccountForm() {
+  const scope = useAccountScope();
+  return <DeleteConfirmation key={scope.key} scope={scope} />;
+}
+
+function DeleteConfirmation({ scope }) {
+  const headers = { "X-HeyKasa-Owner": scope.owner };
+  const [backup, setBackup] = useState("choose");
+  const [backupError, setBackupError] = useState("");
+  const backupReady = backup === "saved" || backup === "skip";
   const [loading, setLoading] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -46,12 +56,33 @@ export default function DeleteAccountForm() {
 
   const cancelDelete = () => {
     setShowConfirm(false);
+    setBackup("choose");
+    setBackupError("");
     setConfirmText("");
     setAcknowledged(false);
     setStatusMessage(null);
   };
 
+  const sendExport = async () => {
+    setAcknowledged(false);
+    setConfirmText("");
+    setStatusMessage(null);
+    setBackup("sending");
+    setBackupError("");
+    try {
+      const result = await requestJson("/api/account/export", { method: "POST", headers, timeout: 35_000 });
+      if (!result?.success) throw new Error();
+      setBackup("sent");
+    } catch (error) {
+      setBackup("choose");
+      setBackupError(userErrorDetails(error, {
+        message: "Couldn’t email your backup. Try again or download it instead.",
+      }).message);
+    }
+  };
+
   const handleDelete = async () => {
+    if (!backupReady || loading) return;
     if (confirmText !== "DELETE" || !acknowledged) {
       setStatusMessage({
         title: "Confirmation required",
@@ -70,7 +101,9 @@ export default function DeleteAccountForm() {
     try {
       const data = await requestJson("/api/deleteAccount", {
         method: "POST",
+        headers,
         body: { confirm: confirmText, acknowledged },
+        timeout: 35_000,
         fallbackTitle: "Couldn't delete account",
         fallbackMessage: "We couldn't delete your account. Please try again.",
       });
@@ -90,8 +123,10 @@ export default function DeleteAccountForm() {
       title: "Account deleted",
       message: "Your account data was removed. Signing you out now.",
     });
+    if (!scope.isCurrent()) return;
     await clearLocalAccountData().catch(() => {});
     try {
+      if (!scope.isCurrentView()) return;
       const result = await signOut({ callbackUrl: "/", redirect: false });
       window.location.replace(result?.url || "/");
     } catch {
@@ -100,7 +135,7 @@ export default function DeleteAccountForm() {
   };
 
   if (showConfirm) {
-    const ready = acknowledged && confirmText === "DELETE";
+    const ready = backupReady && acknowledged && confirmText === "DELETE";
     return (
       <div className="flex flex-col gap-4 rounded-md border border-red-500/50 bg-red-500/10 p-4">
         <div>
@@ -108,17 +143,35 @@ export default function DeleteAccountForm() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#c9d4de]">
             {DELETED_ITEMS.map((item) => <li key={item}>{item}</li>)}
           </ul>
-          <p className="mt-3 text-sm text-[#c9d4de]">
-            We can&apos;t bring it back. If you might want it later, download your data first: a new
-            account can restore playlists, liked songs, artists and settings from that file.
-          </p>
         </div>
-        <ExportDataButton />
+        <fieldset disabled={loading || backup === "sending"} className="rounded-lg bg-black/20 p-4 text-sm text-white">
+          <legend className="px-1 font-semibold">Keep a backup for later?</legend>
+          <p className="text-[#c9d4de]">Save the JSON file before deleting. It includes private listening history and searches, but no music files. To return, create a new account and choose Settings → Your data → Restore from export.</p>
+          <div className="my-3 flex flex-wrap items-start gap-2">
+            <button type="button" className="btn-ghost min-h-11 text-sm" onClick={sendExport}>
+              {backup === "sending" ? "Sending…" : "Email my export"}
+            </button>
+            <ExportDataButton />
+          </div>
+          <p role="status" className="mb-2 text-sm text-[#c9d4de]">
+            {backup === "sent" ? "Check your inbox and spam folder for heykasa-data.json. Save the attachment before continuing." :
+              "Email goes only to your verified address. Your mailbox keeps its copy after deletion."}
+          </p>
+          {backupError && <p role="alert" className="text-amber-200">{backupError}</p>}
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="radio" name="delete-backup" checked={backup === "saved"} onChange={() => setBackup("saved")} />
+            I saved my backup.
+          </label>
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="radio" name="delete-backup" checked={backup === "skip"} onChange={() => setBackup("skip")} />
+            Delete without a backup.
+          </label>
+        </fieldset>
         <label className="flex items-start gap-3 text-sm text-white">
           <input
             type="checkbox"
             checked={acknowledged}
-            disabled={loading}
+            disabled={loading || !backupReady}
             onChange={(e) => setAcknowledged(e.target.checked)}
             className="mt-1 h-4 w-4 accent-red-600"
           />
@@ -158,7 +211,7 @@ export default function DeleteAccountForm() {
           <button
             type="button"
             onClick={cancelDelete}
-            disabled={loading}
+            disabled={loading || backup === "sending"}
             autoFocus
             className="rounded-md bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
           >

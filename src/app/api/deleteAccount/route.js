@@ -21,6 +21,9 @@ export async function POST(request) {
     if (!user) {
       return apiError("UNAUTHORIZED");
     }
+    if (request.headers.get("X-HeyKasa-Owner") !== `account:${user._id}`) {
+      return apiError("FORBIDDEN", { message: "Your account changed. Reload and try again." });
+    }
     const body = await readRequestJson(request);
     // Both the typed word and the "this is permanent" box must arrive together.
     if (body.confirm !== "DELETE" || body.acknowledged !== true) {
