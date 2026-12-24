@@ -31,6 +31,8 @@ function htmlToPlainText(html) {
     return String(html || "")
         .replace(/<style[\s\S]*?<\/style>/gi, " ")
         .replace(/<script[\s\S]*?<\/script>/gi, " ")
+        .replace(/<head[\s\S]*?<\/head>/gi, " ")
+        .replace(/<a\b[^>]*href="(https?:\/\/[^"]+)"[^>]*>(.*?)<\/a>/gi, "$2 ($1)\n")
         .replace(/<br\s*\/?>/gi, "\n")
         .replace(/<\/p>|<\/div>|<\/h[1-6]>/gi, "\n")
         .replace(/<[^>]+>/g, " ")
@@ -46,7 +48,7 @@ function htmlToPlainText(html) {
         .trim();
 }
 
-const mailSender = async (email, title, body) => {
+const mailSender = async (email, title, body, exportBuffer) => {
     const sender = (process.env.MAIL_FROM || process.env.MAIL_USER || "").trim();
     const recipient = typeof email === "string" ? email.trim().toLowerCase() : "";
     if (!sender || !recipient) {
@@ -60,6 +62,9 @@ const mailSender = async (email, title, body) => {
             subject: title,
             html: body,
             text: htmlToPlainText(body),
+            ...(exportBuffer && { attachments: [{
+                filename: "heykasa-data.json", content: exportBuffer, contentType: "application/json",
+            }] }),
         });
     } catch {
         console.error("Email delivery failed.");

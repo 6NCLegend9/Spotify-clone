@@ -193,9 +193,20 @@ test("unexpected API error logs hide emails, tokens and user input", () => {
 test("account export includes the friend code, saved song lengths, hosted Jam rooms and open playlist invites", async () => {
   const query = (rows, seen) => ({ select: (fields) => { seen?.push(fields); return { lean: async () => rows }; }, lean: async () => rows });
   const jamQueries = [];
+  const mail = [];
+  const user = { _id: USER_ID, userData: "data", email: "qa@example.invalid", isVerified: true, password: "private" };
+  let rejectMail = false;
   const route = loadServer("../src/app/api/account/export/route.js", {
+    "@/utils/trustedOrigin": { isTrustedRequestOrigin: req => req.headers.get("origin") === "https://heykasa.test" },
+    "@/utils/authErrors": authErrors,
+    "@/utils/appUrl": { getAppLink: path => "https://heykasa.test" + path },
+    "@/emails/AccountEmail": await import("../src/emails/AccountEmail.js"),
+    "@/utils/mailSender": esm(async (...args) => {
+      if (rejectMail) throw new Error("SMTP offline");
+      mail.push(args);
+    }),
     "next/server": { NextResponse: Response },
-    "@/utils/sessionAuth": { getSessionUser: async () => ({ _id: { toString: () => USER_ID }, userData: "data", email: "qa@example.invalid" }) },
+    "@/utils/sessionAuth": { getSessionUser: async () => user },
     "@/models/UserData": esm({ findById: () => query({ friendCode: "KASA-1234", favouriteDurations: { dQw4w9WgXcQ: 213 } }) }),
     "@/models/Playlist": esm({ find: (filter) => {
       if (!filter.pendingCollaborators) return query([]);
@@ -209,7 +220,7 @@ test("account export includes the friend code, saved song lengths, hosted Jam ro
     "@/models/JamRoom": esm({ find: (filter) => { jamQueries.push(filter); return query([
       { name: "Friday", persistent: true, savedQueue: [{ id: "dQw4w9WgXcQ" }], savedTrack: { id: "dQw4w9WgXcQ" }, startedAt: Date.UTC(2026, 11, 1), hostSeenAt: new Date(Date.UTC(2026, 11, 2)) },
     ]); } }),
-    "@/utils/apiResponse": { apiError: (code) => Response.json({ code }, { status: 500 }), handleApiError: (error) => { throw error; } },
+    "@/utils/apiResponse": { apiSuccess: () => Response.json({ success: true }), apiError: (code) => Response.json({ code }, { status: 500 }), handleApiError: (error) => { throw error; } },
     "@/utils/rateLimit": { isRateLimited: async () => ({ limited: false }) },
     "@/utils/listeningInsights.mjs": { retainedListeningEvents: () => [] },
     "@/utils/playlistAccess.mjs": await import("../src/utils/playlistAccess.mjs"),
@@ -224,6 +235,26 @@ test("account export includes the friend code, saved song lengths, hosted Jam ro
     name: "Friday", persistent: true, savedQueue: [{ id: "dQw4w9WgXcQ" }], savedTrack: { id: "dQw4w9WgXcQ" },
     createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
   }]);
+  const post = async (origin = "https://heykasa.test") => (await route.POST(new Request("https://heykasa.test/api/account/export", {
+    method: "POST", headers: { origin }, body: JSON.stringify({ email: "elsewhere@example.invalid" }),
+  }))).json();
+  assert.equal((await post("https://other.test")).code, "FORBIDDEN");
+  user.isVerified = false;
+  assert.equal((await post()).code, "FORBIDDEN");
+  user.isVerified = true;
+  assert.equal(mail.length, 0);
+  assert.equal((await post()).success, true);
+  assert.equal(mail[0][0], user.email);
+  const file = JSON.parse(mail[0][3].toString());
+  assert.equal(file.formatVersion, 2);
+  assert.deepEqual(file.profile, body.profile);
+  assert.equal(file.account.password, undefined);
+  assert.match(mail[0][2], /settings#your-data/);
+  rejectMail = true;
+  assert.equal((await post()).code, "BAD_GATEWAY");
+  user.imageUrl = "a".repeat(4 * 1024 * 1024);
+  assert.equal((await post()).code, "PAYLOAD_TOO_LARGE");
+  assert.equal(mail.length, 1);
 });
 
 test("Week on Kasa: one $inc upsert per account and song each week (catalog songs only in database mode), retried once on a parallel first insert", async () => {

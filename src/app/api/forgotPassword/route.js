@@ -5,7 +5,7 @@ import User from "@/models/User";
 import mailSender from "@/utils/mailSender";
 import dbConnect from "@/utils/dbconnect";
 import { getResetPasswordTemplate } from "@/emails/ResetPasswordEmail";
-import { getAppLink, getPublicAssetUrl } from "@/utils/appUrl";
+import { getAppLink } from "@/utils/appUrl";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import {
   apiError,
@@ -68,16 +68,13 @@ export async function POST(request) {
     await user.save();
 
     const url = getAppLink(`/reset-password/${resetToken}`, request);
-    const template = getResetPasswordTemplate(url, {
-      logoUrl: getPublicAssetUrl("/icon-192x192.png", request),
-      lightPillarUrl: getPublicAssetUrl("/email-light-pillar.png", request),
-    });
+    const template = getResetPasswordTemplate(url);
     // Mail goes out after the reply, so the response time does not reveal whether the email has an account.
     after(async () => {
       try {
         await mailSender(
           user.email,
-          "Reset Password - HeyKasa",
+          "Reset your HeyKasa password",
           template,
         );
       } catch {

@@ -563,7 +563,7 @@ function AccountSettings({ scope }) {
 
       {status === "authenticated" && (
         <section className="mb-8 glass-panel rounded-xl p-5 sm:p-7">
-          <h2 className="mb-2 text-xl font-semibold">Your data</h2>
+          <h2 id="your-data" className="mb-2 scroll-mt-28 text-xl font-semibold">Your data</h2>
           <p className="mb-4 text-xs text-gray-400">Download a copy of your account, library, history, and playlists as a JSON file.</p>
           <div className="flex flex-wrap items-start gap-3">
             <ExportDataButton />
@@ -577,7 +577,7 @@ function AccountSettings({ scope }) {
         <section className="mb-8 rounded-xl border border-red-500/30 bg-red-500/10 p-5 sm:p-7">
           <h2 className="mb-2 text-xl font-semibold text-red-500">Danger Zone</h2>
           <p className="mb-4 text-xs text-gray-400">Permanently delete your account and all associated data. This action cannot be undone.</p>
-          <DeleteAccountForm />
+          <DeleteAccountForm key={owner} />
         </section>
       )}
     </main>

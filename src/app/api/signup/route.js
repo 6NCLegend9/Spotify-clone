@@ -6,7 +6,7 @@ import UserData from "@/models/UserData";
 import crypto from "crypto";
 import mailSender from "@/utils/mailSender";
 import { getVerificationEmailTemplate } from "@/emails/VerificationEmail";
-import { getAppLink, getPublicAssetUrl } from "@/utils/appUrl";
+import { getAppLink } from "@/utils/appUrl";
 import { getClientKey, isRateLimited } from "@/utils/rateLimit";
 import {
     apiError,
@@ -91,11 +91,8 @@ export async function POST(request) {
         createdUser = result;
 
         const url = getAppLink(`/verify-email/${verificationToken}`, request);
-        const title = "Welcome to HeyKasa! Verify Your Email";
-        const body = getVerificationEmailTemplate(userName, url, {
-            logoUrl: getPublicAssetUrl("/icon-192x192.png", request),
-            lightPillarUrl: getPublicAssetUrl("/email-light-pillar.png", request),
-        });
+        const title = "Verify your HeyKasa email";
+        const body = getVerificationEmailTemplate(userName, url);
 
         try {
             await mailSender(email, title, body);
