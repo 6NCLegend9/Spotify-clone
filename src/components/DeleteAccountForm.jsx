@@ -1,4 +1,5 @@
 "use client";
+import useAccountScope from "@/hooks/useAccountScope";
 import React, { useState } from "react";
 import { signOutWithPrivacy as signOut } from "@/utils/signOut";
 import { store, persistor, RESET_STORE } from "@/redux/store";
@@ -33,6 +34,12 @@ async function clearLocalAccountData() {
 }
 
 export default function DeleteAccountForm() {
+  const scope = useAccountScope();
+  return <DeleteConfirmation key={scope.key} scope={scope} />;
+}
+
+function DeleteConfirmation({ scope }) {
+  const headers = { "X-HeyKasa-Owner": scope.owner };
   const [backup, setBackup] = useState("choose");
   const [backupError, setBackupError] = useState("");
   const backupReady = backup === "saved" || backup === "skip";
@@ -63,7 +70,7 @@ export default function DeleteAccountForm() {
     setBackup("sending");
     setBackupError("");
     try {
-      const result = await requestJson("/api/account/export", { method: "POST", timeout: 35_000 });
+      const result = await requestJson("/api/account/export", { method: "POST", headers, timeout: 35_000 });
       if (!result?.success) throw new Error();
       setBackup("sent");
     } catch (error) {
@@ -94,6 +101,7 @@ export default function DeleteAccountForm() {
     try {
       const data = await requestJson("/api/deleteAccount", {
         method: "POST",
+        headers,
         body: { confirm: confirmText, acknowledged },
         timeout: 35_000,
         fallbackTitle: "Couldn't delete account",
@@ -115,8 +123,10 @@ export default function DeleteAccountForm() {
       title: "Account deleted",
       message: "Your account data was removed. Signing you out now.",
     });
+    if (!scope.isCurrent()) return;
     await clearLocalAccountData().catch(() => {});
     try {
+      if (!scope.isCurrentView()) return;
       const result = await signOut({ callbackUrl: "/", redirect: false });
       window.location.replace(result?.url || "/");
     } catch {

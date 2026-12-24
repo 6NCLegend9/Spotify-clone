@@ -28,8 +28,14 @@ test("a paused track never shows buffering", () => {
 
 test("the Arcade allow-list never reaches browser code", async () => {
   const { readFile } = await import("node:fs/promises");
-  const { execSync } = await import("node:child_process");
-  const importers = execSync("grep -rl 'arcadeAccess' src", { encoding: "utf8" }).trim().split("\n").sort();
+  const { readdir } = await import("node:fs/promises");
+  const importers = [];
+  for (const entry of await readdir("src", { recursive: true })) {
+    if (!/\.[cm]?[jt]sx?$/.test(entry)) continue;
+    const file = "src/" + entry.replaceAll("\\", "/");
+    if ((await readFile(file, "utf8")).includes("arcadeAccess")) importers.push(file);
+  }
+  importers.sort();
   assert.deepEqual(importers, ["src/app/arcade/layout.js", "src/utils/authOptions.js"],
     "Only server files may import the list; client code reads session.user.arcade");
   for (const file of importers) {
@@ -225,7 +231,7 @@ test("account export includes the friend code, saved song lengths, hosted Jam ro
     "@/utils/listeningInsights.mjs": { retainedListeningEvents: () => [] },
     "@/utils/playlistAccess.mjs": await import("../src/utils/playlistAccess.mjs"),
   });
-  const body = await (await route.GET(new Request("https://heykasa.test/api/account/export"))).json();
+  const body = await (await route.GET(new Request("https://heykasa.test/api/account/export", { headers: { "X-HeyKasa-Owner": "account:" + USER_ID } }))).json();
   assert.deepEqual(body.playlistInvites.map(({ playlistId, playlistName, ownerName }) => [playlistId, playlistName, ownerName]),
     [["64b000000000000000000009", "Road trip", "Sam"]]);
   assert.deepEqual(jamQueries, [{ hostId: USER_ID }], "Jam rooms keep account ids as strings");
@@ -236,9 +242,12 @@ test("account export includes the friend code, saved song lengths, hosted Jam ro
     createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-02T00:00:00.000Z",
   }]);
   const post = async (origin = "https://heykasa.test") => (await route.POST(new Request("https://heykasa.test/api/account/export", {
-    method: "POST", headers: { origin }, body: JSON.stringify({ email: "elsewhere@example.invalid" }),
+    method: "POST", headers: { origin, "X-HeyKasa-Owner": "account:" + USER_ID }, body: JSON.stringify({ email: "elsewhere@example.invalid" }),
   }))).json();
   assert.equal((await post("https://other.test")).code, "FORBIDDEN");
+  user._id = "64b000000000000000000008";
+  assert.equal((await post()).code, "FORBIDDEN", "stale tab cannot email another session's export");
+  user._id = USER_ID;
   user.isVerified = false;
   assert.equal((await post()).code, "FORBIDDEN");
   user.isVerified = true;
@@ -252,9 +261,11 @@ test("account export includes the friend code, saved song lengths, hosted Jam ro
   assert.match(mail[0][2], /settings#your-data/);
   rejectMail = true;
   assert.equal((await post()).code, "BAD_GATEWAY");
+  rejectMail = false;
+  assert.equal((await post()).success, true, "retry after transport recovery");
   user.imageUrl = "a".repeat(4 * 1024 * 1024);
   assert.equal((await post()).code, "PAYLOAD_TOO_LARGE");
-  assert.equal(mail.length, 1);
+  assert.equal(mail.length, 2);
 });
 
 test("Week on Kasa: one $inc upsert per account and song each week (catalog songs only in database mode), retried once on a parallel first insert", async () => {

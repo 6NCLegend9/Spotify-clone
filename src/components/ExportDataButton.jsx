@@ -1,19 +1,23 @@
 "use client";
+import useAccountScope from "@/hooks/useAccountScope";
 
 import { useState } from "react";
 import { Download as FiDownload } from "lucide-react";
 import { saveFile } from "@/utils/saveFile.mjs";
 
 export default function ExportDataButton() {
+  const scope = useAccountScope();
   const [status, setStatus] = useState("idle");
 
   const handleExport = async () => {
     setStatus("loading");
     try {
-      const response = await fetch("/api/account/export");
+      const response = await fetch("/api/account/export", { headers: { "X-HeyKasa-Owner": scope.owner } });
       if (!response.ok) throw new Error("Export failed");
       // The server sends JSON; keep that type so the Android app saves it as .json.
-      await saveFile(new Blob([await response.text()], { type: "application/json" }), "heykasa-data.json");
+      const text = await response.text();
+      if (!scope.isCurrent()) throw new Error("Account changed");
+      await saveFile(new Blob([text], { type: "application/json" }), "heykasa-data.json");
       setStatus("idle");
     } catch {
       setStatus("error");

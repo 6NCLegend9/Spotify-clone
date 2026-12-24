@@ -31,6 +31,9 @@ async function exportAccount(request, byEmail) {
   try {
     const user = await getSessionUser(request);
     if (!user) return apiError("UNAUTHORIZED");
+    if (request.headers.get("X-HeyKasa-Owner") !== `account:${user._id}`) {
+      return apiError("FORBIDDEN", { message: "Your account changed. Reload and try again." });
+    }
     const userEmail = user.email;
 
     if (byEmail && (user.isVerified !== true || validateEmail(userEmail))) {
