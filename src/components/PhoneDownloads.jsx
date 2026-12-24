@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Smartphone } from "lucide-react";
+import { Smartphone } from "lucide-react";
 import { requestJson } from "@/services/http";
 import PhoneInstallRow from "@/components/PhoneInstallRow";
 import IosInstallHelp from "@/components/IosInstallHelp";
@@ -13,9 +13,17 @@ export default function PhoneDownloads() {
   const [failed, setFailed] = useState(false);
   const [iosHelpOpen, setIosHelpOpen] = useState(false);
   useEffect(() => {
-    if (/^#ios-(app-heading|invite=)/.test(window.location.hash)) {
+    function showInvitation(event) {
+      if (!/^#ios-(app-heading|invite=)/.test(window.location.hash)) return;
       document.getElementById("ios-app-heading")?.scrollIntoView({ block: "center" });
+      if (event && window.location.hash.startsWith("#ios-invite=")) {
+        setReleases(null);
+        setRequest(value => value + 1);
+      }
     }
+    showInvitation();
+    window.addEventListener("hashchange", showInvitation);
+    return () => window.removeEventListener("hashchange", showInvitation);
   }, []);
   useEffect(() => {
     const controller = new AbortController();
@@ -41,8 +49,25 @@ export default function PhoneDownloads() {
   }, [request]);
   useEffect(() => {
     if (!releases?.ios?.refreshAfter) return;
-    const timer = setTimeout(() => setRequest(value => value + 1), releases.ios.refreshAfter);
-    return () => clearTimeout(timer);
+    // Safari can suspend timers while Settings is in the background.
+    const delay = releases.ios.refreshAfter;
+    const refreshAt = Date.now() + delay;
+    function refresh() {
+      setReleases(current => current && { ...current, ios: null, refreshingIos: true });
+      setRequest(value => value + 1);
+    }
+    const timer = setTimeout(refresh, delay);
+    function resume() {
+      if (!document.hidden && Date.now() >= refreshAt) {
+        clearTimeout(timer);
+        refresh();
+      }
+    }
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, [releases]);
   useEffect(() => {
     const expiries = Object.values(releases || {}).map(item => item?.expiresAt).filter(Number.isFinite);
@@ -64,18 +89,24 @@ export default function PhoneDownloads() {
       </h2>
       <p className="mt-2 text-sm text-[var(--muted)]">Take your library with you on iPhone.</p>
       <div className="mt-5 space-y-3">
+        {releases?.iosPublic && (
+          <a className="btn-primary min-h-11" href={releases.iosPublic.href} rel="noreferrer">
+            {releases.iosPublic.label}
+          </a>
+        )}
         {failed || releases?.iosUnavailable ? (
           <div role="status">
             <p className="text-sm">{failed ? "Couldn’t check for phone updates." : "Couldn’t check iPhone access."}</p>
             <button type="button" onClick={() => setRequest(value => value + 1)} className="btn-ghost mt-2 min-h-11 px-4">Try again</button>
           </div>
-        ) : !releases ? <p role="status" className="text-sm">Checking downloads…</p>
-          : releases.ios ? <PhoneInstallRow ios release={releases.ios} onDownload={() => setIosHelpOpen(true)} /> : (
+        ) : !releases || releases.refreshingIos ? <p role="status" className="text-sm">Checking downloads…</p>
+          : releases.ios ? <PhoneInstallRow ios release={releases.ios} onDownload={() => setIosHelpOpen(true)} /> : releases.iosPublic ? null : (
             <div className="text-sm leading-6">
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-white/10 bg-black/10 p-4 sm:p-5">
                 <p id="ios-unavailable" className="min-w-0 flex-1 basis-52">The iPhone app is by invitation only. Open your private invitation in Safari on a registered iPhone to get it.</p>
-                <button type="button" className="btn-primary min-h-11 opacity-50" disabled aria-describedby="ios-unavailable">
-                  <Download aria-hidden="true" />Download for iOS
+                <button type="button" className="btn-primary min-h-11" aria-expanded={iosHelpOpen}
+                  onClick={() => setIosHelpOpen(value => !value)}>
+                  {iosHelpOpen ? "Hide installation help" : "How to install"}
                 </button>
               </div>
             </div>

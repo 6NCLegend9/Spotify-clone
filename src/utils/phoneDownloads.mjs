@@ -17,6 +17,17 @@ function httpsUrl(value, extension) {
   return url.href;
 }
 
+// Public distribution is independent of the private device provisioning profile.
+export function publicIosLink(value) {
+  if (/^https:\/\/testflight\.apple\.com\/join\/[a-zA-Z0-9]{8}$/.test(value)) {
+    return { href: value, label: "Join TestFlight" };
+  }
+  if (/^https:\/\/apps\.apple\.com\/(?:[a-z]{2}\/)?app\/(?:[\w-]+\/)?id\d+$/.test(value)) {
+    return { href: value, label: "View on the App Store" };
+  }
+  return null;
+}
+
 function localPreview(request, env) {
   return env.NODE_ENV === "development"
     && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(request.headers.get("host") || "")

@@ -70,6 +70,7 @@ const results = [];
     });
     const page = await context.newPage(); currentPage = page;
     const errors = [];
+    let invited = false, ticket = 0;
     let manifestMode = "available", manifestRequests = 0, releaseManifest;
     const previousDownloadRequests = downloadRequests;
     let manifestGate = new Promise(resolve => { releaseManifest = resolve; });
@@ -87,13 +88,20 @@ const results = [];
       if (url.pathname === "/api/favourite") body = { success: true, data: { favourites: [] } };
       if (url.pathname === "/api/media/resolve") body = { enabled: false };
       if (url.pathname === "/api/desktop/manifest") body = { published: false };
-      if (url.pathname === "/api/mobile/ios/invite") return route.fulfill({ status: 403, json: { ok: false } });
+      if (url.pathname === "/api/mobile/ios/invite") {
+        invited = request.postDataJSON().invite === "b".repeat(43);
+        return route.fulfill({ status: invited ? 200 : 403, json: { ok: invited } });
+      }
       if (url.pathname === "/api/mobile/manifest") {
         manifestRequests++;
         const mode = manifestMode;
         if (manifestGate) await manifestGate;
         if (mode === "error") return route.fulfill({ status: 503, headers: { "retry-after": "0" }, contentType: "application/json", body: JSON.stringify({ available: false, message: "Synthetic release lookup outage" }) });
         body = mode === "unavailable" ? { android: null, ios: null } : { ios: null, android: { build: "9", version: "1.0.0", sizeBytes: 44352554, download: "/api/mobile/android/download", filename: "HeyKasa-Phone-9.apk", qr: "https://example.invalid/HeyKasa-Phone-9.apk" } };
+        if (invited) body.ios = {
+          install: "itms-services://?action=download-manifest&url=fixture" + (++ticket),
+          refreshAfter: ticket === 1 ? 500 : 60000,
+        };
       }
       if (url.pathname === "/api/mobile/android/download") {
         // Some engines route downloads; all engines use the same local byte boundary.
@@ -147,10 +155,10 @@ const results = [];
     await waitHelp(false);
 
     const iosCard = page.getByTestId("ios-download-card");
-    assert.equal(await iosCard.getByRole("button", { name: "Download for iOS" }).isDisabled(), true, "The iPhone app stays private without an invitation");
+    assert.equal(await iosCard.getByRole("link", { name: /Download IPA|Install on iPhone/ }).count(), 0, "The iPhone app stays private without an invitation");
     const iosHelp = iosCard.locator("details").first();
     assert.equal(await iosHelp.evaluate(node => node.open), false, "iPhone help starts collapsed");
-    await iosHelp.locator("summary").click();
+    await iosCard.getByRole("button", { name: "How to install" }).click();
     await iosCard.getByRole("heading", { name: "Check that you can use it" }).waitFor();
     assert.equal(await iosHelp.locator("ol li").count(), 4, "iPhone help lists the install steps");
     assert.equal(await iosCard.evaluate(node => node.scrollWidth > node.clientWidth + 2), false, `${device}: iPhone help fits the card`);
@@ -199,10 +207,14 @@ const results = [];
     assert.equal(await card.getByRole("button", { name: "Try again", exact: true }).count(), 0, "Successful retry clears the error action");
     await assertFits("successful retry");
     if (device === "mobile") {
-      await page.goto(origin + "/settings?test=expired#ios-invite=" + "a".repeat(43), { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => { location.hash = "ios-invite=" + "a".repeat(43); });
       await page.getByTestId("ios-download-card").getByText("Couldn’t check iPhone access.").waitFor();
       await download.waitFor();
       assert.equal(await download.getAttribute("href"), "/api/mobile/android/download", "A bad iPhone invite cannot block Android");
+      await page.evaluate(() => { location.hash = "ios-invite=" + "b".repeat(43); });
+      await iosCard.getByRole("link", { name: "Install on iPhone" }).waitFor();
+      assert.equal(new URL(page.url()).hash, "#ios-app-heading");
+      await iosCard.locator('a[href$="fixture2"]').waitFor({ timeout: 5000 });
     }
     assert.equal(await page.getByText("Some account preferences couldn't sync.", { exact: false }).count(), 0, "Isolated account preferences sync successfully");
     assert.deepEqual(errors, [], "Production Settings UI has no unhandled exceptions");
