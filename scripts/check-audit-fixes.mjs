@@ -333,7 +333,8 @@ async function bellPage() {
   try { ({ chromium } = await import("playwright")); esbuild = await import("esbuild"); } catch { return null; }
   const { existsSync } = await import("node:fs");
   if (!existsSync(chromium.executablePath())) return null;
-  const src = new URL("../src/", import.meta.url).pathname;
+  const { fileURLToPath } = await import("node:url");
+  const src = fileURLToPath(new URL("../src/", import.meta.url));
   const stubs = {
     "next/link": "export default ({ href, ...props }) => require('react').createElement('a', { ...props, href });",
     "react-redux": "const store = { getState: () => ({ settings: {} }) }; const dispatch = () => {}; export const useDispatch = () => dispatch; export const useStore = () => store;",
