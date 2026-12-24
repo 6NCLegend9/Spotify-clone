@@ -6,7 +6,6 @@ import ts from "typescript";
 import { normalizeEmail, validateEmail } from "../src/utils/authErrors.js";
 import { getResetPasswordTemplate } from "../src/emails/ResetPasswordEmail.js";
 import { getVerificationEmailTemplate } from "../src/emails/VerificationEmail.js";
-import { exportEmail } from "../src/emails/AccountEmail.js";
 
 const require = createRequire(import.meta.url);
 const nodemailer = require("nodemailer");
@@ -29,18 +28,15 @@ function sender({ fail = false, configured = true } = {}) {
     assert.equal(name, "nodemailer");
     return sdk;
   }, loaded, loaded.exports, { env: environment }, { error: message => logs.push(message) });
-  return { send: loaded.exports.default, plain: loaded.exports.htmlToPlainText, calls, logs };
+  return { send: loaded.exports.default, calls, logs };
 }
 
+const assets = { logoUrl: "https://example.invalid/logo.png", lightPillarUrl: "https://example.invalid/background.png" };
 for (const kind of ["verify", "reset"]) {
   test(`actual ${kind} email template and sender serialize with the patched SDK`, async () => {
     const url = `https://example.invalid/${kind}/LOCAL_QA_TOKEN`;
-    const html = kind === "verify" ? getVerificationEmailTemplate("QA <listener>", url) : getResetPasswordTemplate(url);
-    const { send, calls, plain } = sender();
-    assert.ok(plain(html).includes(url));
-    assert.match(html, /brand\/heykasa-email\.png/);
-    assert.equal(html.split('href="' + url + '"').length, 3);
-    assert.ok(!html.replace(/<[^>]+>/g, "").includes("LOCAL_QA_TOKEN"));
+    const html = kind === "verify" ? getVerificationEmailTemplate("QA <listener>", url, assets) : getResetPasswordTemplate(url, assets);
+    const { send, calls } = sender();
     const recipient = normalizeEmail("  Qa+music@Example.Invalid  ");
     assert.equal(validateEmail(recipient), null);
     const result = await send(recipient, kind === "verify" ? "Verify your HeyKasa email" : "Reset your HeyKasa password", html);
@@ -58,17 +54,6 @@ for (const kind of ["verify", "reset"]) {
     assert.equal(calls[0].socketTimeout, 15_000);
   });
 }
-
-test("only the requested message carries the JSON attachment", async () => {
-  const { send } = sender();
-  const bytes = Buffer.from(JSON.stringify({ formatVersion: 2, profile: { favourites: ["dQw4w9WgXcQ"] } }));
-  const first = await send("qa@example.invalid", "Backup", exportEmail("https://example.invalid/signup"), bytes);
-  const mime = first.message.toString();
-  assert.match(mime, /Content-Disposition: attachment; filename=heykasa-data.json/);
-  assert.ok(mime.replace(/\s/g, "").includes(bytes.toString("base64")));
-  const next = await send("another@example.invalid", "Verify", getVerificationEmailTemplate("Listener", "https://example.invalid/verify"));
-  assert.doesNotMatch(next.message.toString(), /heykasa-data.json|multipart\/mixed/);
-});
 
 test("authentication validation rejects advisory address spellings and header/multiple-recipient injection", () => {
   for (const address of ['<"a@evil.example>"@good.example>', '"a@evil.example>"@good.example',

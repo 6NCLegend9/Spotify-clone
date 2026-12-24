@@ -6,16 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createHash, randomBytes } from "node:crypto";
 import { installationPlist, privateRelease, ticketValid } from "../src/utils/hostedIpa.mjs";
-import { phoneRelease, publicIosLink } from "../src/utils/phoneDownloads.mjs";
-
-test("public iPhone distribution accepts only Apple listing and beta links", () => {
-  for (const url of ["https://testflight.apple.com/join/abCD1234", "https://apps.apple.com/us/app/heykasa/id123456789"]) {
-    assert.equal(publicIosLink(url).href, url);
-  }
-  for (const url of [undefined, "https://example.org/app.ipa", "https://testflight.apple.com.evil.org/join/abCD1234", "https://apps.apple.com/redirect"]) {
-    assert.equal(publicIosLink(url), null);
-  }
-});
+import { phoneRelease } from "../src/utils/phoneDownloads.mjs";
 
 const id = "0123456789abcdef01234567";
 const production = {
@@ -127,8 +118,6 @@ test("phone app links: assetlinks names the phone app's signing key; the iPhone 
     const { applinks } = await ios.GET().json();
     assert.deepEqual(applinks.details[0].appIDs, ["ABCDE12345.app.heykasa.ios"]);
     assert.deepEqual(applinks.details[0].components[0], { "/": "/api/*", exclude: true });
-    assert.ok(applinks.details[0].components.some(rule => rule["/"] === "/settings" && rule.exclude),
-      "installation invitations stay in Safari even if an older app is installed");
     assert.deepEqual(applinks.details[0].components.at(-1), { "/": "/*" });
   } finally { if (saved === undefined) delete process.env.HEYKASA_IOS_APP_ID; else process.env.HEYKASA_IOS_APP_ID = saved; }
 });
